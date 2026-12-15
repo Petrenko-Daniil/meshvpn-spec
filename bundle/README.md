@@ -248,6 +248,8 @@ type LogicalNode struct {
     Standing uint8             // 8, opt (proposed, ADR-0032 §7): 1 normal (= omitted), 2 reserve: the exit is a
                                //        seat whose beneficiary is this device's user; not offered while the
                                //        device's own paths are healthy (down-ranking), used on degradation
+    ExitTrust uint8            // 9, opt (proposed, ADR-0032 §10): 0..100, how legitimate the exit IP looks;
+                               //        input to class policies; omitted = unknown
 }
 
 // OverlayInbound: listens only on the overlay address; its TLS/Reality keys differ from any
@@ -586,7 +588,7 @@ gives the result.
       `MaxHops` in 1..4; `ExitClass.Exits` non-empty; `NodeKeyBox.Generation ≤ 2^63 - 1`; every
       integer of `NodeSlots`, `NodeSlot` and `NodeAwgPeer` `≤ 2^63 - 1`; every
       `ProbeSink.Paths` element has length `≥ 2` and starts with `"/"`; `LogicalNode.Standing` (when
-      present, proposed) in 1..2;
+      present, proposed) in 1..2; `LogicalNode.ExitTrust` (when present, proposed) ≤ 100;
    e. fields by audience (§4.1), else `bad_fields`.
 2. **Network:** `NetworkID ≠ pinned_network_id` → `wrong_network`.
 3. **Audience:** `Audience ≠ (own kind, own id)`, or for a device `View.DeviceID ≠ Audience.ID` →
@@ -780,5 +782,5 @@ python3 -I spec/vectors/bundle/read_reference.py         # exit 1 if any case do
 Fixture keys and secrets in the vectors come from public seeds and are fake. The `Op` records in
 the vectors are **placeholders** (`{1: 1, 2: network_id, 4: n, 9: {...}}`), not the full `spec/oplog` format.
 Reference vectors for proposed ADR-0032 fields (`NetworkBundle` field `16 NodeExtCreds`,
-`LogicalNode` fields `7 Provider` and `8 Standing`) are not yet generated and will be added in a separate commit once
+`LogicalNode` fields `7 Provider`, `8 Standing`, `9 ExitTrust`) are not yet generated and will be added in a separate commit once
 ADR-0032 is accepted.

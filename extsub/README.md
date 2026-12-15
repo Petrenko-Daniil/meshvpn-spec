@@ -25,7 +25,7 @@ Periodic refreshes and counters never enter the Config Log (`docs/CONTROL_PLANE.
 | Config Log (`spec/oplog`) | `8 SeatLease` | admin, hosted admin service key, or `allocator_node` (`res:lease`) | sticky binding `(resource, seat_idx, lease_epoch)` to one holder (device slot or gateway node), beneficiary, state, cooldown, sealed synthetic profile |
 | Config Log (`spec/oplog`) | `9 Group`, `10 ResourcePolicy`, `11 QuotaPool` | admin (`users:write`, `res:policy`) | groups, access and lending policy, quota pools (ADR-0033) |
 | State Gossip (`CONTROL_PLANE` §6) | `res/<id>/snap` | fetcher authority or admin | encrypted `ExternalSubSnapshot` (§4.3) |
-| State Gossip | `pace/<id>`, `usage/res/<id>/<period>/<seat>`, `mon/<id>/<seat>`, `tele/<id>/<cohort>` | authorities, gateways, holders | pacing state, trusted usage, monitoring state, telemetry aggregates (§4.5) |
+| State Gossip | `pace/<id>`, `usage/res/<id>/<period>/<seat>`, `mon/<id>/<seat>`, `seat/<id>/<seat>`, `tele/<id>/<cohort>` | authorities, gateways, holders | pacing state, trusted usage, monitoring state, telemetry aggregates (§4.5) |
 | `NetworkBundle` (`spec/bundle`) | `16 NodeExtCreds` (node) / `12 DeviceCreds` (device) | authority issuer key / owner (`bundle:issue`) | per-seat credentials sealed solely to the holder |
 
 `<id>` is the lowercase hex of the 16-byte `resource_id`; `<seat>` is the decimal `seat_idx`;
@@ -220,11 +220,11 @@ type PaceState struct {
     Version    uint8        // 1, req: always 1
     ResourceID []byte       // 2, req: 16 bytes
     ComputedAt uint64       // 3, req: Unix seconds
-    Mode       uint8        // 4, req: 1 free | 2 boost | 3 paced | 4 reserve
+    Mode       uint8        // 4, req: 1 free | 2 share | 3 paced | 4 reserve
     UsedBytes  uint64       // 5, req: U
     Forecast   uint64       // 6, opt: P
-    BoostPPM   uint32       // 7, opt: current cost bonus in boost
-    Allowances []Allowance  // 8, opt: per consumer, sorted by Consumer; omitted in free and boost
+    SharePPM   uint32       // 7, opt: current cost bonus for needy consumers in share
+    Allowances []Allowance  // 8, opt: per consumer, sorted by Consumer; omitted in free and share
     PeriodEnd  uint64       // 9, req: Unix seconds
 }
 
@@ -261,6 +261,15 @@ type MonState struct {
     Success  uint32  // 6, opt: success rate over the last 15 min, ppm
     Goodput  uint64  // 7, opt: bytes/s of the last page or heavy probe
     ProbeBPH uint64  // 8, opt: probe bytes in the last hour
+}
+
+// seat/<id>/<seat> — written by an authority when a holder confirms a drain (ADR-0032 §7).
+type SeatDrain struct {
+    Version    uint8   // 1, req: always 1
+    LeaseEpoch uint64  // 2, req: epoch in state draining
+    Holder     []byte  // 3, req: device_id that confirmed
+    DrainedAt  uint64  // 4, req: Unix seconds; reported (seat_drained) after the device removed the
+                       //         outbound from meshbox and closed its connections
 }
 ```
 

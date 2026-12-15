@@ -134,6 +134,7 @@ digested like known ones, and ignored by logic. "sorted" = strictly ascending.
 | | | 9 | hysteria2 | `Hysteria2Pub` (public Hysteria2 TLS pin; private key stays on node, ADR-0030) |
 | | | 10 | awg | `AWGPub` (public AWG server key, address pools, obfs params; private key stays on node, ADR-0030) |
 | | | 11 | groups | [bytes 16], sorted; `Group` ids of kind `node` *(proposed, ADR-0033)* |
+| | | 12 | exit_trust | uint, `0..100`: how legitimate the exit IP looks (ADR-0032 §10); omitted = unknown *(proposed)* |
 | 3 TransportProfile | 1..32 bytes | 1 | protocol | text, non-empty (names of `creds/protocols`) |
 | | | 2 | params | map text -> text / bytes / uint / bool |
 | 4 User | 1..32 bytes | 1 | display_name | text |
@@ -186,19 +187,22 @@ digested like known ones, and ignored by logic. "sorted" = strictly ascending.
 | | | 29 | tags | [text], sorted, each a tag (§5.3) |
 | | | 30 | monitor | `MonitorParams` (§5.3); omitted = defaults of ADR-0032 §11 |
 | | | 31 | pacing | `PacingParams` (§5.3); omitted = defaults of ADR-0033 §4.2 |
+| | | 32 | loan | `LoanParams` (§5.3); omitted = loans of `direct` seats disabled |
+| | | 33 | exit_trust | uint, `0..100`, as `Node.exit_trust`; omitted = unknown |
 | 8 SeatLease *(proposed, ADR-0032)* | lease_id, 32 bytes (§5.2) | 1 | resource | bytes, 16 (`Resource` entity id) |
 | | | 2 | seat_idx | uint, `0..65534` |
 | | | 3 | lease_epoch | uint, `0..2^63-1`: monotonic per `(resource, seat_idx)` |
 | | | 4 | holder_kind | uint: `1 device`, `2 node` |
 | | | 5 | holder_id | bytes, 1..32 (`device_id` or 32-byte `node_id`) |
 | | | 6 | slot | uint, `0..2^63-1` (`Device.slot`); present iff `holder_kind == 1` |
-| | | 7 | state | uint: `1 active`, `2 cooldown`, `3 released` |
+| | | 7 | state | uint: `1 active`, `2 cooldown`, `3 released`, `4 draining` (loan protocol, ADR-0032 §7) |
 | | | 8 | cooldown_until | uint (HLC): no next epoch for this seat before it |
 | | | 9 | profile_sealed | bytes, `>= 40`: AEAD ciphertext of `DeviceProfile` under `extsub_secret[secret_gen]` (`spec/extsub` §4.2) |
 | | | 10 | secret_gen | uint, `0..2^63-1`; present iff field 9 is present |
 | | | 11 | beneficiary | bytes, 16 (`user_id` whose seat this is); omitted = network pool |
 | | | 12 | source_gen | uint, `0..2^63-1`: `Resource.source_gen` the profile was derived for |
 | | | 13 | not_after | uint, Unix seconds: temporary assignment ends at this time |
+| | | 14 | loan_of_epoch | uint, `0..2^63-1`: present iff this epoch is a loan; the owner's epoch it returns to |
 | 9 Group *(proposed, ADR-0033)* | group_id, 16 bytes | 1 | name | text, 1..64 bytes |
 | | | 2 | kind | uint: `1 user`, `2 node`; first-writer by op order (§5.2) |
 | | | 3 | rank | uint, `0..65535`: ordering key (shrink order, `by_group_rank` weights) |
@@ -370,6 +374,14 @@ a separate commit once ADR-0032 and ADR-0033 are accepted.
   ones regardless of HLC; within a class the smallest `(HLC of the creating op, op_hash)` wins. The
   loser is never compiled into `ClientView`, `DeviceCreds` or `NodeExtCreds` and raises
   `seat_conflict`.
+- **Loans of `direct` seats (ADR-0032 §7).** Only if `Resource.loan.Enabled`. A loan epoch `e+1`
+  (field 14 = `e`) is projected only if its `Deps` contain the op moving epoch `e` to `released`
+  after `draining`, and it stops being compiled at `not_after`. The return epoch (holder = the holder
+  of epoch `e`) is projected only when `now >= cooldown_until` of the loan epoch, which is at least
+  `LoanParams.CooldownS` (or `ReclaimGapS` on an owner reclaim) after the loan epoch left `draining`.
+  Loans are exempt from `min_dwell_sec` and `rebind_policy`; they never create two active holders.
+  An epoch in `draining` is compiled without the seat in the holder's balancer (credentials kept
+  until drained or expired).
 - **Capacity.** For `capacity_mode = 1 (fixed)` and `2 (unknown)`, active leases with
   `seat_idx >= capacity` are not compiled (they are shed by the allocator, ADR-0032 §8).
 - **`Group.kind`** is taken from the valid `Put` with the smallest order key (§4) that carries field
@@ -435,15 +447,25 @@ type PacingParams struct {       // ADR-0033 §4.2; omitted fields take the defa
     TargetPPM   uint32 // 2, opt: default 750000
     HiPPM       uint32 // 3, opt: default 850000
     CapPPM      uint32 // 4, opt: default 950000; Lo <= Target <= Hi <= Cap <= 1000000
-    Boost       uint8  // 5, opt: 1 on (default), 2 off
-    BoostMaxPPM uint32 // 6, opt: default 150000, maximum cost bonus
+    Share       uint8  // 5, opt: 1 on (default), 2 off — surplus to the neediest (ADR-0033 §4.2)
+    ShareBonusMaxPPM uint32 // 6, opt: default 50000, maximum cost bonus, needy consumers only
     BurstS      uint32 // 7, opt: default 1800, token-bucket burst window
     IntervalS   uint32 // 8, opt: default 900, evaluation interval
+}
+
+type LoanParams struct {         // ADR-0032 §7; direct seats only
+    Enabled       bool   // 1, opt: omitted = false
+    DrainTimeoutS uint32 // 2, opt: default 600
+    CooldownS     uint32 // 3, opt: default 1800, rest after a loan before return
+    ReclaimGapS   uint32 // 4, opt: default 300, rest when the owner reclaims
+    MaxLoanS      uint32 // 5, opt: default 86400
+    RecoveredS    uint32 // 6, opt: default 900, borrower's own paths healthy this long = need ended
 }
 ```
 
 Shrink keys (`ResourcePolicy.shrink_order`): `1 policy_priority_desc`, `2 beneficiary_is_owner_desc`,
-`3 last_active_desc`, `4 lease_age_desc`, `5 group_rank_asc`. The tie-break `lease_id asc` is
+`3 last_active_desc`, `4 lease_age_desc`, `5 group_rank_asc`, `6 usage_asc` (least-used first, for
+`share`). The tie-break `lease_id asc` is
 always appended. Unknown key values are ignored by logic.
 
 Secrets never appear in plaintext in fields (CONTROL_PLANE §4.8): credentials are derived, keys are public, and external subscription sources/profiles are AEAD-sealed under `extsub_secret[g]`.

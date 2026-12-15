@@ -19,6 +19,20 @@ Entry format:
 
 ## Unreleased (v0-draft)
 
+### Resource layer: owner decisions of 2026-12-16 (proposed, draft)
+- Suites: none yet (same deferral as the entry below).
+- Compatibility: **additive** to released suites; changes the unreleased draft below:
+  - `spec/oplog`: `Node 12 exit_trust`, `Resource 32 loan` (`LoanParams`) and `33 exit_trust`,
+    `SeatLease` state `4 draining` and field `14 loan_of_epoch` with the loan projection rule;
+    `PacingParams` fields 5/6 renamed `Share` / `ShareBonusMaxPPM` (default 50000); shrink key
+    `6 usage_asc`.
+  - `spec/bundle`: `LogicalNode` field `9 ExitTrust` (0..100).
+  - `spec/extsub`: `PaceState.Mode 2` is `share` (was `boost`), field 7 `SharePPM`; new state record
+    `seat/<id>/<seat>` (`SeatDrain`).
+- Defined by: `docs/adr/0032-external-subscriptions.md` §7, §10, `docs/adr/0033-policy-groups-quotas.md`
+  §4.2, `spec/oplog/README.md` §5, §5.2, §5.3, `spec/bundle/README.md` §4.2, §6,
+  `spec/extsub/README.md` §1, §4.5.
+
 ### Resource layer: resources, seats, groups, policies, quota pools (proposed, draft)
 - Suites: none yet (reference vectors for `extsub/*`, `oplog/*` and `bundle/*` are deferred to a
   separate commit after ADR-0032 and ADR-0033 are accepted).
