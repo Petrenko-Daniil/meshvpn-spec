@@ -19,6 +19,24 @@ Entry format:
 
 ## Unreleased (v0-draft)
 
+### External VPN subscription entities and gateway credential delivery (proposed, draft)
+- Suites: none yet (reference vectors for `extsub/*`, `oplog/*`, and `bundle/*` are deferred to a
+  separate commit after ADR-0032 is accepted).
+- Compatibility: **additive** (draft spec only; no existing suite or encoding changed).
+  - `spec/oplog`: reserves entity types `7 ExternalSubscription` (fields `1..19`, scopes
+    `extsub:write`) and `8 ExternalLease` (fields `1..10`, deterministic `lease_id` with label
+    `ext-lease`, scope `extsub:lease`), continuing entity numbers `1..6` without collisions.
+  - `spec/bundle`: adds optional `NetworkBundle` field `16 NodeExtCreds` (node audience only;
+    sealed box v2 `purpose = "node-ext-creds"`; `bad_fields` for devices) and optional
+    `LogicalNode` field `7 Provider` (1..32-byte opaque failure-domain identifier).
+  - `spec/extsub`: defines `extsub_secret[g]` KDF (`extsub-secret`), item AEAD sealing
+    (`source`, `profile`, `snapshot`), `provider_domain_id` (`ext-provider`), `ExternalSourcePayload`,
+    `DeviceProfile`, `ExternalSubSnapshotEnvelope` / `ExternalSubSnapshot` (`StateRecord`
+    `extsub/<sub_id_hex>`), `NodeExtOutbound`, and strict allowlist parser limits.
+- Defined by: `docs/adr/0032-external-subscriptions.md` (status `proposed`),
+  `spec/extsub/README.md`, `spec/oplog/README.md` §5/§5.2/§6, `spec/bundle/README.md` §4.1/§4.2/§5.3/§6.5,
+  `docs/CONTROL_PLANE.md` §4.6a.
+
 ### ClientView transport params, device invite v1, AwgLease lower-bound vectors, and check-order clarifications
 - Suites: `authority/invite` (new); `creds/awg_pinned`, `creds/window`, `creds/window_set`.
 - Compatibility: **additive** (new `authority/invite` suite and new `anchored` field / lower-bound,

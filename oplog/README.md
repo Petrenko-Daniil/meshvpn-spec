@@ -7,8 +7,9 @@
 >
 > Defined by: CONTROL_PLANE §4.3-4.7, ADR-0003, ADR-0016 (canonical CBOR), ADR-0017/0021
 > (signature-free identity, `key_id`, domain-separated signatures), ADR-0018 (AWG leases),
-> ADR-0027 (implementation order), ADR-0030 (device slots, public transport params, `AwgLease`).
-> Vectors: `spec/vectors/oplog/`. Implementation: `core/oplog`.
+> ADR-0027 (implementation order), ADR-0030 (device slots, public transport params, `AwgLease`),
+> ADR-0032 (proposed: `ExternalSubscription`, `ExternalLease`).
+> Vectors: `spec/vectors/oplog/` (entities `7` and `8` vectors pending a separate commit). Implementation: `core/oplog`.
 
 ## 1. Scope
 
@@ -27,8 +28,11 @@ author (`spec/proto/authority/README.md` §2.4), so no separate author kind is n
 
 Not yet (the format allows them; an op using them is stored and reported `unsupported_*`, §6):
 `Delegation` (session keys), `SetAdd` / `SetRemove`, other entity types (Plan, Policy, Tactic,
-Invite, Secret, PinnedCredential, Checkpoint), authors that are `Node.sign_key`s, equivocation alarms,
-incarnations, `Reassert`, checkpoints and compaction, delayed application with HLC observation.
+Invite, Secret, PinnedCredential, Checkpoint; plus proposed ADR-0032 entities
+`7 ExternalSubscription` and `8 ExternalLease`, whose schemas are specified in §5 and §5.2 below
+while reference vectors and implementation are deferred until ADR-0032 is accepted), authors that
+are `Node.sign_key`s, equivocation alarms, incarnations, `Reassert`, checkpoints and compaction,
+delayed application with HLC observation.
 
 ## 2. Encoding
 
@@ -65,6 +69,7 @@ type OpBody struct {
 
 type EntityRef struct {
     Type uint8   // 1, req: 1 Network | 2 Node | 3 TransportProfile | 4 User | 5 Device | 6 AwgLease
+                 //         | 7 ExternalSubscription | 8 ExternalLease (7, 8 proposed by ADR-0032)
     ID   []byte  // 2, req: 1..32 bytes
 }
 ```
@@ -143,6 +148,35 @@ digested like known ones, and ignored by logic. "sorted" = strictly ascending.
 | | | 3 | slot | uint, `0..2^63-1` (device slot index `d`) |
 | | | 4 | slot_gen | uint, `0..2^63-1` (per-slot rotation counter `c_d`) |
 | | | 5 | ipv4 | bytes, 4 (pinned IPv4 inside the node's `/16` AWG pool, ADR-0018) |
+| 7 ExternalSubscription *(proposed, ADR-0032)* | sub_id, 16 bytes | 1 | label | text, 1..64 bytes, sanitized non-secret name |
+| | | 2 | provider | text, opt, 1..64 bytes (`[a-z0-9._-]`); logical provider failure domain (`spec/extsub` §3.3) |
+| | | 3 | source_kind | uint: `1 http_url`, `2 static_inline` |
+| | | 4 | source_sealed | bytes, `>= 40`: AEAD ciphertext of `ExternalSourcePayload` under `extsub_secret[secret_gen]` (`spec/extsub` §3.2) |
+| | | 5 | secret_gen | uint, `0..2^63-1` (generation `g` of `extsub_secret[g]`) |
+| | | 6 | mode | uint: `1 node_gateway` (default), `2 owner_only`, `3 direct_sticky` |
+| | | 7 | owner_user | bytes, 16 (`user_id`); present iff `mode == 2 (owner_only)` |
+| | | 8 | allowed_groups | [text], sorted; whole-value LWW security-critical set restricting group access |
+| | | 9 | allowed_classes | [text], sorted; whole-value LWW security-critical set (omitted = default untrusted policy) |
+| | | 10 | device_limit | uint, `1..65535`: max concurrent seats (conservative default `1`) |
+| | | 11 | limit_known | bool (`true` when `device_limit` is confirmed by provider or operator) |
+| | | 12 | rebind_policy | uint: `1 never`, `2 manual_only`, `3 after_cooldown` |
+| | | 13 | cooldown_sec | uint, `0..2^63-1`: mandatory hold duration in seconds before seat re-issuance |
+| | | 14 | allocator_node | bytes, 32 (`node_id` of sole authority allowed to author leases; omitted = admin-only) |
+| | | 15 | fetcher_node | bytes, 32 (`node_id` of preferred fetcher authority; omitted = lowest live authority `node_id`) |
+| | | 16 | refresh_sec | uint, `900..86400`: base refresh interval in seconds (omitted for `static_inline`) |
+| | | 17 | allow_insecure_tls | bool (omitted/`false` by default; `true` permits `allowInsecure` in imported links) |
+| | | 18 | status | uint: `1 active`, `2 paused`, `3 drained` |
+| | | 19 | tags | [text], sorted; policy/exit-class selector tags |
+| 8 ExternalLease *(proposed, ADR-0032)* | lease_id, 32 bytes | 1 | sub_id | bytes, 16 (`ExternalSubscription` entity id) |
+| | | 2 | seat_idx | uint, `0..65534` (`< sub.device_limit`) |
+| | | 3 | lease_epoch | uint, `0..2^63-1`: monotonic epoch counter per `(sub_id, seat_idx)` |
+| | | 4 | target_kind | uint: `1 device`, `2 user` (`owner_only` only), `3 node` (`node_gateway`) |
+| | | 5 | target_id | bytes, 1..32 (`device_id`, 16-byte `user_id`, or 32-byte `node_id`) |
+| | | 6 | slot | uint, `0..2^63-1` (`Device.slot`, present iff `target_kind == 1`) |
+| | | 7 | state | uint: `1 active`, `2 cooldown`, `3 released` |
+| | | 8 | cooldown_until | uint (`HLC`): seat cannot be re-leased to `lease_epoch + 1` before this HLC |
+| | | 9 | profile_sealed | bytes, `>= 40`: AEAD ciphertext of `DeviceProfile` under `extsub_secret[secret_gen]` (`spec/extsub` §4.2) |
+| | | 10 | secret_gen | uint, `0..2^63-1`; present iff field `9 profile_sealed` is present |
 
 ```go
 type Endpoint struct {      // a public entry point of a node
@@ -229,7 +263,44 @@ self-reassignment) and ADR-0018:
 - Anchoring is not a validation check: an unanchored lease is valid and applies when it has no
   conflict (vectors: `creds/awg_pinned`).
 
-Secrets never appear in fields (CONTROL_PLANE §4.8): credentials are derived, keys are public.
+### 5.2. `ExternalSubscription` and `ExternalLease` (proposed, ADR-0032)
+
+Supplements entity types `7` and `8` above (auxiliary sealed payloads and parser rules live in
+`spec/extsub/README.md`). No reference vectors exist for these entities yet; they will be added in
+a separate commit once ADR-0032 is accepted.
+
+- **Deterministic `ExternalLease` entity id:**
+
+  ```text
+  lease_id = BLAKE2b-256(L("ext-lease") ‖ lp(sub_id) ‖ u64(seat_idx) ‖ u64(lease_epoch))
+  ```
+
+  When a `Put` for `ExternalLease` carries all three identity fields `(1, 2, 3)`, `Entity.ID` must
+  equal `lease_id` (else `bad_body`). Partial `Put` updates (e.g. moving `state` to `cooldown` and
+  setting `cooldown_until`) still require `len(Entity.ID) == 32`.
+- **Single-allocator rule (`allocator_node`):** If `ExternalSubscription.allocator_node` is set, an
+  authority issuer key may author `ExternalLease` ops for that `sub_id` only if that issuer key
+  belongs to `allocator_node` (admin keys holding `extsub:lease` remain authorized). When
+  `allocator_node` is omitted (MVP default), only admin keys holding `extsub:lease` may author
+  leases, preventing multi-authority partition races.
+- **Sticky invariant and cooldown (projection rule):** A seat `(sub_id, seat_idx)` is never moved
+  between users at runtime. When a lease moves to `state = 2 (cooldown)`:
+  - under `rebind_policy = 1 (never)`, no higher `lease_epoch` is ever projected for that seat;
+  - under `rebind_policy = 2 (manual_only)`, a higher `lease_epoch` is projected only if authored by
+    a key holding `extsub:write` with `Deps` referencing the prior `cooldown` op;
+  - under `rebind_policy = 3 (after_cooldown)`, a higher `lease_epoch` is projected only when
+    `now >= prior.cooldown_until` and `Deps` reference the prior `cooldown` op.
+- **Conflict resolution:** If two valid active `ExternalLease` records exist for one
+  `(sub_id, seat_idx)` (e.g. concurrent `--offline` admin writes), anchored leases (those whose
+  `Deps` include the winning `ExternalSubscription` op, plus the prior epoch's `cooldown`/`released`
+  op when `lease_epoch > 0`, with `Time > max(Deps.Time)`) beat unanchored leases regardless of
+  HLC; within the same class, the smallest `(HLC of creation op, op_hash)` wins. The loser is never
+  projected into `ClientView`, `DeviceCreds`, or `NodeExtCreds` and raises `ext_sub_seat_conflict`.
+- **Confidentiality:** Plaintext subscription URLs, upstream credentials, and device profiles never
+  appear in `ExternalSubscription` or `ExternalLease` fields (`source_sealed` and `profile_sealed`
+  are AEAD-encrypted under `extsub_secret[g]`, `spec/extsub/README.md` §3.2).
+
+Secrets never appear in plaintext in fields (CONTROL_PLANE §4.8): credentials are derived, keys are public, and external subscription sources/profiles are AEAD-sealed under `extsub_secret[g]`.
 
 Actions and the scope each needs (CONTROL_PLANE §3.3):
 
@@ -241,6 +312,8 @@ Actions and the scope each needs (CONTROL_PLANE §3.3):
 | User | `users:write` | `users:write` | — |
 | Device | `users:write` | `users:write` | `users:write` |
 | AwgLease | `awg:lease` | `awg:lease` | — |
+| ExternalSubscription *(proposed)* | `extsub:write` | `extsub:write` | `extsub:write` |
+| ExternalLease *(proposed)* | `extsub:lease` | `extsub:lease` | — |
 
 "—", `SetAdd`, `SetRemove` and unknown entity types are `unsupported_body`.
 
@@ -275,8 +348,12 @@ whenever the inputs change.
    the HLC of the recipient is not advanced by it).
 7. Body, else `bad_body`: `Put` has non-empty `Fields`; `Tombstone` and `Revoke` have none; a Network
    entity id equals `Network`; an `AwgLease` entity id is 32 bytes (and equals `lease_id` when
-   fields `1..4` are all present); `User` field 4 only with field 3, `Device` field 8 only with
-   field 6; known fields have the types and constraints of §5.
+   fields `1..4` are all present); an `ExternalSubscription` entity id is 16 bytes (field `7 owner_user`
+   present iff `mode == 2`, `source_sealed` length `>= 40`, `device_limit` in `1..65535`,
+   `refresh_sec` in `900..86400` when present); an `ExternalLease` entity id is 32 bytes (and equals
+   `lease_id` when fields `1..3` are all present; `profile_sealed` requires `secret_gen` and length
+   `>= 40`; `slot` present iff `target_kind == 1`); `User` field 4 only with field 3, `Device` field 8
+   only with field 6; known fields have the types and constraints of §5.
 
 ## 7. Merge and state
 
@@ -318,7 +395,9 @@ order and any duplicates give the same `State` bytes and digest.
 `validate` and `merge` share one format: `input.aums` (the chain path, hex, in order), `input.ops`
 (op copies, hex), `input.now`, optional `input.orders` (permutations of op indices, with repeats);
 `expect.statuses` (one per op copy, in input order), `expect.state` (hex), `expect.digest` (hex).
-Every order must give `expect.state`.
+Every order must give `expect.state`. Reference vectors for proposed entities `7 ExternalSubscription`
+and `8 ExternalLease` (ADR-0032) are not yet generated and will be added in a separate commit after
+ADR-0032 is accepted.
 
 ```sh
 python3 -I spec/vectors/oplog/gen_reference.py          # rewrite spec/vectors/oplog/*.json
