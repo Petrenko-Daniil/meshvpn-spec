@@ -19,23 +19,32 @@ Entry format:
 
 ## Unreleased (v0-draft)
 
-### External VPN subscription entities and gateway credential delivery (proposed, draft)
-- Suites: none yet (reference vectors for `extsub/*`, `oplog/*`, and `bundle/*` are deferred to a
-  separate commit after ADR-0032 is accepted).
-- Compatibility: **additive** (draft spec only; no existing suite or encoding changed).
-  - `spec/oplog`: reserves entity types `7 ExternalSubscription` (fields `1..19`, scopes
-    `extsub:write`) and `8 ExternalLease` (fields `1..10`, deterministic `lease_id` with label
-    `ext-lease`, scope `extsub:lease`), continuing entity numbers `1..6` without collisions.
-  - `spec/bundle`: adds optional `NetworkBundle` field `16 NodeExtCreds` (node audience only;
-    sealed box v2 `purpose = "node-ext-creds"`; `bad_fields` for devices) and optional
-    `LogicalNode` field `7 Provider` (1..32-byte opaque failure-domain identifier).
-  - `spec/extsub`: defines `extsub_secret[g]` KDF (`extsub-secret`), item AEAD sealing
-    (`source`, `profile`, `snapshot`), `provider_domain_id` (`ext-provider`), `ExternalSourcePayload`,
-    `DeviceProfile`, `ExternalSubSnapshotEnvelope` / `ExternalSubSnapshot` (`StateRecord`
-    `extsub/<sub_id_hex>`), `NodeExtOutbound`, and strict allowlist parser limits.
-- Defined by: `docs/adr/0032-external-subscriptions.md` (status `proposed`),
-  `spec/extsub/README.md`, `spec/oplog/README.md` §5/§5.2/§6, `spec/bundle/README.md` §4.1/§4.2/§5.3/§6.5,
-  `docs/CONTROL_PLANE.md` §4.6a.
+### Resource layer: resources, seats, groups, policies, quota pools (proposed, draft)
+- Suites: none yet (reference vectors for `extsub/*`, `oplog/*` and `bundle/*` are deferred to a
+  separate commit after ADR-0032 and ADR-0033 are accepted).
+- Compatibility: **additive** to released suites (draft spec only; no existing suite or encoding
+  changed). Replaces the unreleased 2026-12-15 draft of entities `7 ExternalSubscription` /
+  `8 ExternalLease`, which had no vectors or implementation:
+  - `spec/oplog`: entity types `7 Resource` (fields `1..31`; `kind`, replaceable source with
+    `source_gen`, `delivery` gateway/direct, `capacity_mode` fixed/unknown/unlimited, `lifetime`,
+    `period`, `coherence`, creator-derived id with label `resource-id`), `8 SeatLease` (fields
+    `1..13`; `holder_kind` device/node, `beneficiary`, label `seat-lease`), `9 Group` (`kind`
+    user/node), `10 ResourcePolicy` (label `policy-id`), `11 QuotaPool` (label `pool-id`); records
+    `Selector`, `ResourceSelector`, `Period`, `LendParams`, `TierParams`, `MonitorParams`,
+    `PacingParams`; new fields `User 5 groups`, `User 6 tags`, `Node 11 groups`; scopes `res:write`,
+    `res:lease`, `res:policy` with qualifier `@own`; new status `not_owner` (§6 step 8). Entity
+    numbers continue `1..6` without collisions.
+  - `spec/bundle`: optional `NetworkBundle` field `16 NodeExtCreds` keyed by `(ResourceID, SeatIdx)`
+    (node audience only; sealed box v2 `purpose = "node-ext-creds"`), optional `LogicalNode` fields
+    `7 Provider` and `8 Standing` (`2 reserve` = down-ranked owner seat).
+  - `spec/extsub`: `extsub_secret[g]` KDF, item AEAD (`source`, `profile`, `snapshot`) keyed by
+    `resource_id`, `provider_domain_id`, HWID derivation including `source_gen`, `ExternalSubSnapshot`
+    (`StateRecord` `res/<id>/snap`, health `dead_suspected`, warnings), `NodeExtOutbound`, state
+    records `pace/`, `usage/res/`, `mon/`; parser formats (URI lists/base64, sing-box JSON, Xray JSON,
+    WireGuard/AmneziaWG `.conf`, `awg://`) and limits; `http://` sources allowed with a warning.
+- Defined by: `docs/adr/0032-external-subscriptions.md`, `docs/adr/0033-policy-groups-quotas.md`
+  (status `proposed`), `spec/extsub/README.md`, `spec/oplog/README.md` §5/§5.2/§5.3/§6,
+  `spec/bundle/README.md` §4.1/§4.2/§5.3/§6/§6.5/§10, `docs/CONTROL_PLANE.md` §3.3, §4.6a.
 
 ### ClientView transport params, device invite v1, AwgLease lower-bound vectors, and check-order clarifications
 - Suites: `authority/invite` (new); `creds/awg_pinned`, `creds/window`, `creds/window_set`.

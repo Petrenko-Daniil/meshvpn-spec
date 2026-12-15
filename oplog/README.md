@@ -8,8 +8,10 @@
 > Defined by: CONTROL_PLANE §4.3-4.7, ADR-0003, ADR-0016 (canonical CBOR), ADR-0017/0021
 > (signature-free identity, `key_id`, domain-separated signatures), ADR-0018 (AWG leases),
 > ADR-0027 (implementation order), ADR-0030 (device slots, public transport params, `AwgLease`),
-> ADR-0032 (proposed: `ExternalSubscription`, `ExternalLease`).
-> Vectors: `spec/vectors/oplog/` (entities `7` and `8` vectors pending a separate commit). Implementation: `core/oplog`.
+> ADR-0032 and ADR-0033 (proposed: `Resource`, `SeatLease`, `Group`, `ResourcePolicy`, `QuotaPool`,
+> scopes `res:*` with `@own`).
+> Vectors: `spec/vectors/oplog/` (vectors for entities `7..11` and the new User/Node fields pending a
+> separate commit). Implementation: `core/oplog`.
 
 ## 1. Scope
 
@@ -28,9 +30,10 @@ author (`spec/proto/authority/README.md` §2.4), so no separate author kind is n
 
 Not yet (the format allows them; an op using them is stored and reported `unsupported_*`, §6):
 `Delegation` (session keys), `SetAdd` / `SetRemove`, other entity types (Plan, Policy, Tactic,
-Invite, Secret, PinnedCredential, Checkpoint; plus proposed ADR-0032 entities
-`7 ExternalSubscription` and `8 ExternalLease`, whose schemas are specified in §5 and §5.2 below
-while reference vectors and implementation are deferred until ADR-0032 is accepted), authors that
+Invite, Secret, PinnedCredential, Checkpoint; plus proposed ADR-0032/ADR-0033 entities
+`7 Resource`, `8 SeatLease`, `9 Group`, `10 ResourcePolicy`, `11 QuotaPool` and fields `User.groups`,
+`User.tags`, `Node.groups`, whose schemas are specified in §5, §5.2 and §5.3 below while reference
+vectors and implementation are deferred until the ADRs are accepted), authors that
 are `Node.sign_key`s, equivocation alarms, incarnations, `Reassert`, checkpoints and compaction,
 delayed application with HLC observation.
 
@@ -69,7 +72,8 @@ type OpBody struct {
 
 type EntityRef struct {
     Type uint8   // 1, req: 1 Network | 2 Node | 3 TransportProfile | 4 User | 5 Device | 6 AwgLease
-                 //         | 7 ExternalSubscription | 8 ExternalLease (7, 8 proposed by ADR-0032)
+                 //         | 7 Resource | 8 SeatLease | 9 Group | 10 ResourcePolicy | 11 QuotaPool
+                 //         (7..11 proposed by ADR-0032, ADR-0033)
     ID   []byte  // 2, req: 1..32 bytes
 }
 ```
@@ -129,12 +133,15 @@ digested like known ones, and ignored by logic. "sorted" = strictly ascending.
 | | | 8 | reality | `RealityPub` (public Reality parameters; private key stays on node, ADR-0030) |
 | | | 9 | hysteria2 | `Hysteria2Pub` (public Hysteria2 TLS pin; private key stays on node, ADR-0030) |
 | | | 10 | awg | `AWGPub` (public AWG server key, address pools, obfs params; private key stays on node, ADR-0030) |
+| | | 11 | groups | [bytes 16], sorted; `Group` ids of kind `node` *(proposed, ADR-0033)* |
 | 3 TransportProfile | 1..32 bytes | 1 | protocol | text, non-empty (names of `creds/protocols`) |
 | | | 2 | params | map text -> text / bytes / uint / bool |
 | 4 User | 1..32 bytes | 1 | display_name | text |
 | | | 2 | status | uint 1 active, 2 suspended |
 | | | 3 | cred_gen | uint, `0..2^63-1` (global user generation `c`, CONTROL_PLANE §5.2) |
 | | | 4 | cred_grace | uint, `0..2^63-1` seconds: `c_grace` of the change to field 3; only in a `Put` that also carries field 3 |
+| | | 5 | groups | [bytes 16], sorted; `Group` ids of kind `user` *(proposed, ADR-0033)* |
+| | | 6 | tags | [text], sorted, each a tag (§5.3) *(proposed, ADR-0033)* |
 | 5 Device | device_id, 1..32 bytes | 1 | user | bytes 1..32, a User entity id |
 | | | 2 | box_key | bytes, 32 (X25519, recipient of sealed device creds; omitted for `manual = true` slots) |
 | | | 3 | kind | uint 1 android, 2 windows, 3 linux, 4 openwrt |
@@ -148,35 +155,80 @@ digested like known ones, and ignored by logic. "sorted" = strictly ascending.
 | | | 3 | slot | uint, `0..2^63-1` (device slot index `d`) |
 | | | 4 | slot_gen | uint, `0..2^63-1` (per-slot rotation counter `c_d`) |
 | | | 5 | ipv4 | bytes, 4 (pinned IPv4 inside the node's `/16` AWG pool, ADR-0018) |
-| 7 ExternalSubscription *(proposed, ADR-0032)* | sub_id, 16 bytes | 1 | label | text, 1..64 bytes, sanitized non-secret name |
+| 7 Resource *(proposed, ADR-0032)* | resource_id, 16 bytes (§5.2) | 1 | label | text, 1..64 bytes, sanitized non-secret name |
 | | | 2 | provider | text, opt, 1..64 bytes (`[a-z0-9._-]`); logical provider failure domain (`spec/extsub` §3.3) |
-| | | 3 | source_kind | uint: `1 http_url`, `2 static_inline` |
-| | | 4 | source_sealed | bytes, `>= 40`: AEAD ciphertext of `ExternalSourcePayload` under `extsub_secret[secret_gen]` (`spec/extsub` §3.2) |
-| | | 5 | secret_gen | uint, `0..2^63-1` (generation `g` of `extsub_secret[g]`) |
-| | | 6 | mode | uint: `1 node_gateway` (default), `2 owner_only`, `3 direct_sticky` |
-| | | 7 | owner_user | bytes, 16 (`user_id`); present iff `mode == 2 (owner_only)` |
-| | | 8 | allowed_groups | [text], sorted; whole-value LWW security-critical set restricting group access |
-| | | 9 | allowed_classes | [text], sorted; whole-value LWW security-critical set (omitted = default untrusted policy) |
-| | | 10 | device_limit | uint, `1..65535`: max concurrent seats (conservative default `1`) |
-| | | 11 | limit_known | bool (`true` when `device_limit` is confirmed by provider or operator) |
-| | | 12 | rebind_policy | uint: `1 never`, `2 manual_only`, `3 after_cooldown` |
-| | | 13 | cooldown_sec | uint, `0..2^63-1`: mandatory hold duration in seconds before seat re-issuance |
-| | | 14 | allocator_node | bytes, 32 (`node_id` of sole authority allowed to author leases; omitted = admin-only) |
-| | | 15 | fetcher_node | bytes, 32 (`node_id` of preferred fetcher authority; omitted = lowest live authority `node_id`) |
-| | | 16 | refresh_sec | uint, `900..86400`: base refresh interval in seconds (omitted for `static_inline`) |
-| | | 17 | allow_insecure_tls | bool (omitted/`false` by default; `true` permits `allowInsecure` in imported links) |
-| | | 18 | status | uint: `1 active`, `2 paused`, `3 drained` |
-| | | 19 | tags | [text], sorted; policy/exit-class selector tags |
-| 8 ExternalLease *(proposed, ADR-0032)* | lease_id, 32 bytes | 1 | sub_id | bytes, 16 (`ExternalSubscription` entity id) |
-| | | 2 | seat_idx | uint, `0..65534` (`< sub.device_limit`) |
-| | | 3 | lease_epoch | uint, `0..2^63-1`: monotonic epoch counter per `(sub_id, seat_idx)` |
-| | | 4 | target_kind | uint: `1 device`, `2 user` (`owner_only` only), `3 node` (`node_gateway`) |
-| | | 5 | target_id | bytes, 1..32 (`device_id`, 16-byte `user_id`, or 32-byte `node_id`) |
-| | | 6 | slot | uint, `0..2^63-1` (`Device.slot`, present iff `target_kind == 1`) |
+| | | 3 | kind | uint: `1 ext_sub`, `2 node_traffic` (reserved) |
+| | | 4 | source_kind | uint: `1 http_url`, `2 inline` (`ext_sub` only) |
+| | | 5 | source_sealed | bytes, `>= 40`: AEAD ciphertext of `ExternalSourcePayload` under `extsub_secret[secret_gen]` (`spec/extsub` §3.2) |
+| | | 6 | secret_gen | uint, `0..2^63-1` (generation `g` of `extsub_secret[g]`) |
+| | | 7 | source_gen | uint, `0..2^63-1`: incremented on every source replacement; omitted = 0 |
+| | | 8 | delivery | uint: `1 gateway` (default), `2 direct` |
+| | | 9 | capacity_mode | uint: `1 fixed`, `2 unknown`, `3 unlimited` |
+| | | 10 | capacity | uint, `1..65535`: seat count (`fixed`) or soft cap (`unknown`, default 4); absent for `unlimited` |
+| | | 11 | owner_user | bytes, 16 (`user_id` of a contributing member); omitted = owned by the network |
+| | | 12 | pool_seats | uint, `0..65535`: seats contributed to the network pool; only with field 11 |
+| | | 13 | creator_key | bytes, 32 (`key_id`); only together with field 14 (§5.2) |
+| | | 14 | id_nonce | bytes, 16; only together with field 13 (§5.2) |
+| | | 15 | lifetime | uint: `1 term`, `2 renewing`, `3 unknown` |
+| | | 16 | period | `Period` (§5.3) |
+| | | 17 | quota_bytes | uint, `0..2^63-1`; omitted = no operator quota (provider `total` still applies) |
+| | | 18 | expire_at | uint, Unix seconds (operator expiry) |
+| | | 19 | coherence | uint: `1 none`, `2 country`, `3 asn` |
+| | | 20 | home_cohort | text, 1..32 bytes: `CC` or `CC/AS<n>` (ISO 3166-1 alpha-2, ASN); omitted = majority of current holders |
+| | | 21 | rebind_policy | uint: `1 never`, `2 manual_only`, `3 after_cooldown` |
+| | | 22 | cooldown_sec | uint, `0..2^63-1`: hold before a seat's next epoch |
+| | | 23 | min_dwell_sec | uint, `0..2^63-1`: minimum life of an assignment (default 604800 for `direct`) |
+| | | 24 | allocator_node | bytes, 32 (`node_id` of the sole authority allowed to write leases; omitted = admin keys only) |
+| | | 25 | fetcher_node | bytes, 32 (`node_id` of the preferred fetcher; omitted = lowest live authority `node_id`) |
+| | | 26 | refresh_sec | uint, `900..86400` (omitted for `inline`) |
+| | | 27 | allow_insecure_tls | bool (omitted/`false` by default) |
+| | | 28 | status | uint: `1 active`, `2 paused`, `3 drained` |
+| | | 29 | tags | [text], sorted, each a tag (§5.3) |
+| | | 30 | monitor | `MonitorParams` (§5.3); omitted = defaults of ADR-0032 §11 |
+| | | 31 | pacing | `PacingParams` (§5.3); omitted = defaults of ADR-0033 §4.2 |
+| 8 SeatLease *(proposed, ADR-0032)* | lease_id, 32 bytes (§5.2) | 1 | resource | bytes, 16 (`Resource` entity id) |
+| | | 2 | seat_idx | uint, `0..65534` |
+| | | 3 | lease_epoch | uint, `0..2^63-1`: monotonic per `(resource, seat_idx)` |
+| | | 4 | holder_kind | uint: `1 device`, `2 node` |
+| | | 5 | holder_id | bytes, 1..32 (`device_id` or 32-byte `node_id`) |
+| | | 6 | slot | uint, `0..2^63-1` (`Device.slot`); present iff `holder_kind == 1` |
 | | | 7 | state | uint: `1 active`, `2 cooldown`, `3 released` |
-| | | 8 | cooldown_until | uint (`HLC`): seat cannot be re-leased to `lease_epoch + 1` before this HLC |
+| | | 8 | cooldown_until | uint (HLC): no next epoch for this seat before it |
 | | | 9 | profile_sealed | bytes, `>= 40`: AEAD ciphertext of `DeviceProfile` under `extsub_secret[secret_gen]` (`spec/extsub` §4.2) |
-| | | 10 | secret_gen | uint, `0..2^63-1`; present iff field `9 profile_sealed` is present |
+| | | 10 | secret_gen | uint, `0..2^63-1`; present iff field 9 is present |
+| | | 11 | beneficiary | bytes, 16 (`user_id` whose seat this is); omitted = network pool |
+| | | 12 | source_gen | uint, `0..2^63-1`: `Resource.source_gen` the profile was derived for |
+| | | 13 | not_after | uint, Unix seconds: temporary assignment ends at this time |
+| 9 Group *(proposed, ADR-0033)* | group_id, 16 bytes | 1 | name | text, 1..64 bytes |
+| | | 2 | kind | uint: `1 user`, `2 node`; first-writer by op order (§5.2) |
+| | | 3 | rank | uint, `0..65535`: ordering key (shrink order, `by_group_rank` weights) |
+| | | 4 | tags | [text], sorted, each a tag (§5.3) |
+| 10 ResourcePolicy *(proposed, ADR-0033)* | policy_id, 16 bytes (§5.2) | 1 | label | text, 1..64 bytes |
+| | | 2 | resources | `ResourceSelector` (§5.3) |
+| | | 3 | subjects | `Selector` (§5.3) |
+| | | 4 | role | uint: `1 beneficiary`, `2 borrower`, `3 holder_candidate` |
+| | | 5 | effect | uint: `1 allow`, `2 deny` |
+| | | 6 | priority | uint, `0..65535` |
+| | | 7 | max_seats | uint, `1..65535`, per subject |
+| | | 8 | classes | [text], sorted; whole-value set of allowed traffic classes |
+| | | 9 | shrink_order | [uint], each a shrink key (§5.3), no duplicates, in priority order |
+| | | 10 | lend | `LendParams` (§5.3) |
+| | | 11 | not_after | uint, Unix seconds |
+| | | 12 | creator_key | bytes, 32; only together with field 13 (§5.2) |
+| | | 13 | id_nonce | bytes, 16; only together with field 12 (§5.2) |
+| 11 QuotaPool *(proposed, ADR-0033)* | pool_id, 16 bytes (§5.2) | 1 | label | text, 1..64 bytes |
+| | | 2 | resources | `ResourceSelector` (§5.3) |
+| | | 3 | side | uint: `1 users`, `2 nodes` |
+| | | 4 | parent | bytes, 16 (`QuotaPool` id of the same side); omitted = top-level pool of its side |
+| | | 5 | members | `Selector` (§5.3) |
+| | | 6 | guaranteed_ppm | uint, `0..1000000` |
+| | | 7 | ceil_ppm | uint, `0..1000000`, `>= guaranteed_ppm` |
+| | | 8 | weight | uint, `1..65535` (omitted = 1) |
+| | | 9 | weight_mode | uint: `1 equal`, `2 by_group_rank`, `3 extension` |
+| | | 10 | member_cap_bytes | uint, `0..2^63-1` per member per period |
+| | | 11 | slack | uint: `1 lend` (default), `2 keep` |
+| | | 12 | creator_key | bytes, 32; only together with field 13 (§5.2) |
+| | | 13 | id_nonce | bytes, 16; only together with field 12 (§5.2) |
 
 ```go
 type Endpoint struct {      // a public entry point of a node
@@ -263,42 +315,136 @@ self-reassignment) and ADR-0018:
 - Anchoring is not a validation check: an unanchored lease is valid and applies when it has no
   conflict (vectors: `creds/awg_pinned`).
 
-### 5.2. `ExternalSubscription` and `ExternalLease` (proposed, ADR-0032)
+### 5.2. Resources, seats, groups, policies and pools (proposed, ADR-0032, ADR-0033)
 
-Supplements entity types `7` and `8` above (auxiliary sealed payloads and parser rules live in
+Supplements entity types `7..11` above (sealed payloads and the parser live in
 `spec/extsub/README.md`). No reference vectors exist for these entities yet; they will be added in
-a separate commit once ADR-0032 is accepted.
+a separate commit once ADR-0032 and ADR-0033 are accepted.
 
-- **Deterministic `ExternalLease` entity id:**
+- **Creator-derived ids.** `Resource`, `ResourcePolicy` and `QuotaPool` ids may be derived from their
+  creator:
 
   ```text
-  lease_id = BLAKE2b-256(L("ext-lease") ‖ lp(sub_id) ‖ u64(seat_idx) ‖ u64(lease_epoch))
+  entity_id = BLAKE2b-256(L(label) ‖ lp(creator_key) ‖ lp(id_nonce))[0:16]
+  label     = "resource-id" | "policy-id" | "pool-id"
   ```
 
-  When a `Put` for `ExternalLease` carries all three identity fields `(1, 2, 3)`, `Entity.ID` must
-  equal `lease_id` (else `bad_body`). Partial `Put` updates (e.g. moving `state` to `cooldown` and
-  setting `cooldown_until`) still require `len(Entity.ID) == 32`.
-- **Single-allocator rule (`allocator_node`):** If `ExternalSubscription.allocator_node` is set, an
-  authority issuer key may author `ExternalLease` ops for that `sub_id` only if that issuer key
-  belongs to `allocator_node` (admin keys holding `extsub:lease` remain authorized). When
-  `allocator_node` is omitted (MVP default), only admin keys holding `extsub:lease` may author
-  leases, preventing multi-authority partition races.
-- **Sticky invariant and cooldown (projection rule):** A seat `(sub_id, seat_idx)` is never moved
-  between users at runtime. When a lease moves to `state = 2 (cooldown)`:
-  - under `rebind_policy = 1 (never)`, no higher `lease_epoch` is ever projected for that seat;
-  - under `rebind_policy = 2 (manual_only)`, a higher `lease_epoch` is projected only if authored by
-    a key holding `extsub:write` with `Deps` referencing the prior `cooldown` op;
-  - under `rebind_policy = 3 (after_cooldown)`, a higher `lease_epoch` is projected only when
-    `now >= prior.cooldown_until` and `Deps` reference the prior `cooldown` op.
-- **Conflict resolution:** If two valid active `ExternalLease` records exist for one
-  `(sub_id, seat_idx)` (e.g. concurrent `--offline` admin writes), anchored leases (those whose
-  `Deps` include the winning `ExternalSubscription` op, plus the prior epoch's `cooldown`/`released`
-  op when `lease_epoch > 0`, with `Time > max(Deps.Time)`) beat unanchored leases regardless of
-  HLC; within the same class, the smallest `(HLC of creation op, op_hash)` wins. The loser is never
-  projected into `ClientView`, `DeviceCreds`, or `NodeExtCreds` and raises `ext_sub_seat_conflict`.
-- **Confidentiality:** Plaintext subscription URLs, upstream credentials, and device profiles never
-  appear in `ExternalSubscription` or `ExternalLease` fields (`source_sealed` and `profile_sealed`
-  are AEAD-encrypted under `extsub_secret[g]`, `spec/extsub/README.md` §3.2).
+  A `Put` carrying `creator_key` and `id_nonce` must satisfy the derivation for its `Entity.ID`
+  (else `bad_body`). Because the id fixes the creator, `creator_key` is immutable without a separate
+  rule. Ids created without these fields (by full-scope keys) are 16 random bytes and have no owner
+  for `@own`.
+- **`@own` scopes.** A key that holds `res:write@own`, `res:lease@own` or `res:policy@own` but not
+  the unqualified scope passes step 3 of §6 only provisionally; after step 5 the op must satisfy the
+  ownership condition, else `not_owner`:
+  - `Resource`: the entity id derives from `creator_key = Author.Key` (fields 13/14 in the op itself
+    or in a `Deps` op of the same entity);
+  - `SeatLease`: the op carries fields `1..3`, and its `Deps` contain a valid `Resource` op of that
+    `resource` carrying `creator_key = Author.Key` with a matching derivation;
+  - `ResourcePolicy`, `QuotaPool`: the entity id derives from `creator_key = Author.Key`; field
+    `resources` lists only `Resources` (no `Tags`, no `Kinds`), each with a creation op in `Deps` as
+    for `SeatLease`.
+  A full-scope key may set `creator_key` to another key (creating an entity owned by a delegate).
+- **Deterministic `SeatLease` id:**
+
+  ```text
+  lease_id = BLAKE2b-256(L("seat-lease") ‖ lp(resource_id) ‖ u64(seat_idx) ‖ u64(lease_epoch))
+  ```
+
+  When a `Put` carries all three identity fields `(1, 2, 3)`, `Entity.ID` must equal `lease_id`
+  (else `bad_body`). Partial `Put` updates (e.g. moving `state` to `cooldown`) still require
+  `len(Entity.ID) == 32`.
+- **Single-allocator rule.** If `Resource.allocator_node` is set, an authority issuer key may write
+  `SeatLease` ops for that resource only if it belongs to `allocator_node`; admin and service keys
+  holding `res:lease` remain authorized. Otherwise issuer keys may not write leases.
+- **Sticky holder and cooldown (projection rule).** A seat's holder changes only through a higher
+  `lease_epoch`. After the previous epoch moves to `state = 2 (cooldown)` or `3 (released)`:
+  - `rebind_policy = 1 (never)`: no higher epoch is ever projected for that seat;
+  - `rebind_policy = 2 (manual_only)`: a higher epoch is projected only if written by a key holding
+    `res:write` (or `res:write@own` on its own resource) with `Deps` containing the previous epoch's
+    `cooldown`/`released` op;
+  - `rebind_policy = 3 (after_cooldown)`: a higher epoch is projected only when
+    `now >= previous.cooldown_until` and its `Deps` contain that op.
+- **Conflict resolution.** If two valid `active` leases exist for one `(resource, seat_idx)`, anchored
+  leases (whose `Deps` include the winning `Resource` op, plus the previous epoch's
+  `cooldown`/`released` op when `lease_epoch > 0`, with `Time > max(Deps.Time)`) beat unanchored
+  ones regardless of HLC; within a class the smallest `(HLC of the creating op, op_hash)` wins. The
+  loser is never compiled into `ClientView`, `DeviceCreds` or `NodeExtCreds` and raises
+  `seat_conflict`.
+- **Capacity.** For `capacity_mode = 1 (fixed)` and `2 (unknown)`, active leases with
+  `seat_idx >= capacity` are not compiled (they are shed by the allocator, ADR-0032 §8).
+- **`Group.kind`** is taken from the valid `Put` with the smallest order key (§4) that carries field
+  2; later different values are kept in `State` but ignored by logic and reported by `meshctl explain`.
+  A `User.groups` entry naming a `node` group (or a `Node.groups` entry naming a `user` group) is
+  ignored.
+- **Confidentiality.** Subscription URLs, upstream credentials and device profiles never appear in
+  plaintext fields (`source_sealed`, `profile_sealed` are AEAD-sealed, `spec/extsub` §3.2).
+
+### 5.3. Records of the resource layer (proposed, ADR-0032, ADR-0033)
+
+A **tag** is text matching `[a-z0-9._:-]{1,64}`, conventionally `namespace:value`.
+
+```go
+type Selector struct {           // union of its parts; empty = matches nothing
+    Users      [][]byte // 1, opt: user ids, sorted
+    UserGroups [][]byte // 2, opt: 16-byte Group ids (kind user), sorted
+    Nodes      [][]byte // 3, opt: node ids, sorted
+    NodeGroups [][]byte // 4, opt: 16-byte Group ids (kind node), sorted
+    Tags       []string // 5, opt: tags, sorted; match users and nodes carrying any of them
+    All        uint8    // 6, opt: 1 all users, 2 all nodes, 3 both
+}
+
+type ResourceSelector struct {   // union of its parts; empty = matches nothing
+    Resources [][]byte  // 1, opt: 16-byte Resource ids, sorted
+    Tags      []string  // 2, opt: tags, sorted
+    Kinds     []uint64  // 3, opt: Resource.kind values, sorted
+}
+
+type Period struct {
+    Anchor uint64 // 1, req: Unix seconds of the start of some period
+    Unit   uint8  // 2, req: 1 calendar_month (same day each month), 2 days (fixed length), 3 rolling window
+    Days   uint32 // 3, opt: 1..366; req iff Unit is 2 or 3
+}
+
+type LendParams struct {         // ADR-0032 §7; gateway seats only
+    Enabled     bool     // 1, opt: omitted = false
+    To          Selector // 2, opt: borrowers
+    OwnDegraded bool     // 3, opt: also lend to users whose cohort is flagged own_degraded
+    IdleWindowS uint32   // 4, opt: default 7200
+    IdleBytes   uint64   // 5, opt: default 1048576
+    Return      uint8    // 6, opt: 1 immediate (default), 2 after_dwell
+    DwellS      uint32   // 7, opt: required iff Return == 2
+}
+
+type TierParams struct {         // ADR-0032 §11; 0 or omitted = tier default, 0xFFFFFFFF = probe off
+    PingS      uint32  // 1, opt
+    ConnectS   uint32  // 2, opt
+    PageS      uint32  // 3, opt
+    HeavyS     uint32  // 4, opt
+    BudgetBPH  uint64  // 5, opt: probe bytes per hour per seat
+}
+
+type MonitorParams struct {
+    Profile uint8      // 1, opt: 1 standard, 2 frugal; omitted = automatic (ADR-0032 §11)
+    T0      TierParams // 2, opt
+    T1      TierParams // 3, opt
+    Frugal  TierParams // 4, opt
+}
+
+type PacingParams struct {       // ADR-0033 §4.2; omitted fields take the defaults
+    LoPPM       uint32 // 1, opt: default 700000
+    TargetPPM   uint32 // 2, opt: default 750000
+    HiPPM       uint32 // 3, opt: default 850000
+    CapPPM      uint32 // 4, opt: default 950000; Lo <= Target <= Hi <= Cap <= 1000000
+    Boost       uint8  // 5, opt: 1 on (default), 2 off
+    BoostMaxPPM uint32 // 6, opt: default 150000, maximum cost bonus
+    BurstS      uint32 // 7, opt: default 1800, token-bucket burst window
+    IntervalS   uint32 // 8, opt: default 900, evaluation interval
+}
+```
+
+Shrink keys (`ResourcePolicy.shrink_order`): `1 policy_priority_desc`, `2 beneficiary_is_owner_desc`,
+`3 last_active_desc`, `4 lease_age_desc`, `5 group_rank_asc`. The tie-break `lease_id asc` is
+always appended. Unknown key values are ignored by logic.
 
 Secrets never appear in plaintext in fields (CONTROL_PLANE §4.8): credentials are derived, keys are public, and external subscription sources/profiles are AEAD-sealed under `extsub_secret[g]`.
 
@@ -312,8 +458,15 @@ Actions and the scope each needs (CONTROL_PLANE §3.3):
 | User | `users:write` | `users:write` | — |
 | Device | `users:write` | `users:write` | `users:write` |
 | AwgLease | `awg:lease` | `awg:lease` | — |
-| ExternalSubscription *(proposed)* | `extsub:write` | `extsub:write` | `extsub:write` |
-| ExternalLease *(proposed)* | `extsub:lease` | `extsub:lease` | — |
+| Resource *(proposed)* | `res:write` | `res:write` | `res:write` |
+| SeatLease *(proposed)* | `res:lease` | `res:lease` | — |
+| Group *(proposed)* | `users:write` | `users:write` | — |
+| ResourcePolicy *(proposed)* | `res:policy` | `res:policy` | — |
+| QuotaPool *(proposed)* | `res:policy` | `res:policy` | — |
+
+Each `res:*` scope may instead be held with the qualifier `@own` (`res:write@own`, …), which limits
+it to entities the author owns (§5.2). New fields `User.groups`/`User.tags` need `users:write`,
+`Node.groups` needs `nodes:write`, like the other fields of their entity.
 
 "—", `SetAdd`, `SetRemove` and unknown entity types are `unsupported_body`.
 
@@ -340,7 +493,8 @@ whenever the inputs change.
       after `TrustHead` does not invalidate the op, CONTROL_PLANE §3.7);
    f. the key has `NotAfter ≠ 0` and `Time > NotAfter` → `key_expired`.
 3. `(Entity.Type, Action)` not in the table of §5 → `unsupported_body`; the key at `TrustHead` lacks
-   the scope → `no_scope`.
+   the scope → `no_scope` (a key holding only the `@own` variant of the scope passes here and is
+   checked at step 8).
 4. `PrevByAuthor` names an op present in the set whose `Author` differs or whose `Seq ≠ Seq − 1`
    → `bad_prev`. A missing previous op is not an error (slices of the log, CONTROL_PLANE §8.4).
 5. A `Deps` element is not in the set or is not valid → `missing_deps`.
@@ -348,12 +502,15 @@ whenever the inputs change.
    the HLC of the recipient is not advanced by it).
 7. Body, else `bad_body`: `Put` has non-empty `Fields`; `Tombstone` and `Revoke` have none; a Network
    entity id equals `Network`; an `AwgLease` entity id is 32 bytes (and equals `lease_id` when
-   fields `1..4` are all present); an `ExternalSubscription` entity id is 16 bytes (field `7 owner_user`
-   present iff `mode == 2`, `source_sealed` length `>= 40`, `device_limit` in `1..65535`,
-   `refresh_sec` in `900..86400` when present); an `ExternalLease` entity id is 32 bytes (and equals
+   fields `1..4` are all present); `Resource`, `Group`, `ResourcePolicy` and `QuotaPool` entity ids
+   are 16 bytes, and creator fields satisfy the derivation of §5.2 when present (each only with its
+   pair); a `Resource` has `source_sealed` length `>= 40`, `pool_seats` only with `owner_user`,
+   `refresh_sec` in `900..86400` when present; a `SeatLease` entity id is 32 bytes (and equals
    `lease_id` when fields `1..3` are all present; `profile_sealed` requires `secret_gen` and length
-   `>= 40`; `slot` present iff `target_kind == 1`); `User` field 4 only with field 3, `Device` field 8
-   only with field 6; known fields have the types and constraints of §5.
+   `>= 40`; `slot` present iff `holder_kind == 1`); a `QuotaPool` has `ceil_ppm >= guaranteed_ppm`
+   when both are in the op; `User` field 4 only with field 3, `Device` field 8 only with field 6;
+   known fields have the types and constraints of §5 and §5.3.
+8. Ownership (only for authors whose scope is `@own`-qualified, §5.2) → `not_owner`.
 
 ## 7. Merge and state
 
@@ -395,9 +552,9 @@ order and any duplicates give the same `State` bytes and digest.
 `validate` and `merge` share one format: `input.aums` (the chain path, hex, in order), `input.ops`
 (op copies, hex), `input.now`, optional `input.orders` (permutations of op indices, with repeats);
 `expect.statuses` (one per op copy, in input order), `expect.state` (hex), `expect.digest` (hex).
-Every order must give `expect.state`. Reference vectors for proposed entities `7 ExternalSubscription`
-and `8 ExternalLease` (ADR-0032) are not yet generated and will be added in a separate commit after
-ADR-0032 is accepted.
+Every order must give `expect.state`. Reference vectors for proposed entities `7..11` and fields
+`User.groups`, `User.tags`, `Node.groups` (ADR-0032, ADR-0033) are not yet generated and will be
+added in a separate commit after the ADRs are accepted.
 
 ```sh
 python3 -I spec/vectors/oplog/gen_reference.py          # rewrite spec/vectors/oplog/*.json
@@ -410,5 +567,7 @@ python3 -I spec/vectors/oplog/read_reference.py         # exit 1 if any case doe
 - Forward-removed keys can still sign ops with an old `TrustHead`; closing this needs author chains
   across incarnations or a TrustHead freshness rule (CONTROL_PLANE §4.7 step 2).
 - `SetAdd` / `SetRemove` for convenience sets (tags, groups) are reserved; v0 sets them whole by `Put`.
+- Whole-value lists (`User.groups`, `User.tags`, `Node.groups`, selectors) lose concurrent edits to the
+  same list until `SetAdd` / `SetRemove` exist (ADR-0033).
 - Field `status` of Node and Device (CONTROL_PLANE §4.6) is replaced by `Revoke` for now.
 - The digest is not yet bound to a chain head; a `Checkpoint` (§4.9) will carry `cut` + digest.

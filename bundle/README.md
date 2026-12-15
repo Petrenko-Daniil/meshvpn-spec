@@ -7,7 +7,7 @@
 > Defined by: ADR-0027 (bundle over any channel, anti-rollback), ADR-0016 (canonical CBOR),
 > ADR-0017/0021 (signature-free identity, `key_id`, domain-separated signatures), ADR-0020
 > (sealed box v2), ADR-0030 (`k-node` delivery, `ProbeSink`, `Bucket` propagation),
-> ADR-0032 (proposed: `NodeExtCreds` field 16, `LogicalNode.Provider` field 7),
+> ADR-0032 (proposed: `NodeExtCreds` field 16, `LogicalNode.Provider` field 7, `LogicalNode.Standing` field 8),
 > `docs/CLIENT.md` §6.4, §7, §9, §10. Vectors: `spec/vectors/bundle/` (ADR-0032 fields pending a separate commit).
 
 ## 1. What this is
@@ -111,7 +111,7 @@ type NetworkBundle struct {
     NodeSlots    *NodeSlots      // 15, opt: device slots this node serves and their windows (§4.1.1);
                                  //          node audience only
     NodeExtCreds []NodeExtCredBox // 16, opt (proposed, ADR-0032): sealed external outbound creds for a
-                                  //          gateway node (§5.3), sorted by (SubID, SeatIdx); node audience only
+                                  //          gateway node (§5.3), sorted by (ResourceID, SeatIdx); node audience only
     Signatures   [][2][]byte     // 23, req: [key_id, sig] pairs over L("bundle") ‖ bundle_hash
 }
 
@@ -122,9 +122,9 @@ type NodeKeyBox struct {
 
 // Proposed by ADR-0032 (v0-draft, vectors pending).
 type NodeExtCredBox struct {
-    SubID   []byte // 1, req: 16-byte ExternalSubscription entity id
-    SeatIdx uint16 // 2, req: 0..65534, leased seat index
-    Box     []byte // 3, req: sealed box v2 (ADR-0020, purpose "node-ext-creds") encrypting NodeExtOutbound (spec/extsub §4.4)
+    ResourceID []byte // 1, req: 16-byte Resource entity id
+    SeatIdx    uint16 // 2, req: 0..65534, leased seat index
+    Box        []byte // 3, req: sealed box v2 (ADR-0020, purpose "node-ext-creds") encrypting NodeExtOutbound (spec/extsub §4.4)
 }
 
 type Audience struct {
@@ -245,6 +245,9 @@ type LogicalNode struct {
     Tags     []string          // 6, opt: sorted
     Provider []byte            // 7, opt (proposed, ADR-0032): 1..32 bytes, opaque provider failure-domain id
                                //        (16-byte provider_domain_id, spec/extsub §3.3); omitted for native nodes
+    Standing uint8             // 8, opt (proposed, ADR-0032 §7): 1 normal (= omitted), 2 reserve: the exit is a
+                               //        seat whose beneficiary is this device's user; not offered while the
+                               //        device's own paths are healthy (down-ranking), used on degradation
 }
 
 // OverlayInbound: listens only on the overlay address; its TLS/Reality keys differ from any
@@ -541,8 +544,8 @@ network, another node or another generation slot. The list is covered by the bun
 ### 5.3. Sealed gateway external credentials (`node-ext-creds`, proposed by ADR-0032)
 
 In a node-audience `NetworkBundle`, optional field 16 (`NodeExtCreds`) delivers external outbound
-credentials to a gateway node assigned active `node_gateway` `ExternalLease`s (`spec/extsub/README.md`
-§4.4). Regular nodes that hold no `node_gateway` leases omit field 16; client devices never receive
+credentials to a gateway node holding active `gateway` `SeatLease`s (`holder_kind = node`,
+`spec/extsub/README.md` §4.4). Regular nodes that hold no gateway seats omit field 16; client devices never receive
 it (`bad_fields`). Each `NodeExtCredBox.Box` seals a canonical CBOR `NodeExtOutbound` to the
 gateway node's X25519 `box_key` (Node entity field 2) with sealed box v2 (ADR-0020):
 
@@ -555,7 +558,7 @@ generation   = NetworkBundle.Seq
 
 Binding `seq` prevents replaying an older gateway lease box into a newer bundle after lease
 revocation or gateway migration. Plaintext `NodeExtOutbound` contains only allowlist-validated
-endpoints for the leased `(SubID, SeatIdx)` and never carries the upstream subscription URL.
+endpoints for the leased `(ResourceID, SeatIdx)` and never carries the upstream subscription URL.
 
 ## 6. Verification order
 
@@ -577,12 +580,13 @@ gives the result.
    c. lengths (all length checks run before any value check), else `bad_length`: `NetworkID`, `ChainHead` 32 bytes; `Audience.ID` and
       `ClientView.DeviceID` 1..64; `Bucket`, `LogicalNode.Provider` (when present) and every ref 1..32; `Token` 1..64; `Address`, `Overlay`
       and `ProbeSink.Address` (when present) 4 or 16; `NodeCred.Addr4` 4, `Addr6` 16;
-      `DeviceCreds.BundleToken` 24; `NodeSlot.UID` 16; `NodeAwgPeer.IPv4` 4, `IPv6` 16; `NodeExtCredBox.SubID` 16;
+      `DeviceCreds.BundleToken` 24; `NodeSlot.UID` 16; `NodeAwgPeer.IPv4` 4, `IPv6` 16; `NodeExtCredBox.ResourceID` 16;
    d. values (all value checks run before field-by-audience checks), else `bad_value`: `Seq ≥ 1`; `NotAfter > Created`; `Audience.Kind` in 1..2; ports
       (`EntryPoint.Port`, `OverlayInbound.Port`, `ProbeSink.Port`) 1..65535; `*PPM ≤ 1 000 000`;
       `MaxHops` in 1..4; `ExitClass.Exits` non-empty; `NodeKeyBox.Generation ≤ 2^63 - 1`; every
       integer of `NodeSlots`, `NodeSlot` and `NodeAwgPeer` `≤ 2^63 - 1`; every
-      `ProbeSink.Paths` element has length `≥ 2` and starts with `"/"`;
+      `ProbeSink.Paths` element has length `≥ 2` and starts with `"/"`; `LogicalNode.Standing` (when
+      present, proposed) in 1..2;
    e. fields by audience (§4.1), else `bad_fields`.
 2. **Network:** `NetworkID ≠ pinned_network_id` → `wrong_network`.
 3. **Audience:** `Audience ≠ (own kind, own id)`, or for a device `View.DeviceID ≠ Audience.ID` →
@@ -674,13 +678,13 @@ Checked only when `Audience.Kind == 2` (node) and field 15 (`NodeSlots`) is pres
 
 Checked only when `Audience.Kind == 2` (node) and field 16 (`NodeExtCreds`) is present:
 
-1. `NodeExtCreds` is strictly ascending by `(SubID, SeatIdx)`, else `bad_order`;
+1. `NodeExtCreds` is strictly ascending by `(ResourceID, SeatIdx)`, else `bad_order`;
 2. for each `NodeExtCredBox`, open `Box` with the node's X25519 private key per §5.3
    (`purpose = "node-ext-creds"`, `network_id = NetworkBundle.NetworkID`,
    `recipient_id = Audience.ID`, `generation = NetworkBundle.Seq`); any failure of ADR-0020 `Open`
    → `node_ext_creds_open_failed`;
 3. the opened plaintext must decode as a canonical `NodeExtOutbound` (`spec/extsub/README.md` §4.4)
-   with `Version == 1`, `SubID == NodeExtCredBox.SubID`, and `SeatIdx == NodeExtCredBox.SeatIdx`,
+   with `Version == 1`, `ResourceID == NodeExtCredBox.ResourceID`, and `SeatIdx == NodeExtCredBox.SeatIdx`,
    else `bad_node_ext_creds`.
 
 ## 7. Effective view (soft state)
@@ -750,6 +754,9 @@ issuer puts in, not the format.
 - **Several issuers** share one monotonic `Seq` per `(network, audience)`: every authority issues
   `Seq = max(own last, KnownSeq) + 1` (`spec/proto/authority/README.md` §4.4). Comparing the op
   version vector in addition to `Seq` remains a future enhancement.
+- **`direct` seats (proposed, ADR-0032 §6).** Delivery of a `direct` seat's endpoint credentials to
+  its holding device (inside `DeviceCreds`), its pacing allowance and its monitor parameters are not
+  yet laid out; they will be specified together with the client side of `direct` delivery.
 
 ## 11. Vectors
 
@@ -772,6 +779,6 @@ python3 -I spec/vectors/bundle/read_reference.py         # exit 1 if any case do
 
 Fixture keys and secrets in the vectors come from public seeds and are fake. The `Op` records in
 the vectors are **placeholders** (`{1: 1, 2: network_id, 4: n, 9: {...}}`), not the full `spec/oplog` format.
-Reference vectors for proposed ADR-0032 fields (`NetworkBundle` field `16 NodeExtCreds` and
-`LogicalNode` field `7 Provider`) are not yet generated and will be added in a separate commit once
+Reference vectors for proposed ADR-0032 fields (`NetworkBundle` field `16 NodeExtCreds`,
+`LogicalNode` fields `7 Provider` and `8 Standing`) are not yet generated and will be added in a separate commit once
 ADR-0032 is accepted.
