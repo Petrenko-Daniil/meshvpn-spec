@@ -1,0 +1,232 @@
+{
+  "suite": "creds/node",
+  "version": 1,
+  "spec": "docs/CONTROL_PLANE.md §5.1a",
+  "generator": "spec/vectors/creds/gen_reference.py",
+  "description": "node_id = SHA-256(L(node-id) || lp(initial Ed25519 public key)); SS-2022 inbound iPSK = HMAC-SHA256(K_N[g], L(ss2022-server/<method>) || lp(inbound_tag))[0:n] base64; AWG preshared key = HMAC-SHA256(proto_key(awg), L(awg-psk)) base64 (ADR-0019). msg is the exact hash/HMAC input.",
+  "cases": [
+    {
+      "name": "node_id_rfc8032_test1",
+      "input": {
+        "ed25519_public_key": "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a"
+      },
+      "expect": {
+        "msg": "00126d65736876706e2f76312f6e6f64652d69640020d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a",
+        "node_id": "c350bb9f00fe8d4579a04841c15e66e97e371486aaa620d4798a3407987f2a9a"
+      }
+    },
+    {
+      "name": "node_id_rfc8032_test2",
+      "input": {
+        "ed25519_public_key": "3d4017c3e843895a92b70aa74d1b7ebc9c982ccf2ec4968cc0cd55f12af4660c"
+      },
+      "expect": {
+        "msg": "00126d65736876706e2f76312f6e6f64652d696400203d4017c3e843895a92b70aa74d1b7ebc9c982ccf2ec4968cc0cd55f12af4660c",
+        "node_id": "84201a684993d42f7639368c6242412872cd479691e12639089bdb85f0fc4545"
+      }
+    },
+    {
+      "name": "node_id_key_short",
+      "comment": "the enrollment key must be exactly 32 bytes",
+      "input": {
+        "ed25519_public_key": "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f70751"
+      },
+      "expect": {
+        "error": "bad_length"
+      }
+    },
+    {
+      "name": "node_id_chain_g0",
+      "comment": "node_id feeds K_N[g] and uid_N; the inbound iPSK changes with g",
+      "input": {
+        "master_secret": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+        "network_id": "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f",
+        "g": 0,
+        "ed25519_public_key": "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a",
+        "user_id": "808182838485868788898a8b8c8d8e8f",
+        "method": "2022-blake3-aes-256-gcm",
+        "inbound_tag": "ss-main"
+      },
+      "expect": {
+        "node_id": "c350bb9f00fe8d4579a04841c15e66e97e371486aaa620d4798a3407987f2a9a",
+        "node_key": "7c0cd1f496b09daf39d7a8c9fb88925b5c1a746c96db27bd78e82ecb2c0d0a78",
+        "uid": "0f2e56b4e73499db9a779bdf5816081e",
+        "server_psk": "uXo0691OXueHxrrJA6aKsfEgPMDIvAyUzp7ygEbYMqA="
+      }
+    },
+    {
+      "name": "node_id_chain_g1",
+      "comment": "node_id feeds K_N[g] and uid_N; the inbound iPSK changes with g",
+      "input": {
+        "master_secret": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+        "network_id": "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f",
+        "g": 1,
+        "ed25519_public_key": "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a",
+        "user_id": "808182838485868788898a8b8c8d8e8f",
+        "method": "2022-blake3-aes-256-gcm",
+        "inbound_tag": "ss-main"
+      },
+      "expect": {
+        "node_id": "c350bb9f00fe8d4579a04841c15e66e97e371486aaa620d4798a3407987f2a9a",
+        "node_key": "7c4fe494684e34327024ae25e2b7e18d98d73cff9c137a13ac2cb856f1fcec2b",
+        "uid": "0f2e56b4e73499db9a779bdf5816081e",
+        "server_psk": "Sw9x4QTV7eI+E9xKvW5tDwiDVvr5esNt4TiZDCGG+Os="
+      }
+    },
+    {
+      "name": "ss2022_server_aes_128_gcm_ss_main",
+      "input": {
+        "node_key": "a1ec7008ace806863af8d0d948f042070d51abc560c9ab42a0c915ef18254086",
+        "method": "2022-blake3-aes-128-gcm",
+        "inbound_tag": "ss-main"
+      },
+      "expect": {
+        "msg": "00306d65736876706e2f76312f7373323032322d7365727665722f323032322d626c616b65332d6165732d3132382d67636d000773732d6d61696e",
+        "server_psk": "D08hGOuWGvIELZ/GAJw9qw=="
+      }
+    },
+    {
+      "name": "ss2022_server_aes_128_gcm_ss_2",
+      "input": {
+        "node_key": "a1ec7008ace806863af8d0d948f042070d51abc560c9ab42a0c915ef18254086",
+        "method": "2022-blake3-aes-128-gcm",
+        "inbound_tag": "ss-2"
+      },
+      "expect": {
+        "msg": "00306d65736876706e2f76312f7373323032322d7365727665722f323032322d626c616b65332d6165732d3132382d67636d000473732d32",
+        "server_psk": "DZu6RcUJYUHsFbRfXuO8pA=="
+      }
+    },
+    {
+      "name": "ss2022_server_aes_256_gcm_ss_main",
+      "input": {
+        "node_key": "a1ec7008ace806863af8d0d948f042070d51abc560c9ab42a0c915ef18254086",
+        "method": "2022-blake3-aes-256-gcm",
+        "inbound_tag": "ss-main"
+      },
+      "expect": {
+        "msg": "00306d65736876706e2f76312f7373323032322d7365727665722f323032322d626c616b65332d6165732d3235362d67636d000773732d6d61696e",
+        "server_psk": "SUKFzw2I1ggrQNEe3f9cws8IZwKG2t94lZDlzt43qRA="
+      }
+    },
+    {
+      "name": "ss2022_server_aes_256_gcm_ss_2",
+      "input": {
+        "node_key": "a1ec7008ace806863af8d0d948f042070d51abc560c9ab42a0c915ef18254086",
+        "method": "2022-blake3-aes-256-gcm",
+        "inbound_tag": "ss-2"
+      },
+      "expect": {
+        "msg": "00306d65736876706e2f76312f7373323032322d7365727665722f323032322d626c616b65332d6165732d3235362d67636d000473732d32",
+        "server_psk": "/Qc78IHD0GuvU4BzZskFCgKfHE+2DUJRd6LVvY7eBvs="
+      }
+    },
+    {
+      "name": "ss2022_server_chacha20_poly1305_ss_main",
+      "input": {
+        "node_key": "a1ec7008ace806863af8d0d948f042070d51abc560c9ab42a0c915ef18254086",
+        "method": "2022-blake3-chacha20-poly1305",
+        "inbound_tag": "ss-main"
+      },
+      "expect": {
+        "msg": "00366d65736876706e2f76312f7373323032322d7365727665722f323032322d626c616b65332d63686163686132302d706f6c7931333035000773732d6d61696e",
+        "server_psk": "dLJr9+ZBbPyGbuVj1TEm29EnbLS+ojJVLX8T3jNATss="
+      }
+    },
+    {
+      "name": "ss2022_server_chacha20_poly1305_ss_2",
+      "input": {
+        "node_key": "a1ec7008ace806863af8d0d948f042070d51abc560c9ab42a0c915ef18254086",
+        "method": "2022-blake3-chacha20-poly1305",
+        "inbound_tag": "ss-2"
+      },
+      "expect": {
+        "msg": "00366d65736876706e2f76312f7373323032322d7365727665722f323032322d626c616b65332d63686163686132302d706f6c7931333035000473732d32",
+        "server_psk": "JCD+hiP2trmhJR2/ZFNHOhK11W9+3dt0FoI8HqscQho="
+      }
+    },
+    {
+      "name": "ss2022_server_tag_empty",
+      "comment": "tag must be 1..64 bytes",
+      "input": {
+        "node_key": "a1ec7008ace806863af8d0d948f042070d51abc560c9ab42a0c915ef18254086",
+        "method": "2022-blake3-aes-128-gcm",
+        "inbound_tag": ""
+      },
+      "expect": {
+        "error": "bad_tag"
+      }
+    },
+    {
+      "name": "ss2022_server_tag_long",
+      "comment": "tag must be 1..64 bytes",
+      "input": {
+        "node_key": "a1ec7008ace806863af8d0d948f042070d51abc560c9ab42a0c915ef18254086",
+        "method": "2022-blake3-aes-128-gcm",
+        "inbound_tag": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "expect": {
+        "error": "bad_tag"
+      }
+    },
+    {
+      "name": "ss2022_server_tag_space",
+      "comment": "tag alphabet is [A-Za-z0-9._-]",
+      "input": {
+        "node_key": "a1ec7008ace806863af8d0d948f042070d51abc560c9ab42a0c915ef18254086",
+        "method": "2022-blake3-aes-128-gcm",
+        "inbound_tag": "ss main"
+      },
+      "expect": {
+        "error": "bad_tag"
+      }
+    },
+    {
+      "name": "ss2022_server_unknown_method",
+      "input": {
+        "node_key": "a1ec7008ace806863af8d0d948f042070d51abc560c9ab42a0c915ef18254086",
+        "method": "aes-256-gcm",
+        "inbound_tag": "ss-main"
+      },
+      "expect": {
+        "error": "unknown_method"
+      }
+    },
+    {
+      "name": "awg_psk_c0",
+      "comment": "per-peer preshared key from the unclamped proto/awg subkey",
+      "input": {
+        "cred": "f444c6784f3e713cf066ce162e040fb84af7f3ca4e67e06ce7a9e9fa072b016d"
+      },
+      "expect": {
+        "awg_proto_key": "dafa65697c384fe9b37be24fd832040574df459dcd26238a7c93a6967c128655",
+        "msg": "00126d65736876706e2f76312f6177672d70736b",
+        "preshared_key": "/gmIBmJ/EAc474XSXLRsQ1PnMocj8d9H/9HfCUOAxyI="
+      }
+    },
+    {
+      "name": "awg_psk_c1",
+      "comment": "per-peer preshared key from the unclamped proto/awg subkey",
+      "input": {
+        "cred": "de86627a857e085c578f2659e2d6acc70d9d39302b9a3dc202c8623555e824c3"
+      },
+      "expect": {
+        "awg_proto_key": "bc8c773441efebd1304ba3bb07ae2dc74d450559b7b2abb3e9378da0d26ee29c",
+        "msg": "00126d65736876706e2f76312f6177672d70736b",
+        "preshared_key": "K7RWznAePxRRtKSBZTSTq9JBS1Nwt9/hjQ6COc31ASo="
+      }
+    },
+    {
+      "name": "awg_psk_slot1_cd1",
+      "comment": "per-peer preshared key from the unclamped proto/awg subkey",
+      "input": {
+        "cred": "705b6411c94bb42f46332c4d69eb3cff3909bdb67e4c1728cbfddb140feaebed"
+      },
+      "expect": {
+        "awg_proto_key": "acadbefe9e856fe645f08530e6bb4d9b2d64bacde1d11471da873550e8b2c6d0",
+        "msg": "00126d65736876706e2f76312f6177672d70736b",
+        "preshared_key": "5xT8epknvoySKH4IWbv9NyuSCYoRVb/zBTbXnuj8QXQ="
+      }
+    }
+  ]
+}

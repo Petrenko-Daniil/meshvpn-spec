@@ -1,0 +1,158 @@
+{
+  "suite": "crypto/signature_identity",
+  "version": 1,
+  "spec": "docs/CONTROL_PLANE.md \u00a72, \u00a73.5 rule 7; ADR-0017",
+  "generator": "spec/vectors/crypto/gen_key_admission.py",
+  "description": "Record identity never depends on signature bytes. 'record' is canonical CBOR of an illustrative AUM-like map whose field 23 is an array of [key_id, signature] (key_id = public key here; the normative Signature layout belongs to the chain spec). unsigned_record = record without field 23; identity_hash = BLAKE2b-256(unsigned_record), which is also the signed message. Signatures are ZIP 215; several use a non-canonical or small-order R. Normalisation: drop invalid, keep the smallest valid signature per key_id, sort by key_id.",
+  "cases": [
+    {
+      "name": "rfc8032-signature",
+      "comment": "deterministic RFC 8032 signature by key A",
+      "input": {
+        "record": "a40101020703582011111111111111111111111111111111111111111111111111111111111111111781825820d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a584074de25833b23654b86c70f2e4c73feb3e42f6d27e66d7ed7e7171f009e665be230fe8f7206e3e7b45baf8a3f5581ff328432cc557bafff381f1614b92adc3a0b"
+      },
+      "expect": {
+        "unsigned_record": "a3010102070358201111111111111111111111111111111111111111111111111111111111111111",
+        "identity_hash": "d4d9cfc1fa09c6697cf0462d1cc6d4fefcd46780b8bef691a794ee9cff9640fb",
+        "signatures_valid": [
+          true
+        ],
+        "normalized_signatures": [
+          {
+            "key_id": "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a",
+            "signature": "74de25833b23654b86c70f2e4c73feb3e42f6d27e66d7ed7e7171f009e665be230fe8f7206e3e7b45baf8a3f5581ff328432cc557bafff381f1614b92adc3a0b"
+          }
+        ]
+      }
+    },
+    {
+      "name": "r-identity-neg-zero",
+      "comment": "R = identity encoded as x = 0 with sign bit (\"-0\"), non-canonical; S = k*a mod L; ZIP 215 valid",
+      "input": {
+        "record": "a40101020703582011111111111111111111111111111111111111111111111111111111111111111781825820d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a58400100000000000000000000000000000000000000000000000000000000000080d72f17bbf9802e5e7dc0d25dd11858ad986ffd94e921f2c39c15f07cc49b5503"
+      },
+      "expect": {
+        "unsigned_record": "a3010102070358201111111111111111111111111111111111111111111111111111111111111111",
+        "identity_hash": "d4d9cfc1fa09c6697cf0462d1cc6d4fefcd46780b8bef691a794ee9cff9640fb",
+        "signatures_valid": [
+          true
+        ],
+        "normalized_signatures": [
+          {
+            "key_id": "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a",
+            "signature": "0100000000000000000000000000000000000000000000000000000000000080d72f17bbf9802e5e7dc0d25dd11858ad986ffd94e921f2c39c15f07cc49b5503"
+          }
+        ]
+      }
+    },
+    {
+      "name": "r-identity-y-above-p",
+      "comment": "R = identity encoded with y = p + 1, non-canonical; same point R as r-identity-neg-zero, different bytes; ZIP 215 valid",
+      "input": {
+        "record": "a40101020703582011111111111111111111111111111111111111111111111111111111111111111781825820d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a5840eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7fa85620faf1862960b99666e1d8aad18ca872bae2483587786e9c09fde674ed02"
+      },
+      "expect": {
+        "unsigned_record": "a3010102070358201111111111111111111111111111111111111111111111111111111111111111",
+        "identity_hash": "d4d9cfc1fa09c6697cf0462d1cc6d4fefcd46780b8bef691a794ee9cff9640fb",
+        "signatures_valid": [
+          true
+        ],
+        "normalized_signatures": [
+          {
+            "key_id": "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a",
+            "signature": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7fa85620faf1862960b99666e1d8aad18ca872bae2483587786e9c09fde674ed02"
+          }
+        ]
+      }
+    },
+    {
+      "name": "r-identity-canonical",
+      "comment": "R = identity, canonical encoding (small-order R); ZIP 215 valid",
+      "input": {
+        "record": "a40101020703582011111111111111111111111111111111111111111111111111111111111111111781825820d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a58400100000000000000000000000000000000000000000000000000000000000000ff9e7cc0cdb39f055d71b7554414a258298a982dd10248ef0df424cfef33670e"
+      },
+      "expect": {
+        "unsigned_record": "a3010102070358201111111111111111111111111111111111111111111111111111111111111111",
+        "identity_hash": "d4d9cfc1fa09c6697cf0462d1cc6d4fefcd46780b8bef691a794ee9cff9640fb",
+        "signatures_valid": [
+          true
+        ],
+        "normalized_signatures": [
+          {
+            "key_id": "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a",
+            "signature": "0100000000000000000000000000000000000000000000000000000000000000ff9e7cc0cdb39f055d71b7554414a258298a982dd10248ef0df424cfef33670e"
+          }
+        ]
+      }
+    },
+    {
+      "name": "r-mixed-order",
+      "comment": "R = rB + T4 (order-4 torsion added to the RFC 8032 nonce point), S recomputed; ZIP 215 valid",
+      "input": {
+        "record": "a40101020703582011111111111111111111111111111111111111111111111111111111111111111781825820d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a5840b78423a38f80857aeb5e5ae8e41affd12fd572727bcd3154167a3b456bf2f49c3a58bcd31955f73bdac80c0947db196fc7af775aac42590a58892d6281d5fb0c"
+      },
+      "expect": {
+        "unsigned_record": "a3010102070358201111111111111111111111111111111111111111111111111111111111111111",
+        "identity_hash": "d4d9cfc1fa09c6697cf0462d1cc6d4fefcd46780b8bef691a794ee9cff9640fb",
+        "signatures_valid": [
+          true
+        ],
+        "normalized_signatures": [
+          {
+            "key_id": "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a",
+            "signature": "b78423a38f80857aeb5e5ae8e41affd12fd572727bcd3154167a3b456bf2f49c3a58bcd31955f73bdac80c0947db196fc7af775aac42590a58892d6281d5fb0c"
+          }
+        ]
+      }
+    },
+    {
+      "name": "unnormalized-set",
+      "comment": "multi-signed: duplicate and extra signatures by A, one by B, unsorted; normalised to one signature per key_id (smallest bytes), sorted",
+      "input": {
+        "record": "a401010207035820111111111111111111111111111111111111111111111111111111111111111117858258203d4017c3e843895a92b70aa74d1b7ebc9c982ccf2ec4968cc0cd55f12af4660c5840a20f4b4e8c055562bfa3fe92cf7be56c3e27ce2e7941d4c9af563e219c2e31c33670782fce36517f8f923073118d9186a3cd961dd731120c271747c7eff3bc05825820d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a5840eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7fa85620faf1862960b99666e1d8aad18ca872bae2483587786e9c09fde674ed02825820d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a584074de25833b23654b86c70f2e4c73feb3e42f6d27e66d7ed7e7171f009e665be230fe8f7206e3e7b45baf8a3f5581ff328432cc557bafff381f1614b92adc3a0b825820d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a584074de25833b23654b86c70f2e4c73feb3e42f6d27e66d7ed7e7171f009e665be230fe8f7206e3e7b45baf8a3f5581ff328432cc557bafff381f1614b92adc3a0b825820d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a5840b78423a38f80857aeb5e5ae8e41affd12fd572727bcd3154167a3b456bf2f49c3a58bcd31955f73bdac80c0947db196fc7af775aac42590a58892d6281d5fb0c"
+      },
+      "expect": {
+        "unsigned_record": "a3010102070358201111111111111111111111111111111111111111111111111111111111111111",
+        "identity_hash": "d4d9cfc1fa09c6697cf0462d1cc6d4fefcd46780b8bef691a794ee9cff9640fb",
+        "signatures_valid": [
+          true,
+          true,
+          true,
+          true,
+          true
+        ],
+        "normalized_signatures": [
+          {
+            "key_id": "3d4017c3e843895a92b70aa74d1b7ebc9c982ccf2ec4968cc0cd55f12af4660c",
+            "signature": "a20f4b4e8c055562bfa3fe92cf7be56c3e27ce2e7941d4c9af563e219c2e31c33670782fce36517f8f923073118d9186a3cd961dd731120c271747c7eff3bc05"
+          },
+          {
+            "key_id": "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a",
+            "signature": "74de25833b23654b86c70f2e4c73feb3e42f6d27e66d7ed7e7171f009e665be230fe8f7206e3e7b45baf8a3f5581ff328432cc557bafff381f1614b92adc3a0b"
+          }
+        ]
+      }
+    },
+    {
+      "name": "invalid-signature-dropped",
+      "comment": "an invalid signature (bit flip in S) is dropped by normalisation; identity is unchanged",
+      "input": {
+        "record": "a40101020703582011111111111111111111111111111111111111111111111111111111111111111782825820d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a584074de25833b23654b86c70f2e4c73feb3e42f6d27e66d7ed7e7171f009e665be230fe8f7206e3e7b45aaf8a3f5581ff328432cc557bafff381f1614b92adc3a0b825820d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a58400100000000000000000000000000000000000000000000000000000000000080d72f17bbf9802e5e7dc0d25dd11858ad986ffd94e921f2c39c15f07cc49b5503"
+      },
+      "expect": {
+        "unsigned_record": "a3010102070358201111111111111111111111111111111111111111111111111111111111111111",
+        "identity_hash": "d4d9cfc1fa09c6697cf0462d1cc6d4fefcd46780b8bef691a794ee9cff9640fb",
+        "signatures_valid": [
+          false,
+          true
+        ],
+        "normalized_signatures": [
+          {
+            "key_id": "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a",
+            "signature": "0100000000000000000000000000000000000000000000000000000000000080d72f17bbf9802e5e7dc0d25dd11858ad986ffd94e921f2c39c15f07cc49b5503"
+          }
+        ]
+      }
+    }
+  ]
+}

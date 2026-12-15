@@ -1,0 +1,14 @@
+{"ts":"2026-12-15T10:00:00.000Z","seq":1,"session_id":"10000000000000000000000000000001","proc_id":5001,"kind":"session.up","v":1,"mode":"tun","paths":["p1","p2"]}
+{"ts":"2026-12-15T10:00:00.000Z","seq":2,"session_id":"10000000000000000000000000000001","proc_id":5001,"kind":"net.change","iface":"wlan0","has_default_route":true}
+{"ts":"2026-12-15T10:00:00.000Z","seq":3,"session_id":"10000000000000000000000000000001","proc_id":5001,"kind":"path.switch","path_id":"p1","key":"tcp","to":"p1","reason":"primary"}
+{"ts":"2026-12-15T10:01:00.000Z","seq":4,"session_id":"10000000000000000000000000000001","proc_id":5001,"kind":"path.snapshot","paths":[{"id":"p1","state":"healthy","rtt_ms":42,"cost_ms":42,"conns":3,"verified":true},{"id":"p2","state":"healthy","rtt_ms":65,"cost_ms":65,"verified":true}]}
+{"ts":"2026-12-15T10:01:30.000Z","seq":5,"session_id":"10000000000000000000000000000001","proc_id":5001,"kind":"path.freeze_check","path_id":"p1","reason":"rx-gap","detail":"confirm deep probe started","num":{"gap_ms":3200}}
+{"ts":"2026-12-15T10:01:31.000Z","seq":6,"session_id":"10000000000000000000000000000001","proc_id":5001,"kind":"path.probe","path_id":"p1","phase":"requested","reason":"rx-gap","detail":"deep"}
+{"ts":"2026-12-15T10:01:33.000Z","seq":7,"session_id":"10000000000000000000000000000001","proc_id":5001,"kind":"path.probe","path_id":"p1","phase":"result","reason":"probe-failed","detail":"timeout","num":{"rtt_ms":2000}}
+{"ts":"2026-12-15T10:01:33.000Z","seq":8,"session_id":"10000000000000000000000000000001","proc_id":5001,"kind":"path.transition","path_id":"p1","from":"healthy","to":"suspect","reason":"stall","detail":"deep probe failed"}
+{"ts":"2026-12-15T10:01:35.000Z","seq":9,"session_id":"10000000000000000000000000000001","proc_id":5001,"kind":"path.transition","path_id":"p1","from":"suspect","to":"failed","reason":"stall","detail":"freeze confirmed"}
+{"ts":"2026-12-15T10:01:35.000Z","seq":10,"session_id":"10000000000000000000000000000001","proc_id":5001,"kind":"path.switch","path_id":"p2","key":"tcp","from":"p1","to":"p2","reason":"stall"}
+{"ts":"2026-12-15T10:01:36.000Z","seq":11,"session_id":"10000000000000000000000000000001","proc_id":5001,"kind":"path.future_kind","path_id":"p2","detail":"forward-compat event from a newer client","num":{"score_ms":12.5}}
+{"ts":"2026-12-15T10:01:37.000Z","seq":12,"session_id":"10000000000000000000000000000001","proc_id":5001,"kind":"recorder.dropped","n":3,"source":"kernel_trace"}
+{"ts":"2026-12-15T10:02:00.000Z","seq":13,"session_id":"10000000000000000000000000000001","proc_id":5001,"kind":"path.snapshot","paths":[{"id":"p1","state":"failed","flaps":1,"verified":true},{"id":"p2","state":"healthy","rtt_ms":66,"cost_ms":66,"conns":4,"verified":true}]}
+{"ts":"2026-12-15T10:03:00.000Z","seq":14,"session_id":"10000000000000000000000000000001","proc_id":5001,"kind":"session.down","reason":"signal","detail":"SIGTERM"}

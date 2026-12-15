@@ -1,0 +1,2361 @@
+{
+  "suite": "crypto/ed25519-zip215",
+  "version": 1,
+  "spec": "docs/CONTROL_PLANE.md \u00a72; ZIP 215",
+  "generator": "spec/vectors/crypto/gen_reference.py",
+  "description": "Small-order and non-canonical point encodings that ZIP 215 verification must accept (all nodes must agree). Source: zcash ed25519-zebra test vectors as copied in github.com/hdevalence/ed25519consensus@v0.2.0/zip215_test.go.",
+  "cases": [
+    {
+      "name": "zip215-000",
+      "comment": "ed25519-zebra ZIP 215 small-order case 0; RFC 8032 strict (OpenSSL) verdict: accept",
+      "input": {
+        "public_key": "0100000000000000000000000000000000000000000000000000000000000000",
+        "message": "5a63617368",
+        "signature": "01000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-001",
+      "comment": "ed25519-zebra ZIP 215 small-order case 1; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "0100000000000000000000000000000000000000000000000000000000000000",
+        "message": "5a63617368",
+        "signature": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-002",
+      "comment": "ed25519-zebra ZIP 215 small-order case 2; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "0100000000000000000000000000000000000000000000000000000000000000",
+        "message": "5a63617368",
+        "signature": "00000000000000000000000000000000000000000000000000000000000000800000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-003",
+      "comment": "ed25519-zebra ZIP 215 small-order case 3; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "0100000000000000000000000000000000000000000000000000000000000000",
+        "message": "5a63617368",
+        "signature": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc050000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-004",
+      "comment": "ed25519-zebra ZIP 215 small-order case 4; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "0100000000000000000000000000000000000000000000000000000000000000",
+        "message": "5a63617368",
+        "signature": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-005",
+      "comment": "ed25519-zebra ZIP 215 small-order case 5; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "0100000000000000000000000000000000000000000000000000000000000000",
+        "message": "5a63617368",
+        "signature": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc850000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-006",
+      "comment": "ed25519-zebra ZIP 215 small-order case 6; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "0100000000000000000000000000000000000000000000000000000000000000",
+        "message": "5a63617368",
+        "signature": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-007",
+      "comment": "ed25519-zebra ZIP 215 small-order case 7; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "0100000000000000000000000000000000000000000000000000000000000000",
+        "message": "5a63617368",
+        "signature": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac03fa0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-008",
+      "comment": "ed25519-zebra ZIP 215 small-order case 8; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "0100000000000000000000000000000000000000000000000000000000000000",
+        "message": "5a63617368",
+        "signature": "01000000000000000000000000000000000000000000000000000000000000800000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-009",
+      "comment": "ed25519-zebra ZIP 215 small-order case 9; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "0100000000000000000000000000000000000000000000000000000000000000",
+        "message": "5a63617368",
+        "signature": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-010",
+      "comment": "ed25519-zebra ZIP 215 small-order case 10; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "0100000000000000000000000000000000000000000000000000000000000000",
+        "message": "5a63617368",
+        "signature": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-011",
+      "comment": "ed25519-zebra ZIP 215 small-order case 11; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "0100000000000000000000000000000000000000000000000000000000000000",
+        "message": "5a63617368",
+        "signature": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-012",
+      "comment": "ed25519-zebra ZIP 215 small-order case 12; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "0100000000000000000000000000000000000000000000000000000000000000",
+        "message": "5a63617368",
+        "signature": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-013",
+      "comment": "ed25519-zebra ZIP 215 small-order case 13; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "0100000000000000000000000000000000000000000000000000000000000000",
+        "message": "5a63617368",
+        "signature": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-014",
+      "comment": "ed25519-zebra ZIP 215 small-order case 14; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a",
+        "message": "5a63617368",
+        "signature": "01000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-015",
+      "comment": "ed25519-zebra ZIP 215 small-order case 15; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a",
+        "message": "5a63617368",
+        "signature": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-016",
+      "comment": "ed25519-zebra ZIP 215 small-order case 16; RFC 8032 strict (OpenSSL) verdict: accept",
+      "input": {
+        "public_key": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a",
+        "message": "5a63617368",
+        "signature": "00000000000000000000000000000000000000000000000000000000000000800000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-017",
+      "comment": "ed25519-zebra ZIP 215 small-order case 17; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a",
+        "message": "5a63617368",
+        "signature": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc050000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-018",
+      "comment": "ed25519-zebra ZIP 215 small-order case 18; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a",
+        "message": "5a63617368",
+        "signature": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-019",
+      "comment": "ed25519-zebra ZIP 215 small-order case 19; RFC 8032 strict (OpenSSL) verdict: accept",
+      "input": {
+        "public_key": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a",
+        "message": "5a63617368",
+        "signature": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc850000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-020",
+      "comment": "ed25519-zebra ZIP 215 small-order case 20; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a",
+        "message": "5a63617368",
+        "signature": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-021",
+      "comment": "ed25519-zebra ZIP 215 small-order case 21; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a",
+        "message": "5a63617368",
+        "signature": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac03fa0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-022",
+      "comment": "ed25519-zebra ZIP 215 small-order case 22; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a",
+        "message": "5a63617368",
+        "signature": "01000000000000000000000000000000000000000000000000000000000000800000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-023",
+      "comment": "ed25519-zebra ZIP 215 small-order case 23; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a",
+        "message": "5a63617368",
+        "signature": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-024",
+      "comment": "ed25519-zebra ZIP 215 small-order case 24; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a",
+        "message": "5a63617368",
+        "signature": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-025",
+      "comment": "ed25519-zebra ZIP 215 small-order case 25; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a",
+        "message": "5a63617368",
+        "signature": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-026",
+      "comment": "ed25519-zebra ZIP 215 small-order case 26; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a",
+        "message": "5a63617368",
+        "signature": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-027",
+      "comment": "ed25519-zebra ZIP 215 small-order case 27; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a",
+        "message": "5a63617368",
+        "signature": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-028",
+      "comment": "ed25519-zebra ZIP 215 small-order case 28; RFC 8032 strict (OpenSSL) verdict: accept",
+      "input": {
+        "public_key": "0000000000000000000000000000000000000000000000000000000000000080",
+        "message": "5a63617368",
+        "signature": "01000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-029",
+      "comment": "ed25519-zebra ZIP 215 small-order case 29; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "0000000000000000000000000000000000000000000000000000000000000080",
+        "message": "5a63617368",
+        "signature": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-030",
+      "comment": "ed25519-zebra ZIP 215 small-order case 30; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "0000000000000000000000000000000000000000000000000000000000000080",
+        "message": "5a63617368",
+        "signature": "00000000000000000000000000000000000000000000000000000000000000800000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-031",
+      "comment": "ed25519-zebra ZIP 215 small-order case 31; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "0000000000000000000000000000000000000000000000000000000000000080",
+        "message": "5a63617368",
+        "signature": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc050000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-032",
+      "comment": "ed25519-zebra ZIP 215 small-order case 32; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "0000000000000000000000000000000000000000000000000000000000000080",
+        "message": "5a63617368",
+        "signature": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-033",
+      "comment": "ed25519-zebra ZIP 215 small-order case 33; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "0000000000000000000000000000000000000000000000000000000000000080",
+        "message": "5a63617368",
+        "signature": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc850000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-034",
+      "comment": "ed25519-zebra ZIP 215 small-order case 34; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "0000000000000000000000000000000000000000000000000000000000000080",
+        "message": "5a63617368",
+        "signature": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-035",
+      "comment": "ed25519-zebra ZIP 215 small-order case 35; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "0000000000000000000000000000000000000000000000000000000000000080",
+        "message": "5a63617368",
+        "signature": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac03fa0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-036",
+      "comment": "ed25519-zebra ZIP 215 small-order case 36; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "0000000000000000000000000000000000000000000000000000000000000080",
+        "message": "5a63617368",
+        "signature": "01000000000000000000000000000000000000000000000000000000000000800000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-037",
+      "comment": "ed25519-zebra ZIP 215 small-order case 37; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "0000000000000000000000000000000000000000000000000000000000000080",
+        "message": "5a63617368",
+        "signature": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-038",
+      "comment": "ed25519-zebra ZIP 215 small-order case 38; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "0000000000000000000000000000000000000000000000000000000000000080",
+        "message": "5a63617368",
+        "signature": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-039",
+      "comment": "ed25519-zebra ZIP 215 small-order case 39; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "0000000000000000000000000000000000000000000000000000000000000080",
+        "message": "5a63617368",
+        "signature": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-040",
+      "comment": "ed25519-zebra ZIP 215 small-order case 40; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "0000000000000000000000000000000000000000000000000000000000000080",
+        "message": "5a63617368",
+        "signature": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-041",
+      "comment": "ed25519-zebra ZIP 215 small-order case 41; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "0000000000000000000000000000000000000000000000000000000000000080",
+        "message": "5a63617368",
+        "signature": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-042",
+      "comment": "ed25519-zebra ZIP 215 small-order case 42; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc05",
+        "message": "5a63617368",
+        "signature": "01000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-043",
+      "comment": "ed25519-zebra ZIP 215 small-order case 43; RFC 8032 strict (OpenSSL) verdict: accept",
+      "input": {
+        "public_key": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc05",
+        "message": "5a63617368",
+        "signature": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-044",
+      "comment": "ed25519-zebra ZIP 215 small-order case 44; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc05",
+        "message": "5a63617368",
+        "signature": "00000000000000000000000000000000000000000000000000000000000000800000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-045",
+      "comment": "ed25519-zebra ZIP 215 small-order case 45; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc05",
+        "message": "5a63617368",
+        "signature": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc050000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-046",
+      "comment": "ed25519-zebra ZIP 215 small-order case 46; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc05",
+        "message": "5a63617368",
+        "signature": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-047",
+      "comment": "ed25519-zebra ZIP 215 small-order case 47; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc05",
+        "message": "5a63617368",
+        "signature": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc850000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-048",
+      "comment": "ed25519-zebra ZIP 215 small-order case 48; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc05",
+        "message": "5a63617368",
+        "signature": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-049",
+      "comment": "ed25519-zebra ZIP 215 small-order case 49; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc05",
+        "message": "5a63617368",
+        "signature": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac03fa0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-050",
+      "comment": "ed25519-zebra ZIP 215 small-order case 50; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc05",
+        "message": "5a63617368",
+        "signature": "01000000000000000000000000000000000000000000000000000000000000800000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-051",
+      "comment": "ed25519-zebra ZIP 215 small-order case 51; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc05",
+        "message": "5a63617368",
+        "signature": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-052",
+      "comment": "ed25519-zebra ZIP 215 small-order case 52; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc05",
+        "message": "5a63617368",
+        "signature": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-053",
+      "comment": "ed25519-zebra ZIP 215 small-order case 53; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc05",
+        "message": "5a63617368",
+        "signature": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-054",
+      "comment": "ed25519-zebra ZIP 215 small-order case 54; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc05",
+        "message": "5a63617368",
+        "signature": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-055",
+      "comment": "ed25519-zebra ZIP 215 small-order case 55; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc05",
+        "message": "5a63617368",
+        "signature": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-056",
+      "comment": "ed25519-zebra ZIP 215 small-order case 56; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+        "message": "5a63617368",
+        "signature": "01000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-057",
+      "comment": "ed25519-zebra ZIP 215 small-order case 57; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+        "message": "5a63617368",
+        "signature": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-058",
+      "comment": "ed25519-zebra ZIP 215 small-order case 58; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+        "message": "5a63617368",
+        "signature": "00000000000000000000000000000000000000000000000000000000000000800000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-059",
+      "comment": "ed25519-zebra ZIP 215 small-order case 59; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+        "message": "5a63617368",
+        "signature": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc050000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-060",
+      "comment": "ed25519-zebra ZIP 215 small-order case 60; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+        "message": "5a63617368",
+        "signature": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-061",
+      "comment": "ed25519-zebra ZIP 215 small-order case 61; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+        "message": "5a63617368",
+        "signature": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc850000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-062",
+      "comment": "ed25519-zebra ZIP 215 small-order case 62; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+        "message": "5a63617368",
+        "signature": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-063",
+      "comment": "ed25519-zebra ZIP 215 small-order case 63; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+        "message": "5a63617368",
+        "signature": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac03fa0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-064",
+      "comment": "ed25519-zebra ZIP 215 small-order case 64; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+        "message": "5a63617368",
+        "signature": "01000000000000000000000000000000000000000000000000000000000000800000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-065",
+      "comment": "ed25519-zebra ZIP 215 small-order case 65; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+        "message": "5a63617368",
+        "signature": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-066",
+      "comment": "ed25519-zebra ZIP 215 small-order case 66; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+        "message": "5a63617368",
+        "signature": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-067",
+      "comment": "ed25519-zebra ZIP 215 small-order case 67; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+        "message": "5a63617368",
+        "signature": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-068",
+      "comment": "ed25519-zebra ZIP 215 small-order case 68; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+        "message": "5a63617368",
+        "signature": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-069",
+      "comment": "ed25519-zebra ZIP 215 small-order case 69; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+        "message": "5a63617368",
+        "signature": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-070",
+      "comment": "ed25519-zebra ZIP 215 small-order case 70; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc85",
+        "message": "5a63617368",
+        "signature": "01000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-071",
+      "comment": "ed25519-zebra ZIP 215 small-order case 71; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc85",
+        "message": "5a63617368",
+        "signature": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-072",
+      "comment": "ed25519-zebra ZIP 215 small-order case 72; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc85",
+        "message": "5a63617368",
+        "signature": "00000000000000000000000000000000000000000000000000000000000000800000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-073",
+      "comment": "ed25519-zebra ZIP 215 small-order case 73; RFC 8032 strict (OpenSSL) verdict: accept",
+      "input": {
+        "public_key": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc85",
+        "message": "5a63617368",
+        "signature": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc050000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-074",
+      "comment": "ed25519-zebra ZIP 215 small-order case 74; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc85",
+        "message": "5a63617368",
+        "signature": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-075",
+      "comment": "ed25519-zebra ZIP 215 small-order case 75; RFC 8032 strict (OpenSSL) verdict: accept",
+      "input": {
+        "public_key": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc85",
+        "message": "5a63617368",
+        "signature": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc850000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-076",
+      "comment": "ed25519-zebra ZIP 215 small-order case 76; RFC 8032 strict (OpenSSL) verdict: accept",
+      "input": {
+        "public_key": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc85",
+        "message": "5a63617368",
+        "signature": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-077",
+      "comment": "ed25519-zebra ZIP 215 small-order case 77; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc85",
+        "message": "5a63617368",
+        "signature": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac03fa0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-078",
+      "comment": "ed25519-zebra ZIP 215 small-order case 78; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc85",
+        "message": "5a63617368",
+        "signature": "01000000000000000000000000000000000000000000000000000000000000800000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-079",
+      "comment": "ed25519-zebra ZIP 215 small-order case 79; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc85",
+        "message": "5a63617368",
+        "signature": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-080",
+      "comment": "ed25519-zebra ZIP 215 small-order case 80; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc85",
+        "message": "5a63617368",
+        "signature": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-081",
+      "comment": "ed25519-zebra ZIP 215 small-order case 81; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc85",
+        "message": "5a63617368",
+        "signature": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-082",
+      "comment": "ed25519-zebra ZIP 215 small-order case 82; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc85",
+        "message": "5a63617368",
+        "signature": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-083",
+      "comment": "ed25519-zebra ZIP 215 small-order case 83; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc85",
+        "message": "5a63617368",
+        "signature": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-084",
+      "comment": "ed25519-zebra ZIP 215 small-order case 84; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "0000000000000000000000000000000000000000000000000000000000000000",
+        "message": "5a63617368",
+        "signature": "01000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-085",
+      "comment": "ed25519-zebra ZIP 215 small-order case 85; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "0000000000000000000000000000000000000000000000000000000000000000",
+        "message": "5a63617368",
+        "signature": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-086",
+      "comment": "ed25519-zebra ZIP 215 small-order case 86; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "0000000000000000000000000000000000000000000000000000000000000000",
+        "message": "5a63617368",
+        "signature": "00000000000000000000000000000000000000000000000000000000000000800000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-087",
+      "comment": "ed25519-zebra ZIP 215 small-order case 87; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "0000000000000000000000000000000000000000000000000000000000000000",
+        "message": "5a63617368",
+        "signature": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc050000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-088",
+      "comment": "ed25519-zebra ZIP 215 small-order case 88; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "0000000000000000000000000000000000000000000000000000000000000000",
+        "message": "5a63617368",
+        "signature": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-089",
+      "comment": "ed25519-zebra ZIP 215 small-order case 89; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "0000000000000000000000000000000000000000000000000000000000000000",
+        "message": "5a63617368",
+        "signature": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc850000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-090",
+      "comment": "ed25519-zebra ZIP 215 small-order case 90; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "0000000000000000000000000000000000000000000000000000000000000000",
+        "message": "5a63617368",
+        "signature": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-091",
+      "comment": "ed25519-zebra ZIP 215 small-order case 91; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "0000000000000000000000000000000000000000000000000000000000000000",
+        "message": "5a63617368",
+        "signature": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac03fa0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-092",
+      "comment": "ed25519-zebra ZIP 215 small-order case 92; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "0000000000000000000000000000000000000000000000000000000000000000",
+        "message": "5a63617368",
+        "signature": "01000000000000000000000000000000000000000000000000000000000000800000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-093",
+      "comment": "ed25519-zebra ZIP 215 small-order case 93; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "0000000000000000000000000000000000000000000000000000000000000000",
+        "message": "5a63617368",
+        "signature": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-094",
+      "comment": "ed25519-zebra ZIP 215 small-order case 94; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "0000000000000000000000000000000000000000000000000000000000000000",
+        "message": "5a63617368",
+        "signature": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-095",
+      "comment": "ed25519-zebra ZIP 215 small-order case 95; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "0000000000000000000000000000000000000000000000000000000000000000",
+        "message": "5a63617368",
+        "signature": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-096",
+      "comment": "ed25519-zebra ZIP 215 small-order case 96; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "0000000000000000000000000000000000000000000000000000000000000000",
+        "message": "5a63617368",
+        "signature": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-097",
+      "comment": "ed25519-zebra ZIP 215 small-order case 97; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "0000000000000000000000000000000000000000000000000000000000000000",
+        "message": "5a63617368",
+        "signature": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-098",
+      "comment": "ed25519-zebra ZIP 215 small-order case 98; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac03fa",
+        "message": "5a63617368",
+        "signature": "01000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-099",
+      "comment": "ed25519-zebra ZIP 215 small-order case 99; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac03fa",
+        "message": "5a63617368",
+        "signature": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-100",
+      "comment": "ed25519-zebra ZIP 215 small-order case 100; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac03fa",
+        "message": "5a63617368",
+        "signature": "00000000000000000000000000000000000000000000000000000000000000800000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-101",
+      "comment": "ed25519-zebra ZIP 215 small-order case 101; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac03fa",
+        "message": "5a63617368",
+        "signature": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc050000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-102",
+      "comment": "ed25519-zebra ZIP 215 small-order case 102; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac03fa",
+        "message": "5a63617368",
+        "signature": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-103",
+      "comment": "ed25519-zebra ZIP 215 small-order case 103; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac03fa",
+        "message": "5a63617368",
+        "signature": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc850000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-104",
+      "comment": "ed25519-zebra ZIP 215 small-order case 104; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac03fa",
+        "message": "5a63617368",
+        "signature": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-105",
+      "comment": "ed25519-zebra ZIP 215 small-order case 105; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac03fa",
+        "message": "5a63617368",
+        "signature": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac03fa0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-106",
+      "comment": "ed25519-zebra ZIP 215 small-order case 106; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac03fa",
+        "message": "5a63617368",
+        "signature": "01000000000000000000000000000000000000000000000000000000000000800000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-107",
+      "comment": "ed25519-zebra ZIP 215 small-order case 107; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac03fa",
+        "message": "5a63617368",
+        "signature": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-108",
+      "comment": "ed25519-zebra ZIP 215 small-order case 108; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac03fa",
+        "message": "5a63617368",
+        "signature": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-109",
+      "comment": "ed25519-zebra ZIP 215 small-order case 109; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac03fa",
+        "message": "5a63617368",
+        "signature": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-110",
+      "comment": "ed25519-zebra ZIP 215 small-order case 110; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac03fa",
+        "message": "5a63617368",
+        "signature": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-111",
+      "comment": "ed25519-zebra ZIP 215 small-order case 111; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac03fa",
+        "message": "5a63617368",
+        "signature": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-112",
+      "comment": "ed25519-zebra ZIP 215 small-order case 112; RFC 8032 strict (OpenSSL) verdict: accept",
+      "input": {
+        "public_key": "0100000000000000000000000000000000000000000000000000000000000080",
+        "message": "5a63617368",
+        "signature": "01000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-113",
+      "comment": "ed25519-zebra ZIP 215 small-order case 113; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "0100000000000000000000000000000000000000000000000000000000000080",
+        "message": "5a63617368",
+        "signature": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-114",
+      "comment": "ed25519-zebra ZIP 215 small-order case 114; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "0100000000000000000000000000000000000000000000000000000000000080",
+        "message": "5a63617368",
+        "signature": "00000000000000000000000000000000000000000000000000000000000000800000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-115",
+      "comment": "ed25519-zebra ZIP 215 small-order case 115; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "0100000000000000000000000000000000000000000000000000000000000080",
+        "message": "5a63617368",
+        "signature": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc050000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-116",
+      "comment": "ed25519-zebra ZIP 215 small-order case 116; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "0100000000000000000000000000000000000000000000000000000000000080",
+        "message": "5a63617368",
+        "signature": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-117",
+      "comment": "ed25519-zebra ZIP 215 small-order case 117; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "0100000000000000000000000000000000000000000000000000000000000080",
+        "message": "5a63617368",
+        "signature": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc850000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-118",
+      "comment": "ed25519-zebra ZIP 215 small-order case 118; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "0100000000000000000000000000000000000000000000000000000000000080",
+        "message": "5a63617368",
+        "signature": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-119",
+      "comment": "ed25519-zebra ZIP 215 small-order case 119; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "0100000000000000000000000000000000000000000000000000000000000080",
+        "message": "5a63617368",
+        "signature": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac03fa0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-120",
+      "comment": "ed25519-zebra ZIP 215 small-order case 120; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "0100000000000000000000000000000000000000000000000000000000000080",
+        "message": "5a63617368",
+        "signature": "01000000000000000000000000000000000000000000000000000000000000800000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-121",
+      "comment": "ed25519-zebra ZIP 215 small-order case 121; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "0100000000000000000000000000000000000000000000000000000000000080",
+        "message": "5a63617368",
+        "signature": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-122",
+      "comment": "ed25519-zebra ZIP 215 small-order case 122; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "0100000000000000000000000000000000000000000000000000000000000080",
+        "message": "5a63617368",
+        "signature": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-123",
+      "comment": "ed25519-zebra ZIP 215 small-order case 123; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "0100000000000000000000000000000000000000000000000000000000000080",
+        "message": "5a63617368",
+        "signature": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-124",
+      "comment": "ed25519-zebra ZIP 215 small-order case 124; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "0100000000000000000000000000000000000000000000000000000000000080",
+        "message": "5a63617368",
+        "signature": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-125",
+      "comment": "ed25519-zebra ZIP 215 small-order case 125; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "0100000000000000000000000000000000000000000000000000000000000080",
+        "message": "5a63617368",
+        "signature": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-126",
+      "comment": "ed25519-zebra ZIP 215 small-order case 126; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "message": "5a63617368",
+        "signature": "01000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-127",
+      "comment": "ed25519-zebra ZIP 215 small-order case 127; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "message": "5a63617368",
+        "signature": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-128",
+      "comment": "ed25519-zebra ZIP 215 small-order case 128; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "message": "5a63617368",
+        "signature": "00000000000000000000000000000000000000000000000000000000000000800000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-129",
+      "comment": "ed25519-zebra ZIP 215 small-order case 129; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "message": "5a63617368",
+        "signature": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc050000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-130",
+      "comment": "ed25519-zebra ZIP 215 small-order case 130; RFC 8032 strict (OpenSSL) verdict: accept",
+      "input": {
+        "public_key": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "message": "5a63617368",
+        "signature": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-131",
+      "comment": "ed25519-zebra ZIP 215 small-order case 131; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "message": "5a63617368",
+        "signature": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc850000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-132",
+      "comment": "ed25519-zebra ZIP 215 small-order case 132; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "message": "5a63617368",
+        "signature": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-133",
+      "comment": "ed25519-zebra ZIP 215 small-order case 133; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "message": "5a63617368",
+        "signature": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac03fa0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-134",
+      "comment": "ed25519-zebra ZIP 215 small-order case 134; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "message": "5a63617368",
+        "signature": "01000000000000000000000000000000000000000000000000000000000000800000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-135",
+      "comment": "ed25519-zebra ZIP 215 small-order case 135; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "message": "5a63617368",
+        "signature": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-136",
+      "comment": "ed25519-zebra ZIP 215 small-order case 136; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "message": "5a63617368",
+        "signature": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-137",
+      "comment": "ed25519-zebra ZIP 215 small-order case 137; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "message": "5a63617368",
+        "signature": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-138",
+      "comment": "ed25519-zebra ZIP 215 small-order case 138; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "message": "5a63617368",
+        "signature": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-139",
+      "comment": "ed25519-zebra ZIP 215 small-order case 139; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "message": "5a63617368",
+        "signature": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-140",
+      "comment": "ed25519-zebra ZIP 215 small-order case 140; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+        "message": "5a63617368",
+        "signature": "01000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-141",
+      "comment": "ed25519-zebra ZIP 215 small-order case 141; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+        "message": "5a63617368",
+        "signature": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-142",
+      "comment": "ed25519-zebra ZIP 215 small-order case 142; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+        "message": "5a63617368",
+        "signature": "00000000000000000000000000000000000000000000000000000000000000800000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-143",
+      "comment": "ed25519-zebra ZIP 215 small-order case 143; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+        "message": "5a63617368",
+        "signature": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc050000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-144",
+      "comment": "ed25519-zebra ZIP 215 small-order case 144; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+        "message": "5a63617368",
+        "signature": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-145",
+      "comment": "ed25519-zebra ZIP 215 small-order case 145; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+        "message": "5a63617368",
+        "signature": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc850000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-146",
+      "comment": "ed25519-zebra ZIP 215 small-order case 146; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+        "message": "5a63617368",
+        "signature": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-147",
+      "comment": "ed25519-zebra ZIP 215 small-order case 147; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+        "message": "5a63617368",
+        "signature": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac03fa0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-148",
+      "comment": "ed25519-zebra ZIP 215 small-order case 148; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+        "message": "5a63617368",
+        "signature": "01000000000000000000000000000000000000000000000000000000000000800000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-149",
+      "comment": "ed25519-zebra ZIP 215 small-order case 149; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+        "message": "5a63617368",
+        "signature": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-150",
+      "comment": "ed25519-zebra ZIP 215 small-order case 150; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+        "message": "5a63617368",
+        "signature": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-151",
+      "comment": "ed25519-zebra ZIP 215 small-order case 151; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+        "message": "5a63617368",
+        "signature": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-152",
+      "comment": "ed25519-zebra ZIP 215 small-order case 152; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+        "message": "5a63617368",
+        "signature": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-153",
+      "comment": "ed25519-zebra ZIP 215 small-order case 153; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+        "message": "5a63617368",
+        "signature": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-154",
+      "comment": "ed25519-zebra ZIP 215 small-order case 154; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "message": "5a63617368",
+        "signature": "01000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-155",
+      "comment": "ed25519-zebra ZIP 215 small-order case 155; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "message": "5a63617368",
+        "signature": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-156",
+      "comment": "ed25519-zebra ZIP 215 small-order case 156; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "message": "5a63617368",
+        "signature": "00000000000000000000000000000000000000000000000000000000000000800000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-157",
+      "comment": "ed25519-zebra ZIP 215 small-order case 157; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "message": "5a63617368",
+        "signature": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc050000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-158",
+      "comment": "ed25519-zebra ZIP 215 small-order case 158; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "message": "5a63617368",
+        "signature": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-159",
+      "comment": "ed25519-zebra ZIP 215 small-order case 159; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "message": "5a63617368",
+        "signature": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc850000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-160",
+      "comment": "ed25519-zebra ZIP 215 small-order case 160; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "message": "5a63617368",
+        "signature": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-161",
+      "comment": "ed25519-zebra ZIP 215 small-order case 161; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "message": "5a63617368",
+        "signature": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac03fa0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-162",
+      "comment": "ed25519-zebra ZIP 215 small-order case 162; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "message": "5a63617368",
+        "signature": "01000000000000000000000000000000000000000000000000000000000000800000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-163",
+      "comment": "ed25519-zebra ZIP 215 small-order case 163; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "message": "5a63617368",
+        "signature": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-164",
+      "comment": "ed25519-zebra ZIP 215 small-order case 164; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "message": "5a63617368",
+        "signature": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-165",
+      "comment": "ed25519-zebra ZIP 215 small-order case 165; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "message": "5a63617368",
+        "signature": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-166",
+      "comment": "ed25519-zebra ZIP 215 small-order case 166; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "message": "5a63617368",
+        "signature": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-167",
+      "comment": "ed25519-zebra ZIP 215 small-order case 167; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "message": "5a63617368",
+        "signature": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-168",
+      "comment": "ed25519-zebra ZIP 215 small-order case 168; RFC 8032 strict (OpenSSL) verdict: accept",
+      "input": {
+        "public_key": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+        "message": "5a63617368",
+        "signature": "01000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-169",
+      "comment": "ed25519-zebra ZIP 215 small-order case 169; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+        "message": "5a63617368",
+        "signature": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-170",
+      "comment": "ed25519-zebra ZIP 215 small-order case 170; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+        "message": "5a63617368",
+        "signature": "00000000000000000000000000000000000000000000000000000000000000800000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-171",
+      "comment": "ed25519-zebra ZIP 215 small-order case 171; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+        "message": "5a63617368",
+        "signature": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc050000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-172",
+      "comment": "ed25519-zebra ZIP 215 small-order case 172; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+        "message": "5a63617368",
+        "signature": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-173",
+      "comment": "ed25519-zebra ZIP 215 small-order case 173; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+        "message": "5a63617368",
+        "signature": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc850000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-174",
+      "comment": "ed25519-zebra ZIP 215 small-order case 174; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+        "message": "5a63617368",
+        "signature": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-175",
+      "comment": "ed25519-zebra ZIP 215 small-order case 175; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+        "message": "5a63617368",
+        "signature": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac03fa0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-176",
+      "comment": "ed25519-zebra ZIP 215 small-order case 176; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+        "message": "5a63617368",
+        "signature": "01000000000000000000000000000000000000000000000000000000000000800000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-177",
+      "comment": "ed25519-zebra ZIP 215 small-order case 177; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+        "message": "5a63617368",
+        "signature": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-178",
+      "comment": "ed25519-zebra ZIP 215 small-order case 178; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+        "message": "5a63617368",
+        "signature": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-179",
+      "comment": "ed25519-zebra ZIP 215 small-order case 179; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+        "message": "5a63617368",
+        "signature": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-180",
+      "comment": "ed25519-zebra ZIP 215 small-order case 180; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+        "message": "5a63617368",
+        "signature": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-181",
+      "comment": "ed25519-zebra ZIP 215 small-order case 181; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+        "message": "5a63617368",
+        "signature": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-182",
+      "comment": "ed25519-zebra ZIP 215 small-order case 182; RFC 8032 strict (OpenSSL) verdict: accept",
+      "input": {
+        "public_key": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "message": "5a63617368",
+        "signature": "01000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-183",
+      "comment": "ed25519-zebra ZIP 215 small-order case 183; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "message": "5a63617368",
+        "signature": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-184",
+      "comment": "ed25519-zebra ZIP 215 small-order case 184; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "message": "5a63617368",
+        "signature": "00000000000000000000000000000000000000000000000000000000000000800000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-185",
+      "comment": "ed25519-zebra ZIP 215 small-order case 185; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "message": "5a63617368",
+        "signature": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc050000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-186",
+      "comment": "ed25519-zebra ZIP 215 small-order case 186; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "message": "5a63617368",
+        "signature": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-187",
+      "comment": "ed25519-zebra ZIP 215 small-order case 187; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "message": "5a63617368",
+        "signature": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc850000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-188",
+      "comment": "ed25519-zebra ZIP 215 small-order case 188; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "message": "5a63617368",
+        "signature": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-189",
+      "comment": "ed25519-zebra ZIP 215 small-order case 189; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "message": "5a63617368",
+        "signature": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac03fa0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-190",
+      "comment": "ed25519-zebra ZIP 215 small-order case 190; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "message": "5a63617368",
+        "signature": "01000000000000000000000000000000000000000000000000000000000000800000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-191",
+      "comment": "ed25519-zebra ZIP 215 small-order case 191; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "message": "5a63617368",
+        "signature": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-192",
+      "comment": "ed25519-zebra ZIP 215 small-order case 192; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "message": "5a63617368",
+        "signature": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-193",
+      "comment": "ed25519-zebra ZIP 215 small-order case 193; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "message": "5a63617368",
+        "signature": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-194",
+      "comment": "ed25519-zebra ZIP 215 small-order case 194; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "message": "5a63617368",
+        "signature": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "zip215-195",
+      "comment": "ed25519-zebra ZIP 215 small-order case 195; RFC 8032 strict (OpenSSL) verdict: reject",
+      "input": {
+        "public_key": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "message": "5a63617368",
+        "signature": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "valid": true
+      }
+    }
+  ]
+}

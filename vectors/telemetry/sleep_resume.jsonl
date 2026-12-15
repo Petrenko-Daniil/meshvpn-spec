@@ -1,0 +1,6 @@
+{"ts":"2026-12-15T10:00:00.000Z","seq":1,"session_id":"10000000000000000000000000000001","proc_id":3001,"kind":"session.up","v":1,"mode":"tun","paths":["p1"]}
+{"ts":"2026-12-15T10:01:00.000Z","seq":2,"session_id":"10000000000000000000000000000001","proc_id":3001,"kind":"path.snapshot","paths":[{"id":"p1","state":"healthy","rtt_ms":45,"cost_ms":45,"verified":true}]}
+{"ts":"2026-12-15T10:01:30.000Z","seq":3,"session_id":"10000000000000000000000000000001","proc_id":3001,"kind":"host.sleep","gap_ms":1800000}
+{"ts":"2026-12-15T10:31:30.000Z","seq":4,"session_id":"10000000000000000000000000000001","proc_id":3001,"kind":"host.resume","slept_ms":1800000,"mono_ms":150}
+{"ts":"2026-12-15T10:32:00.000Z","seq":5,"session_id":"10000000000000000000000000000001","proc_id":3001,"kind":"path.snapshot","paths":[{"id":"p1","state":"healthy","rtt_ms":48,"cost_ms":48,"verified":true}]}
+{"ts":"2026-12-15T10:33:00.000Z","seq":6,"session_id":"10000000000000000000000000000001","proc_id":3001,"kind":"session.down","reason":"signal","detail":"SIGTERM"}

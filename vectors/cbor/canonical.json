@@ -1,0 +1,1435 @@
+{
+  "suite": "cbor/canonical",
+  "version": 1,
+  "spec": "docs/CONTROL_PLANE.md §2; RFC 8949 §4.2",
+  "generator": "spec/vectors/cbor/gen_reference.py",
+  "description": "Canonical CBOR profile for signed records. Value cases: input.value is a typed value, expect.cbor its only valid encoding; decoding expect.cbor must give input.value back. Typed value notation: {\"uint\": n|\"decimal\"}, {\"nint\": n}, {\"bytes\": hex}, {\"text\": s}, {\"bool\": b}, {\"null\": true}, {\"array\": [v...]}, {\"map\": [[k, v]...]} (map entries are listed in arbitrary order). Negative cases: input.cbor must be rejected by the decoder with expect.error. Error codes: float, indefinite_length, duplicate_key, key_order, key_type, int_range, non_minimal, tag, simple_value, invalid_utf8, trailing_bytes, truncated, malformed, record_key, type. Record cases (input.schema = testrecord): a map with unsigned integer keys {1: a uint, 2: b text, 3: c bytes (optional), 4: child testrecord (optional)}; keys not in the schema are unknown fields and must be preserved, so re-encoding the decoded record gives expect.cbor (= input.cbor) byte for byte; expect.unknown_keys lists the unknown keys at top level, expect.known the known scalar fields (c as hex).",
+  "cases": [
+    {
+      "name": "uint_0",
+      "input": {
+        "value": {
+          "uint": 0
+        }
+      },
+      "expect": {
+        "cbor": "00"
+      }
+    },
+    {
+      "name": "uint_23",
+      "comment": "largest immediate value",
+      "input": {
+        "value": {
+          "uint": 23
+        }
+      },
+      "expect": {
+        "cbor": "17"
+      }
+    },
+    {
+      "name": "uint_24",
+      "comment": "smallest one-byte argument",
+      "input": {
+        "value": {
+          "uint": 24
+        }
+      },
+      "expect": {
+        "cbor": "1818"
+      }
+    },
+    {
+      "name": "uint_255",
+      "input": {
+        "value": {
+          "uint": 255
+        }
+      },
+      "expect": {
+        "cbor": "18ff"
+      }
+    },
+    {
+      "name": "uint_256",
+      "comment": "smallest two-byte argument",
+      "input": {
+        "value": {
+          "uint": 256
+        }
+      },
+      "expect": {
+        "cbor": "190100"
+      }
+    },
+    {
+      "name": "uint_65535",
+      "input": {
+        "value": {
+          "uint": 65535
+        }
+      },
+      "expect": {
+        "cbor": "19ffff"
+      }
+    },
+    {
+      "name": "uint_65536",
+      "comment": "smallest four-byte argument",
+      "input": {
+        "value": {
+          "uint": 65536
+        }
+      },
+      "expect": {
+        "cbor": "1a00010000"
+      }
+    },
+    {
+      "name": "uint_4294967295",
+      "input": {
+        "value": {
+          "uint": 4294967295
+        }
+      },
+      "expect": {
+        "cbor": "1affffffff"
+      }
+    },
+    {
+      "name": "uint_4294967296",
+      "comment": "smallest eight-byte argument",
+      "input": {
+        "value": {
+          "uint": 4294967296
+        }
+      },
+      "expect": {
+        "cbor": "1b0000000100000000"
+      }
+    },
+    {
+      "name": "uint_max",
+      "comment": "2^64-1, written as a decimal string in JSON",
+      "input": {
+        "value": {
+          "uint": "18446744073709551615"
+        }
+      },
+      "expect": {
+        "cbor": "1bffffffffffffffff"
+      }
+    },
+    {
+      "name": "nint_1",
+      "input": {
+        "value": {
+          "nint": -1
+        }
+      },
+      "expect": {
+        "cbor": "20"
+      }
+    },
+    {
+      "name": "nint_24",
+      "input": {
+        "value": {
+          "nint": -24
+        }
+      },
+      "expect": {
+        "cbor": "37"
+      }
+    },
+    {
+      "name": "nint_25",
+      "input": {
+        "value": {
+          "nint": -25
+        }
+      },
+      "expect": {
+        "cbor": "3818"
+      }
+    },
+    {
+      "name": "nint_256",
+      "input": {
+        "value": {
+          "nint": -256
+        }
+      },
+      "expect": {
+        "cbor": "38ff"
+      }
+    },
+    {
+      "name": "nint_257",
+      "input": {
+        "value": {
+          "nint": -257
+        }
+      },
+      "expect": {
+        "cbor": "390100"
+      }
+    },
+    {
+      "name": "nint_65537",
+      "input": {
+        "value": {
+          "nint": -65537
+        }
+      },
+      "expect": {
+        "cbor": "3a00010000"
+      }
+    },
+    {
+      "name": "nint_int64_min",
+      "comment": "-2^63",
+      "input": {
+        "value": {
+          "nint": -9223372036854775808
+        }
+      },
+      "expect": {
+        "cbor": "3b7fffffffffffffff"
+      }
+    },
+    {
+      "name": "bytes_empty",
+      "input": {
+        "value": {
+          "bytes": ""
+        }
+      },
+      "expect": {
+        "cbor": "40"
+      }
+    },
+    {
+      "name": "bytes_23",
+      "input": {
+        "value": {
+          "bytes": "ababababababababababababababababababababababab"
+        }
+      },
+      "expect": {
+        "cbor": "57ababababababababababababababababababababababab"
+      }
+    },
+    {
+      "name": "bytes_24",
+      "comment": "length moves to a one-byte argument",
+      "input": {
+        "value": {
+          "bytes": "abababababababababababababababababababababababab"
+        }
+      },
+      "expect": {
+        "cbor": "5818abababababababababababababababababababababababab"
+      }
+    },
+    {
+      "name": "bytes_256",
+      "comment": "length moves to a two-byte argument",
+      "input": {
+        "value": {
+          "bytes": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+        }
+      },
+      "expect": {
+        "cbor": "59010000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+      }
+    },
+    {
+      "name": "text_empty",
+      "input": {
+        "value": {
+          "text": ""
+        }
+      },
+      "expect": {
+        "cbor": "60"
+      }
+    },
+    {
+      "name": "text_ascii",
+      "input": {
+        "value": {
+          "text": "meshvpn"
+        }
+      },
+      "expect": {
+        "cbor": "676d65736876706e"
+      }
+    },
+    {
+      "name": "text_utf8",
+      "comment": "multi-byte UTF-8, length counts bytes",
+      "input": {
+        "value": {
+          "text": "привет ☃"
+        }
+      },
+      "expect": {
+        "cbor": "70d0bfd180d0b8d0b2d0b5d18220e29883"
+      }
+    },
+    {
+      "name": "text_24",
+      "input": {
+        "value": {
+          "text": "xxxxxxxxxxxxxxxxxxxxxxxx"
+        }
+      },
+      "expect": {
+        "cbor": "7818787878787878787878787878787878787878787878787878"
+      }
+    },
+    {
+      "name": "false",
+      "input": {
+        "value": {
+          "bool": false
+        }
+      },
+      "expect": {
+        "cbor": "f4"
+      }
+    },
+    {
+      "name": "true",
+      "input": {
+        "value": {
+          "bool": true
+        }
+      },
+      "expect": {
+        "cbor": "f5"
+      }
+    },
+    {
+      "name": "null",
+      "input": {
+        "value": {
+          "null": true
+        }
+      },
+      "expect": {
+        "cbor": "f6"
+      }
+    },
+    {
+      "name": "array_empty",
+      "input": {
+        "value": {
+          "array": []
+        }
+      },
+      "expect": {
+        "cbor": "80"
+      }
+    },
+    {
+      "name": "array_mixed",
+      "input": {
+        "value": {
+          "array": [
+            {
+              "uint": 1
+            },
+            {
+              "text": "a"
+            },
+            {
+              "bytes": "ff"
+            },
+            {
+              "array": [
+                {
+                  "nint": -1
+                }
+              ]
+            },
+            {
+              "null": true
+            }
+          ]
+        }
+      },
+      "expect": {
+        "cbor": "8501616141ff8120f6"
+      }
+    },
+    {
+      "name": "array_25",
+      "comment": "length uses a one-byte argument",
+      "input": {
+        "value": {
+          "array": [
+            {
+              "uint": 0
+            },
+            {
+              "uint": 1
+            },
+            {
+              "uint": 2
+            },
+            {
+              "uint": 3
+            },
+            {
+              "uint": 4
+            },
+            {
+              "uint": 5
+            },
+            {
+              "uint": 6
+            },
+            {
+              "uint": 7
+            },
+            {
+              "uint": 8
+            },
+            {
+              "uint": 9
+            },
+            {
+              "uint": 10
+            },
+            {
+              "uint": 11
+            },
+            {
+              "uint": 12
+            },
+            {
+              "uint": 13
+            },
+            {
+              "uint": 14
+            },
+            {
+              "uint": 15
+            },
+            {
+              "uint": 16
+            },
+            {
+              "uint": 17
+            },
+            {
+              "uint": 18
+            },
+            {
+              "uint": 19
+            },
+            {
+              "uint": 20
+            },
+            {
+              "uint": 21
+            },
+            {
+              "uint": 22
+            },
+            {
+              "uint": 23
+            },
+            {
+              "uint": 24
+            }
+          ]
+        }
+      },
+      "expect": {
+        "cbor": "9819000102030405060708090a0b0c0d0e0f10111213141516171818"
+      }
+    },
+    {
+      "name": "map_empty",
+      "input": {
+        "value": {
+          "map": []
+        }
+      },
+      "expect": {
+        "cbor": "a0"
+      }
+    },
+    {
+      "name": "map_int_keys_sorted",
+      "comment": "JSON lists keys unsorted on purpose; encoding sorts them",
+      "input": {
+        "value": {
+          "map": [
+            [
+              {
+                "uint": 3
+              },
+              {
+                "uint": 0
+              }
+            ],
+            [
+              {
+                "uint": 1
+              },
+              {
+                "uint": 0
+              }
+            ],
+            [
+              {
+                "uint": 2
+              },
+              {
+                "uint": 0
+              }
+            ]
+          ]
+        }
+      },
+      "expect": {
+        "cbor": "a3010002000300"
+      }
+    },
+    {
+      "name": "map_key_order_bytewise",
+      "comment": "RFC 8949 4.2.1 bytewise order: 0a < 1864 < 20 < 40 < 617a < 626161; the older length-first rule (RFC 7049 3.9) would put -1 before 100",
+      "input": {
+        "value": {
+          "map": [
+            [
+              {
+                "uint": 100
+              },
+              {
+                "text": "100"
+              }
+            ],
+            [
+              {
+                "text": "aa"
+              },
+              {
+                "uint": 0
+              }
+            ],
+            [
+              {
+                "nint": -1
+              },
+              {
+                "text": "-1"
+              }
+            ],
+            [
+              {
+                "uint": 10
+              },
+              {
+                "text": "10"
+              }
+            ],
+            [
+              {
+                "text": "z"
+              },
+              {
+                "uint": 1
+              }
+            ],
+            [
+              {
+                "bytes": ""
+              },
+              {
+                "uint": 2
+              }
+            ]
+          ]
+        }
+      },
+      "expect": {
+        "cbor": "a60a62313018646331303020622d314002617a0162616100"
+      }
+    },
+    {
+      "name": "map_key_order_24",
+      "comment": "key 24 (1818) sorts after 23 (17)",
+      "input": {
+        "value": {
+          "map": [
+            [
+              {
+                "uint": 24
+              },
+              {
+                "uint": 0
+              }
+            ],
+            [
+              {
+                "uint": 23
+              },
+              {
+                "uint": 0
+              }
+            ],
+            [
+              {
+                "uint": 0
+              },
+              {
+                "uint": 0
+              }
+            ]
+          ]
+        }
+      },
+      "expect": {
+        "cbor": "a300001700181800"
+      }
+    },
+    {
+      "name": "map_key_order_text_prefix",
+      "comment": "shorter text sorts first because its length byte is smaller",
+      "input": {
+        "value": {
+          "map": [
+            [
+              {
+                "text": "ab"
+              },
+              {
+                "uint": 0
+              }
+            ],
+            [
+              {
+                "text": "a"
+              },
+              {
+                "uint": 0
+              }
+            ],
+            [
+              {
+                "text": "b"
+              },
+              {
+                "uint": 0
+              }
+            ]
+          ]
+        }
+      },
+      "expect": {
+        "cbor": "a361610061620062616200"
+      }
+    },
+    {
+      "name": "map_nested",
+      "comment": "nested maps are each sorted",
+      "input": {
+        "value": {
+          "map": [
+            [
+              {
+                "uint": 2
+              },
+              {
+                "map": [
+                  [
+                    {
+                      "uint": 2
+                    },
+                    {
+                      "uint": 1
+                    }
+                  ],
+                  [
+                    {
+                      "uint": 1
+                    },
+                    {
+                      "map": [
+                        [
+                          {
+                            "uint": 9
+                          },
+                          {
+                            "array": []
+                          }
+                        ],
+                        [
+                          {
+                            "uint": 0
+                          },
+                          {
+                            "bytes": "00"
+                          }
+                        ]
+                      ]
+                    }
+                  ]
+                ]
+              }
+            ],
+            [
+              {
+                "uint": 1
+              },
+              {
+                "array": [
+                  {
+                    "map": [
+                      [
+                        {
+                          "uint": 1
+                        },
+                        {
+                          "text": "x"
+                        }
+                      ],
+                      [
+                        {
+                          "uint": 0
+                        },
+                        {
+                          "text": "y"
+                        }
+                      ]
+                    ]
+                  }
+                ]
+              }
+            ]
+          ]
+        }
+      },
+      "expect": {
+        "cbor": "a20181a200617901617802a201a200410009800201"
+      }
+    },
+    {
+      "name": "map_24_entries",
+      "comment": "map length uses a one-byte argument",
+      "input": {
+        "value": {
+          "map": [
+            [
+              {
+                "uint": 23
+              },
+              {
+                "uint": 23
+              }
+            ],
+            [
+              {
+                "uint": 22
+              },
+              {
+                "uint": 22
+              }
+            ],
+            [
+              {
+                "uint": 21
+              },
+              {
+                "uint": 21
+              }
+            ],
+            [
+              {
+                "uint": 20
+              },
+              {
+                "uint": 20
+              }
+            ],
+            [
+              {
+                "uint": 19
+              },
+              {
+                "uint": 19
+              }
+            ],
+            [
+              {
+                "uint": 18
+              },
+              {
+                "uint": 18
+              }
+            ],
+            [
+              {
+                "uint": 17
+              },
+              {
+                "uint": 17
+              }
+            ],
+            [
+              {
+                "uint": 16
+              },
+              {
+                "uint": 16
+              }
+            ],
+            [
+              {
+                "uint": 15
+              },
+              {
+                "uint": 15
+              }
+            ],
+            [
+              {
+                "uint": 14
+              },
+              {
+                "uint": 14
+              }
+            ],
+            [
+              {
+                "uint": 13
+              },
+              {
+                "uint": 13
+              }
+            ],
+            [
+              {
+                "uint": 12
+              },
+              {
+                "uint": 12
+              }
+            ],
+            [
+              {
+                "uint": 11
+              },
+              {
+                "uint": 11
+              }
+            ],
+            [
+              {
+                "uint": 10
+              },
+              {
+                "uint": 10
+              }
+            ],
+            [
+              {
+                "uint": 9
+              },
+              {
+                "uint": 9
+              }
+            ],
+            [
+              {
+                "uint": 8
+              },
+              {
+                "uint": 8
+              }
+            ],
+            [
+              {
+                "uint": 7
+              },
+              {
+                "uint": 7
+              }
+            ],
+            [
+              {
+                "uint": 6
+              },
+              {
+                "uint": 6
+              }
+            ],
+            [
+              {
+                "uint": 5
+              },
+              {
+                "uint": 5
+              }
+            ],
+            [
+              {
+                "uint": 4
+              },
+              {
+                "uint": 4
+              }
+            ],
+            [
+              {
+                "uint": 3
+              },
+              {
+                "uint": 3
+              }
+            ],
+            [
+              {
+                "uint": 2
+              },
+              {
+                "uint": 2
+              }
+            ],
+            [
+              {
+                "uint": 1
+              },
+              {
+                "uint": 1
+              }
+            ],
+            [
+              {
+                "uint": 0
+              },
+              {
+                "uint": 0
+              }
+            ]
+          ]
+        }
+      },
+      "expect": {
+        "cbor": "b81800000101020203030404050506060707080809090a0a0b0b0c0c0d0d0e0e0f0f10101111121213131414151516161717"
+      }
+    },
+    {
+      "name": "float16",
+      "comment": "1.0 as half precision",
+      "input": {
+        "cbor": "f93c00"
+      },
+      "expect": {
+        "error": "float"
+      }
+    },
+    {
+      "name": "float32",
+      "comment": "1.0 as single precision",
+      "input": {
+        "cbor": "fa3f800000"
+      },
+      "expect": {
+        "error": "float"
+      }
+    },
+    {
+      "name": "float64",
+      "comment": "1.0 as double precision",
+      "input": {
+        "cbor": "fb3ff0000000000000"
+      },
+      "expect": {
+        "error": "float"
+      }
+    },
+    {
+      "name": "float_in_map",
+      "comment": "{1: 1, 2: 0.0}",
+      "input": {
+        "cbor": "a2010102f90000"
+      },
+      "expect": {
+        "error": "float"
+      }
+    },
+    {
+      "name": "float_nan",
+      "comment": "NaN",
+      "input": {
+        "cbor": "f97e00"
+      },
+      "expect": {
+        "error": "float"
+      }
+    },
+    {
+      "name": "indefinite_bytes",
+      "input": {
+        "cbor": "5f4101ff"
+      },
+      "expect": {
+        "error": "indefinite_length"
+      }
+    },
+    {
+      "name": "indefinite_text",
+      "input": {
+        "cbor": "7f6161ff"
+      },
+      "expect": {
+        "error": "indefinite_length"
+      }
+    },
+    {
+      "name": "indefinite_array",
+      "input": {
+        "cbor": "9f01ff"
+      },
+      "expect": {
+        "error": "indefinite_length"
+      }
+    },
+    {
+      "name": "indefinite_map",
+      "input": {
+        "cbor": "bf0101ff"
+      },
+      "expect": {
+        "error": "indefinite_length"
+      }
+    },
+    {
+      "name": "duplicate_key",
+      "comment": "{1: 1, 1: 2}",
+      "input": {
+        "cbor": "a201010102"
+      },
+      "expect": {
+        "error": "duplicate_key"
+      }
+    },
+    {
+      "name": "duplicate_key_nested",
+      "comment": "{1: {2: 1, 2: 2}}",
+      "input": {
+        "cbor": "a101a202010202"
+      },
+      "expect": {
+        "error": "duplicate_key"
+      }
+    },
+    {
+      "name": "duplicate_text_key",
+      "comment": "{\"a\": 1, \"a\": 2}",
+      "input": {
+        "cbor": "a2616101616102"
+      },
+      "expect": {
+        "error": "duplicate_key"
+      }
+    },
+    {
+      "name": "key_order",
+      "comment": "{2: 1, 1: 1}",
+      "input": {
+        "cbor": "a202010101"
+      },
+      "expect": {
+        "error": "key_order"
+      }
+    },
+    {
+      "name": "key_order_length_first",
+      "comment": "{-1: 0, 100: 0} is length-first (RFC 7049) order, not bytewise",
+      "input": {
+        "cbor": "a22000186400"
+      },
+      "expect": {
+        "error": "key_order"
+      }
+    },
+    {
+      "name": "non_minimal_uint8",
+      "comment": "23 with a one-byte argument",
+      "input": {
+        "cbor": "1817"
+      },
+      "expect": {
+        "error": "non_minimal"
+      }
+    },
+    {
+      "name": "non_minimal_uint16",
+      "comment": "255 with a two-byte argument",
+      "input": {
+        "cbor": "1900ff"
+      },
+      "expect": {
+        "error": "non_minimal"
+      }
+    },
+    {
+      "name": "non_minimal_uint32",
+      "input": {
+        "cbor": "1a0000ffff"
+      },
+      "expect": {
+        "error": "non_minimal"
+      }
+    },
+    {
+      "name": "non_minimal_uint64",
+      "input": {
+        "cbor": "1b00000000ffffffff"
+      },
+      "expect": {
+        "error": "non_minimal"
+      }
+    },
+    {
+      "name": "non_minimal_nint",
+      "comment": "-1 with a one-byte argument",
+      "input": {
+        "cbor": "3800"
+      },
+      "expect": {
+        "error": "non_minimal"
+      }
+    },
+    {
+      "name": "non_minimal_length",
+      "comment": "byte string length 1 with a one-byte argument",
+      "input": {
+        "cbor": "580100"
+      },
+      "expect": {
+        "error": "non_minimal"
+      }
+    },
+    {
+      "name": "non_minimal_map_len",
+      "comment": "map length 1 with a one-byte argument",
+      "input": {
+        "cbor": "b8010101"
+      },
+      "expect": {
+        "error": "non_minimal"
+      }
+    },
+    {
+      "name": "non_minimal_key",
+      "comment": "map key 1 with a one-byte argument",
+      "input": {
+        "cbor": "a1180100"
+      },
+      "expect": {
+        "error": "non_minimal"
+      }
+    },
+    {
+      "name": "key_type_array",
+      "comment": "{[]: 0}: keys must be integers or strings",
+      "input": {
+        "cbor": "a18000"
+      },
+      "expect": {
+        "error": "key_type"
+      }
+    },
+    {
+      "name": "key_type_map",
+      "comment": "{{}: 0}",
+      "input": {
+        "cbor": "a1a000"
+      },
+      "expect": {
+        "error": "key_type"
+      }
+    },
+    {
+      "name": "key_type_bool",
+      "comment": "{true: 0}",
+      "input": {
+        "cbor": "a1f500"
+      },
+      "expect": {
+        "error": "key_type"
+      }
+    },
+    {
+      "name": "key_type_null",
+      "comment": "{null: 0}",
+      "input": {
+        "cbor": "a1f600"
+      },
+      "expect": {
+        "error": "key_type"
+      }
+    },
+    {
+      "name": "nint_below_int64",
+      "comment": "-2^63-1",
+      "input": {
+        "cbor": "3b8000000000000000"
+      },
+      "expect": {
+        "error": "int_range"
+      }
+    },
+    {
+      "name": "nint_min_cbor",
+      "comment": "-2^64, the smallest CBOR integer",
+      "input": {
+        "cbor": "3bffffffffffffffff"
+      },
+      "expect": {
+        "error": "int_range"
+      }
+    },
+    {
+      "name": "tag",
+      "comment": "tag 1 (epoch time): tags are not used in records",
+      "input": {
+        "cbor": "c11a00000000"
+      },
+      "expect": {
+        "error": "tag"
+      }
+    },
+    {
+      "name": "undefined",
+      "input": {
+        "cbor": "f7"
+      },
+      "expect": {
+        "error": "simple_value"
+      }
+    },
+    {
+      "name": "simple_32",
+      "input": {
+        "cbor": "f820"
+      },
+      "expect": {
+        "error": "simple_value"
+      }
+    },
+    {
+      "name": "invalid_utf8",
+      "input": {
+        "cbor": "61ff"
+      },
+      "expect": {
+        "error": "invalid_utf8"
+      }
+    },
+    {
+      "name": "trailing_bytes",
+      "comment": "two items",
+      "input": {
+        "cbor": "0000"
+      },
+      "expect": {
+        "error": "trailing_bytes"
+      }
+    },
+    {
+      "name": "truncated_head",
+      "input": {
+        "cbor": "1a0000"
+      },
+      "expect": {
+        "error": "truncated"
+      }
+    },
+    {
+      "name": "truncated_string",
+      "input": {
+        "cbor": "6361"
+      },
+      "expect": {
+        "error": "truncated"
+      }
+    },
+    {
+      "name": "truncated_map",
+      "input": {
+        "cbor": "a201"
+      },
+      "expect": {
+        "error": "truncated"
+      }
+    },
+    {
+      "name": "empty_input",
+      "input": {
+        "cbor": ""
+      },
+      "expect": {
+        "error": "truncated"
+      }
+    },
+    {
+      "name": "reserved_ai",
+      "comment": "additional information 28 is reserved",
+      "input": {
+        "cbor": "1c"
+      },
+      "expect": {
+        "error": "malformed"
+      }
+    },
+    {
+      "name": "stray_break",
+      "input": {
+        "cbor": "ff"
+      },
+      "expect": {
+        "error": "malformed"
+      }
+    },
+    {
+      "name": "record_known_only",
+      "comment": "no unknown fields",
+      "input": {
+        "schema": "testrecord",
+        "cbor": "a2010502626869"
+      },
+      "expect": {
+        "cbor": "a2010502626869",
+        "known": {
+          "a": 5,
+          "b": "hi"
+        },
+        "unknown_keys": []
+      }
+    },
+    {
+      "name": "record_unknown_after",
+      "comment": "a newer version added fields 7 and 99",
+      "input": {
+        "schema": "testrecord",
+        "cbor": "a40105026268690741ff1863820102"
+      },
+      "expect": {
+        "cbor": "a40105026268690741ff1863820102",
+        "known": {
+          "a": 5,
+          "b": "hi"
+        },
+        "unknown_keys": [
+          7,
+          99
+        ]
+      }
+    },
+    {
+      "name": "record_unknown_between",
+      "comment": "unknown 5 sits between known 3 and 4; 24 has a two-byte key",
+      "input": {
+        "schema": "testrecord",
+        "cbor": "a50105026268690341000561781818a101f5"
+      },
+      "expect": {
+        "cbor": "a50105026268690341000561781818a101f5",
+        "known": {
+          "a": 5,
+          "b": "hi",
+          "c": "00"
+        },
+        "unknown_keys": [
+          5,
+          24
+        ]
+      }
+    },
+    {
+      "name": "record_nested_unknown",
+      "comment": "the child record carries unknown field 50, which must survive too",
+      "input": {
+        "schema": "testrecord",
+        "cbor": "a30101026004a301020261631832f5"
+      },
+      "expect": {
+        "cbor": "a30101026004a301020261631832f5",
+        "known": {
+          "a": 1,
+          "b": ""
+        },
+        "unknown_keys": []
+      }
+    },
+    {
+      "name": "record_only_unknown",
+      "input": {
+        "schema": "testrecord",
+        "cbor": "a3010002601903e8f6"
+      },
+      "expect": {
+        "cbor": "a3010002601903e8f6",
+        "known": {
+          "a": 0,
+          "b": ""
+        },
+        "unknown_keys": [
+          1000
+        ]
+      }
+    },
+    {
+      "name": "record_negative_key",
+      "comment": "record maps have unsigned integer keys only, also for unknown fields",
+      "input": {
+        "schema": "testrecord",
+        "cbor": "a3010002602000"
+      },
+      "expect": {
+        "error": "record_key"
+      }
+    },
+    {
+      "name": "record_text_key",
+      "input": {
+        "schema": "testrecord",
+        "cbor": "a301000260617800"
+      },
+      "expect": {
+        "error": "record_key"
+      }
+    },
+    {
+      "name": "record_type_mismatch",
+      "comment": "field 1 must be an unsigned integer",
+      "input": {
+        "schema": "testrecord",
+        "cbor": "a20164666976650260"
+      },
+      "expect": {
+        "error": "type"
+      }
+    },
+    {
+      "name": "record_not_a_map",
+      "input": {
+        "schema": "testrecord",
+        "cbor": "8101"
+      },
+      "expect": {
+        "error": "type"
+      }
+    }
+  ]
+}

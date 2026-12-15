@@ -1,0 +1,218 @@
+{
+  "suite": "cbor/records",
+  "version": 1,
+  "spec": "docs/adr/0016-canonical-cbor-rules.md (amendment 2026-12-11); docs/CONTROL_PLANE.md §2",
+  "generator": "spec/vectors/cbor/gen_reference.py --records",
+  "description": "Schema canonicality of records: every input is canonical CBOR, but a record is accepted only in the one form its encoder produces, so decoding and re-encoding gives the input byte for byte. Schema testrecord as in cbor/canonical: {1: a uint (required), 2: b text (required), 3: c bytes (optional, omitted when empty), 4: child testrecord (optional, omitted when absent)}. A missing required field, an explicit empty optional field or null in a known field (also inside a child) is rejected with non_canonical_record; unknown fields may hold null. Accepted cases use the expect fields of cbor/canonical record cases (cbor = input.cbor, known, unknown_keys); rejected cases give expect.error.",
+  "cases": [
+    {
+      "name": "record_required_zero_values",
+      "comment": "required fields are always present, even when zero",
+      "input": {
+        "schema": "testrecord",
+        "cbor": "a201000260"
+      },
+      "expect": {
+        "cbor": "a201000260",
+        "known": {
+          "a": 0,
+          "b": ""
+        },
+        "unknown_keys": []
+      }
+    },
+    {
+      "name": "record_nonempty_optional",
+      "input": {
+        "schema": "testrecord",
+        "cbor": "a301000260034100"
+      },
+      "expect": {
+        "cbor": "a301000260034100",
+        "known": {
+          "a": 0,
+          "b": "",
+          "c": "00"
+        },
+        "unknown_keys": []
+      }
+    },
+    {
+      "name": "record_unknown_null",
+      "comment": "null is fine in an unknown field: it is kept as raw bytes",
+      "input": {
+        "schema": "testrecord",
+        "cbor": "a30100026005f6"
+      },
+      "expect": {
+        "cbor": "a30100026005f6",
+        "known": {
+          "a": 0,
+          "b": ""
+        },
+        "unknown_keys": [
+          5
+        ]
+      }
+    },
+    {
+      "name": "record_child_zero_values",
+      "comment": "a present child with zero values is not empty",
+      "input": {
+        "schema": "testrecord",
+        "cbor": "a30101026004a201000260"
+      },
+      "expect": {
+        "cbor": "a30101026004a201000260",
+        "known": {
+          "a": 1,
+          "b": ""
+        },
+        "unknown_keys": []
+      }
+    },
+    {
+      "name": "record_missing_required_b",
+      "comment": "{1: 1}: field 2 is required; the encoder would add 2: \"\"",
+      "input": {
+        "schema": "testrecord",
+        "cbor": "a10101"
+      },
+      "expect": {
+        "error": "non_canonical_record"
+      }
+    },
+    {
+      "name": "record_missing_required_a",
+      "comment": "{2: \"\"}: field 1 is required",
+      "input": {
+        "schema": "testrecord",
+        "cbor": "a10260"
+      },
+      "expect": {
+        "error": "non_canonical_record"
+      }
+    },
+    {
+      "name": "record_empty_map",
+      "comment": "{}",
+      "input": {
+        "schema": "testrecord",
+        "cbor": "a0"
+      },
+      "expect": {
+        "error": "non_canonical_record"
+      }
+    },
+    {
+      "name": "record_only_unknown_fields",
+      "comment": "unknown fields do not stand in for missing required ones",
+      "input": {
+        "schema": "testrecord",
+        "cbor": "a10500"
+      },
+      "expect": {
+        "error": "non_canonical_record"
+      }
+    },
+    {
+      "name": "record_empty_optional_bytes",
+      "comment": "{1: 1, 2: \"\", 3: h''}: an empty optional field must be omitted",
+      "input": {
+        "schema": "testrecord",
+        "cbor": "a3010102600340"
+      },
+      "expect": {
+        "error": "non_canonical_record"
+      }
+    },
+    {
+      "name": "record_null_child",
+      "comment": "{..., 4: null}: an absent child is omitted, not null",
+      "input": {
+        "schema": "testrecord",
+        "cbor": "a30101026004f6"
+      },
+      "expect": {
+        "error": "non_canonical_record"
+      }
+    },
+    {
+      "name": "record_null_text",
+      "comment": "{1: 0, 2: null}: null is not a text",
+      "input": {
+        "schema": "testrecord",
+        "cbor": "a2010002f6"
+      },
+      "expect": {
+        "error": "non_canonical_record"
+      }
+    },
+    {
+      "name": "record_null_uint",
+      "comment": "{1: null, 2: \"\"}",
+      "input": {
+        "schema": "testrecord",
+        "cbor": "a201f60260"
+      },
+      "expect": {
+        "error": "non_canonical_record"
+      }
+    },
+    {
+      "name": "record_null_bytes",
+      "comment": "{..., 3: null}",
+      "input": {
+        "schema": "testrecord",
+        "cbor": "a30100026003f6"
+      },
+      "expect": {
+        "error": "non_canonical_record"
+      }
+    },
+    {
+      "name": "record_nested_missing_required",
+      "comment": "the child record lacks required field 2",
+      "input": {
+        "schema": "testrecord",
+        "cbor": "a30101026004a10102"
+      },
+      "expect": {
+        "error": "non_canonical_record"
+      }
+    },
+    {
+      "name": "record_nested_empty_optional",
+      "comment": "the child record has an explicit empty field 3",
+      "input": {
+        "schema": "testrecord",
+        "cbor": "a30101026004a301020261630340"
+      },
+      "expect": {
+        "error": "non_canonical_record"
+      }
+    },
+    {
+      "name": "record_nested_unknown_missing_required",
+      "comment": "the child keeps unknown field 50 but lacks required field 2",
+      "input": {
+        "schema": "testrecord",
+        "cbor": "a30101026004a201021832f5"
+      },
+      "expect": {
+        "error": "non_canonical_record"
+      }
+    },
+    {
+      "name": "record_nested_type_mismatch",
+      "comment": "the child's field 2 must be a text",
+      "input": {
+        "schema": "testrecord",
+        "cbor": "a30101026004a201020203"
+      },
+      "expect": {
+        "error": "type"
+      }
+    }
+  ]
+}

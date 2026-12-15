@@ -1,0 +1,1132 @@
+#!/usr/bin/env python3
+"""Reference generator for Authority and Sync v1 wire contracts (spec/proto/authority/README.md, v0-draft).
+
+Writes (next to this script):
+- encoding.json  canonical CBOR bytes of all authority wire messages; unknown fields; decode errors
+- digest.json    chain_tree_digest, copies_hash, ops_digest, bucket_hash, frontier_hash, bundle_token,
+                 sub_token
+
+Independent of any Go implementation (AGENTS.md section 4): Python standard library only.
+Canonical CBOR, BLAKE2b-256 and label primitives are reused from the chain/cbor generators.
+read_reference.py re-verifies every case from the bytes with separately written code.
+
+Deterministic: fixed public seeds, fixed timestamps, no randomness, no clock.
+
+Usage: python3 -I gen_reference.py           # rewrite the JSON files
+       python3 -I gen_reference.py --check   # exit 1 if a file differs
+"""
+
+import base64
+import hashlib
+import hmac
+import importlib.util
+import json
+import os
+import sys
+
+OUT = os.path.dirname(os.path.abspath(__file__))
+GEN = "spec/vectors/authority/gen_reference.py"
+SPEC = "spec/proto/authority/README.md; ADR-0016, ADR-0031"
+
+
+def _load(name, rel):
+    sys.dont_write_bytecode = True
+    spec = importlib.util.spec_from_file_location(name, os.path.join(OUT, rel))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+CB = _load("auth_cbor_ref", "../cbor/gen_reference.py")
+CH = _load("auth_chain_ref", "../chain/gen_reference.py")
+
+enc, blake, label, lp, u64 = CH.enc, CH.blake, CH.label, CH.lp, CH.u64
+
+MAX_INT64 = (1 << 63) - 1
+
+
+class Fail(Exception):
+    def __init__(self, code):
+        super().__init__(code)
+        self.code = code
+
+
+# ---- schemas (spec/proto/authority/README.md §4) -----------------------------------------
+# field -> (name, type, required)
+
+SCHEMAS = {
+    "SubmitOpRequest": {
+        1: ("version", "u8", True),
+        2: ("network_id", "bytes", True),
+        3: ("op", "bytes", True),
+        4: ("aums", ["bytes"], False),
+    },
+    "SubmitOpResponse": {
+        1: ("version", "u8", True),
+        2: ("status", "u8", True),
+        3: ("op_hash", "bytes", True),
+        4: ("reason", "text", False),
+    },
+    "SyncDigestRequest": {
+        1: ("version", "u8", True),
+        2: ("network_id", "bytes", True),
+        3: ("mode", "u8", True),
+        4: ("prefix", "bytes", False),
+        5: ("cursor", "bytes", False),
+        6: ("limit", "u32", False),
+    },
+    "SyncDigestResponse": {
+        1: ("version", "u8", True),
+        2: ("network_id", "bytes", True),
+        3: ("chain_head", "bytes", True),
+        4: ("chain_tree_digest", "bytes", True),
+        5: ("ops_digest", "bytes", True),
+        6: ("op_count", "u64", True),
+        7: ("state_digest", "bytes", False),
+        8: ("authors", ["AuthorFrontier"], False),
+        9: ("buckets", ["BucketDigest"], False),
+        10: ("hashes", ["OpDigestEntry"], False),
+        11: ("chain_entries", ["ChainDigestEntry"], False),
+        12: ("next_cursor", "bytes", False),
+    },
+    "AuthorFrontier": {
+        1: ("key", "bytes", True),
+        2: ("incarnation", "u64", True),
+        3: ("contiguous_seq", "u64", True),
+        4: ("max_seq", "u64", True),
+        5: ("max_hlc", "u64", True),
+        6: ("frontier_hash", "bytes", True),
+    },
+    "BucketDigest": {
+        1: ("prefix", "bytes", True),
+        2: ("count", "u64", True),
+        3: ("hash", "bytes", True),
+    },
+    "ChainDigestEntry": {
+        1: ("aum_hash", "bytes", True),
+        2: ("sigs_hash", "bytes", True),
+    },
+    "OpDigestEntry": {
+        1: ("op_hash", "bytes", True),
+        2: ("copies_hash", "bytes", True),
+    },
+    "SyncOpsRequest": {
+        1: ("version", "u8", True),
+        2: ("network_id", "bytes", True),
+        3: ("aum_ids", ["bytes"], False),
+        4: ("op_ids", ["bytes"], False),
+        5: ("ranges", ["AuthorRange"], False),
+        6: ("max_ops", "u32", False),
+        7: ("max_bytes", "u32", False),
+        8: ("cursor", "bytes", False),
+    },
+    "AuthorRange": {
+        1: ("key", "bytes", True),
+        2: ("incarnation", "u64", True),
+        3: ("after_seq", "u64", True),
+    },
+    "SyncOpsResponse": {
+        1: ("version", "u8", True),
+        2: ("network_id", "bytes", True),
+        3: ("aums", ["bytes"], False),
+        4: ("ops", ["bytes"], False),
+        5: ("missing_ids", ["bytes"], False),
+        6: ("next_cursor", "bytes", False),
+    },
+    "GetBundleRequest": {
+        1: ("version", "u8", True),
+        2: ("network_id", "bytes", True),
+        3: ("audience", "Audience", True),
+        4: ("known_seq", "u64", False),
+        5: ("known_bundle_hash", "bytes", False),
+        6: ("known_chain_head", "bytes", False),
+        7: ("known_ops_digest", "bytes", False),
+        8: ("known_op_count", "u64", False),
+    },
+    "Audience": {
+        1: ("kind", "u8", True),
+        2: ("id", "bytes", True),
+    },
+    "GetBundleResponse": {
+        1: ("version", "u8", True),
+        2: ("status", "u8", True),
+        3: ("chain_head", "bytes", True),
+        4: ("ops_digest", "bytes", True),
+        5: ("bundle", "bytes", False),
+        6: ("seq", "u64", False),
+    },
+    "HealthResponse": {
+        1: ("version", "u8", True),
+        2: ("ok", "bool", True),
+        3: ("network_id", "bytes", False),
+        4: ("authority_id", "bytes", False),
+        5: ("time_hlc", "u64", False),
+        6: ("chain_head", "bytes", False),
+        7: ("ops_digest", "bytes", False),
+        8: ("proto_min", "u16", False),
+        9: ("proto_max", "u16", False),
+    },
+    "ErrorResponse": {
+        1: ("version", "u8", True),
+        2: ("code", "text", True),
+        3: ("message", "text", False),
+        4: ("detail", "text", False),
+    },
+}
+
+LIMIT = {"u8": 255, "u16": 65535, "u32": 2**32 - 1, "u64": 2**64 - 1}
+
+
+def is_int(v):
+    return isinstance(v, int) and not isinstance(v, bool)
+
+
+def empty(v):
+    return v is False or (not isinstance(v, bool) and v in (0, b"", "", [], {}))
+
+
+def check_type(t, v):
+    if v is None:
+        raise Fail("non_canonical_record")
+    if isinstance(t, list):
+        if not isinstance(v, list):
+            raise Fail("type")
+        for x in v:
+            check_type(t[0], x)
+        return
+    if t in LIMIT:
+        if not (is_int(v) and 0 <= v <= LIMIT[t]):
+            raise Fail("type")
+    elif t == "bool":
+        if not isinstance(v, bool):
+            raise Fail("type")
+    elif t == "bytes":
+        if not isinstance(v, bytes):
+            raise Fail("type")
+    elif t == "text":
+        if not isinstance(v, str):
+            raise Fail("type")
+    elif t in SCHEMAS:
+        check_record(t, v)
+    else:
+        raise AssertionError(t)
+
+
+def check_record(name, m):
+    if not isinstance(m, dict) or not all(is_int(k) and k >= 0 for k in m):
+        raise Fail("record_key" if isinstance(m, dict) else "type")
+    for f, (_, t, req) in SCHEMAS[name].items():
+        if f not in m:
+            if req:
+                raise Fail("missing_field")
+            continue
+        check_type(t, m[f])
+        if not req and empty(m[f]):
+            raise Fail("non_canonical_record")
+
+
+def strictly_ascending(xs):
+    return all(a < b for a, b in zip(xs, xs[1:]))
+
+
+def check_lengths(name, m):
+    def need32(*vals):
+        for v in vals:
+            if len(v) != 32:
+                raise Fail("bad_length")
+
+    if name == "SubmitOpRequest":
+        need32(m[2])
+        if len(m[3]) == 0:
+            raise Fail("bad_length")
+        if any(len(a) == 0 for a in m.get(4, [])):
+            raise Fail("bad_length")
+    elif name == "SubmitOpResponse":
+        need32(m[3])
+    elif name == "SyncDigestRequest":
+        need32(m[2])
+        if 4 in m and not (1 <= len(m[4]) <= 4):
+            raise Fail("bad_length")
+    elif name == "SyncDigestResponse":
+        need32(m[2], m[3], m[4], m[5])
+        if 7 in m:
+            need32(m[7])
+        for a in m.get(8, []):
+            need32(a[1], a[6])
+        for b in m.get(9, []):
+            if not (1 <= len(b[1]) <= 4) or len(b[3]) != 32:
+                raise Fail("bad_length")
+        for e in m.get(10, []):
+            need32(e[1], e[2])
+        for ce in m.get(11, []):
+            need32(ce[1], ce[2])
+    elif name == "SyncOpsRequest":
+        need32(m[2])
+        for h in m.get(3, []) + m.get(4, []):
+            need32(h)
+        for r in m.get(5, []):
+            need32(r[1])
+    elif name == "SyncOpsResponse":
+        need32(m[2])
+        if any(len(a) == 0 for a in m.get(3, [])):
+            raise Fail("bad_length")
+        if any(len(o) == 0 for o in m.get(4, [])):
+            raise Fail("bad_length")
+        for h in m.get(5, []):
+            need32(h)
+    elif name == "GetBundleRequest":
+        need32(m[2])
+        if not (1 <= len(m[3][2]) <= 64):
+            raise Fail("bad_length")
+        for f in (5, 6, 7):
+            if f in m:
+                need32(m[f])
+    elif name == "GetBundleResponse":
+        need32(m[3], m[4])
+        if 5 in m and len(m[5]) == 0:
+            raise Fail("bad_length")
+    elif name == "HealthResponse":
+        need32(*(m[f] for f in (3, 4, 6, 7) if f in m))
+    elif name == "ErrorResponse":
+        if len(m[2].encode("utf-8")) == 0:
+            raise Fail("bad_length")
+
+
+def check_values(name, m):
+    if name == "SubmitOpResponse":
+        if m[2] not in (1, 2, 3, 4):
+            raise Fail("bad_value")
+    elif name == "SyncDigestRequest":
+        if m[3] not in (1, 2, 3, 4):
+            raise Fail("bad_value")
+        if 6 in m and m[6] < 1:
+            raise Fail("bad_value")
+    elif name == "SyncDigestResponse":
+        for a in m.get(8, []):
+            if a[4] < a[3] or max(a[2], a[3], a[4], a[5]) > MAX_INT64:
+                raise Fail("bad_value")
+        for b in m.get(9, []):
+            if b[2] < 1:
+                raise Fail("bad_value")
+    elif name == "SyncOpsRequest":
+        if any(max(r[2], r[3]) > MAX_INT64 for r in m.get(5, [])):
+            raise Fail("bad_value")
+        if 6 in m and m[6] < 1:
+            raise Fail("bad_value")
+        if 7 in m and m[7] < 1:
+            raise Fail("bad_value")
+    elif name == "GetBundleRequest":
+        if m[3][1] not in (1, 2):
+            raise Fail("bad_value")
+        if 4 in m and m[4] < 1:
+            raise Fail("bad_value")
+        if 8 in m and m[8] < 1:
+            raise Fail("bad_value")
+    elif name == "GetBundleResponse":
+        if m[2] not in (1, 2, 3):
+            raise Fail("bad_value")
+        if 6 in m and m[6] < 1:
+            raise Fail("bad_value")
+    elif name == "HealthResponse":
+        if 8 in m and 9 in m and (m[8] < 1 or m[9] < m[8]):
+            raise Fail("bad_value")
+
+
+def check_fields(name, m):
+    if name == "SubmitOpResponse":
+        if (m[2] in (3, 4)) != (4 in m):
+            raise Fail("bad_fields")
+    elif name == "SyncDigestRequest":
+        if 4 in m and m[3] not in (2, 3):
+            raise Fail("bad_fields")
+    elif name == "SyncDigestResponse":
+        present = sum(1 for f in (8, 9, 10, 11) if f in m)
+        if present > 1:
+            raise Fail("bad_fields")
+    elif name == "SyncOpsRequest":
+        if not any(f in m for f in (3, 4, 5, 8)):
+            raise Fail("bad_fields")
+    elif name == "GetBundleResponse":
+        if (m[2] == 1) != (5 in m):
+            raise Fail("bad_fields")
+    elif name == "HealthResponse":
+        # Anonymous callers get only {Version, OK}; authenticated callers get all of 3..9.
+        present = sum(1 for f in HEALTH_STATE if f in m)
+        if present not in (0, len(HEALTH_STATE)):
+            raise Fail("bad_fields")
+
+
+HEALTH_STATE = (3, 4, 5, 6, 7, 8, 9)
+
+
+def check_order(name, m):
+    if name == "SyncDigestResponse":
+        if 8 in m and not strictly_ascending([(a[1], a[2]) for a in m[8]]):
+            raise Fail("bad_order")
+        if 9 in m and not strictly_ascending([b[1] for b in m[9]]):
+            raise Fail("bad_order")
+        if 10 in m and not strictly_ascending([e[1] for e in m[10]]):
+            raise Fail("bad_order")
+        if 11 in m and not strictly_ascending([ce[1] for ce in m[11]]):
+            raise Fail("bad_order")
+    elif name == "SyncOpsRequest":
+        if 3 in m and not strictly_ascending(m[3]):
+            raise Fail("bad_order")
+        if 4 in m and not strictly_ascending(m[4]):
+            raise Fail("bad_order")
+        if 5 in m and not strictly_ascending([(r[1], r[2]) for r in m[5]]):
+            raise Fail("bad_order")
+    elif name == "SyncOpsResponse":
+        if 5 in m and not strictly_ascending(m[5]):
+            raise Fail("bad_order")
+
+
+def decode_and_check(raw, name):
+    try:
+        CB.check(raw)
+    except CB.Bad as e:
+        raise Fail(e.code)
+    m = CH.dec(raw)
+    check_record(name, m)
+    if m[1] != 1:
+        raise Fail("bad_version")
+    check_lengths(name, m)
+    check_values(name, m)
+    check_fields(name, m)
+    check_order(name, m)
+    return m
+
+
+# ---- JSON description helpers ------------------------------------------------------------
+
+def describe(name, m):
+    out, unknown = {}, {}
+    for f in sorted(m):
+        v = m[f]
+        if f not in SCHEMAS[name]:
+            unknown[str(f)] = enc(v).hex()
+            continue
+        key, t, _ = SCHEMAS[name][f]
+        out[key] = djs(t, v)
+    if unknown:
+        out["unknown"] = unknown
+    return out
+
+
+def djs(t, v):
+    if isinstance(t, list):
+        return [djs(t[0], x) for x in v]
+    if t in SCHEMAS:
+        return describe(t, v)
+    if isinstance(v, bytes):
+        return v.hex()
+    return v
+
+
+# ---- Digest & token derivations (spec/proto/authority/README.md §5) ----------------------
+
+def chain_tree_digest(entries):
+    """entries: iterable of (aum_hash, normalized_sigs_cbor_or_sigs_hash_pair)."""
+    items = []
+    for aum_hash, sigs_hash in entries:
+        if len(aum_hash) != 32 or len(sigs_hash) != 32:
+            raise Fail("bad_length")
+        items.append((aum_hash, sigs_hash))
+    items.sort(key=lambda x: x[0])
+    if len(items) > MAX_INT64:
+        raise Fail("bad_integer")
+    buf = bytearray(label("sync/chain-tree"))
+    buf += u64(len(items))
+    for ah, sh in items:
+        buf += ah + sh
+    return blake(bytes(buf))
+
+
+MAX_COPIES = 4  # stored signature copies per op_hash (README §5.2, §7.1)
+
+
+def merge_copies(ops):
+    """ops: iterable of (op_hash, [author sig, ...]) for stored copies, in any order, with repeats.
+    Returns {op_hash: sorted distinct author sigs, capped at the MAX_COPIES bytewise smallest}."""
+    out = {}
+    for h, sigs in ops:
+        if len(h) != 32:
+            raise Fail("bad_length")
+        for sig in sigs:
+            if len(sig) != 64:
+                raise Fail("bad_length")
+        out.setdefault(h, set()).update(sigs)
+    res = {}
+    for h, sigs in out.items():
+        if not sigs:
+            raise Fail("no_copies")
+        res[h] = sorted(sigs)[:MAX_COPIES]
+    return res
+
+
+def copies_hash(sigs):
+    """sigs: the stored distinct 64-byte author signatures of one op (already capped)."""
+    buf = bytearray(label("sync/op-copies"))
+    buf += u64(len(sigs))
+    for sig in sorted(sigs):
+        buf += sig
+    return blake(bytes(buf))
+
+
+def ops_digest(ops):
+    merged = merge_copies(ops)
+    if len(merged) > MAX_INT64:
+        raise Fail("bad_integer")
+    buf = bytearray(label("sync/ops-set"))
+    buf += u64(len(merged))
+    for h in sorted(merged):
+        buf += h + copies_hash(merged[h])
+    return blake(bytes(buf))
+
+
+def bucket_hash(prefix, ops):
+    if not (1 <= len(prefix) <= 4):
+        raise Fail("bad_length")
+    merged = merge_copies(ops)
+    matched = sorted(h for h in merged if h.startswith(prefix))
+    if not matched:
+        raise Fail("empty_bucket")
+    buf = bytearray(label("sync/bucket"))
+    buf += lp(prefix) + u64(len(matched))
+    for h in matched:
+        buf += h + copies_hash(merged[h])
+    return len(matched), blake(bytes(buf))
+
+
+def frontier_hash(author_key, incarnation, ops):
+    """ops: iterable of (seq, op_hash, hlc)."""
+    if len(author_key) != 32:
+        raise Fail("bad_length")
+    if not (0 <= incarnation <= MAX_INT64):
+        raise Fail("bad_integer")
+    seen = set()
+    for seq, h, time_hlc in ops:
+        if len(h) != 32:
+            raise Fail("bad_length")
+        if not (1 <= seq <= MAX_INT64) or not (0 <= time_hlc <= MAX_INT64):
+            raise Fail("bad_integer")
+        seen.add((seq, h, time_hlc))
+    ordered = sorted(seen, key=lambda x: (x[0], x[1]))
+    if not ordered:
+        raise Fail("empty_frontier")
+    seqs = {x[0] for x in ordered}
+    contig = 0
+    while (contig + 1) in seqs:
+        contig += 1
+    max_seq = max(seqs)
+    max_hlc = max(x[2] for x in ordered)
+    buf = bytearray(label("sync/author"))
+    buf += lp(author_key) + u64(incarnation) + u64(len(ordered))
+    for seq, h, _ in ordered:
+        buf += u64(seq) + h
+    return contig, max_seq, max_hlc, blake(bytes(buf))
+
+
+def derive_token(sub_secret, purpose, user_id, device_id):
+    if len(sub_secret) != 32:
+        raise Fail("bad_length")
+    if len(user_id) != 16:  # user_id is exactly 16 bytes (CONTROL_PLANE §5.1a)
+        raise Fail("bad_length")
+    if purpose == "bundle-token":
+        if not (1 <= len(device_id) <= 32):
+            raise Fail("bad_length")
+    elif purpose == "sub-token":
+        if len(device_id) > 32:
+            raise Fail("bad_length")
+    else:
+        raise ValueError(purpose)
+    msg = label(purpose) + lp(user_id) + lp(device_id)
+    raw = hmac.new(sub_secret, msg, hashlib.sha256).digest()[:24]
+    return raw, base64.urlsafe_b64encode(raw).rstrip(b"=").decode("ascii")
+
+
+# ---- Fixed deterministic fixtures --------------------------------------------------------
+
+def h256(tag):
+    return blake(tag.encode("utf-8"))
+
+
+NET_ID = h256("auth-vec/network")
+AUTH_ID = hashlib.sha256(b"auth-vec/authority-node").digest()
+OP_HASH_1 = h256("auth-vec/op-1")
+OP_HASH_2 = h256("auth-vec/op-2")
+OP_HASH_3 = h256("auth-vec/op-3")
+CHAIN_HEAD = h256("auth-vec/aum-head")
+CHAIN_TREE = h256("auth-vec/chain-tree")
+OPS_DIG = h256("auth-vec/ops-digest")
+STATE_DIG = h256("auth-vec/state-digest")
+KEY_A = h256("auth-vec/author-a")
+KEY_B = h256("auth-vec/author-b")
+FRONT_A = h256("auth-vec/front-a")
+FRONT_B = h256("auth-vec/front-b")
+AUM_1 = h256("auth-vec/aum-1")
+AUM_2 = h256("auth-vec/aum-2")
+SIGS_1 = h256("auth-vec/sigs-1")
+SIGS_2 = h256("auth-vec/sigs-2")
+BUNDLE_HASH = h256("auth-vec/bundle-1")
+DEV_ID = b"dev-laptop-01"
+NODE_ID = hashlib.sha256(b"auth-vec/node-nl").digest()
+SUB_SECRET_G0 = hashlib.sha256(b"auth-vec/sub-secret-g0").digest()
+USER_ID_1 = bytes.fromhex("00112233445566778899aabbccddeeff")
+COPIES_1 = h256("auth-vec/copies-1")
+COPIES_2 = h256("auth-vec/copies-2")
+COPIES_3 = h256("auth-vec/copies-3")
+
+
+def fake_sig(tag):
+    return h256(tag + "/r") + h256(tag + "/s")
+
+
+SIG_1A = fake_sig("auth-vec/sig-1a")
+SIG_1B = fake_sig("auth-vec/sig-1b")
+SIG_2A = fake_sig("auth-vec/sig-2a")
+SIG_3A = fake_sig("auth-vec/sig-3a")
+HLC_1 = (1734268800000 << 16) | 1
+HLC_2 = (1734268805000 << 16) | 3
+
+
+def sorted_hashes(*hs):
+    return sorted(hs)
+
+
+OUTPUTS = {}
+
+
+def write(suite, description, cases):
+    names = [c["name"] for c in cases]
+    assert len(set(names)) == len(names), suite
+    doc = {
+        "suite": suite,
+        "version": 1,
+        "spec": SPEC,
+        "generator": GEN,
+        "description": description,
+        "cases": cases,
+    }
+    OUTPUTS[suite.split("/")[1] + ".json"] = json.dumps(doc, indent=2, ensure_ascii=False) + "\n"
+
+
+# ---- Suite 1: authority/encoding ---------------------------------------------------------
+
+def gen_encoding():
+    cases = []
+
+    def ok(name, comment, rec, m):
+        raw = enc(m)
+        decode_and_check(raw, rec)
+        cases.append({
+            "name": name,
+            "comment": comment,
+            "input": {"record": rec, "cbor": raw.hex()},
+            "expect": {"decoded": describe(rec, m)},
+        })
+
+    def err_raw(name, comment, rec, raw, want_code):
+        try:
+            decode_and_check(raw, rec)
+        except Fail as e:
+            assert e.code == want_code, f"{name}: got {e.code}, want {want_code}"
+        else:
+            raise AssertionError(f"{name}: expected {want_code}, succeeded")
+        cases.append({
+            "name": name,
+            "comment": comment,
+            "input": {"record": rec, "cbor": raw.hex()},
+            "expect": {"error": want_code},
+        })
+
+    def err(name, comment, rec, m, want_code):
+        err_raw(name, comment, rec, enc(m), want_code)
+
+    # Positive cases for all wire records
+    ok("submit-op-req-minimal", "SubmitOpRequest without accompanying AUMs",
+       "SubmitOpRequest", {1: 1, 2: NET_ID, 3: b"\xa1\x01\x01"})
+    ok("submit-op-req-with-aums-unknown", "SubmitOpRequest with AUMs and unknown field 99 preserved",
+       "SubmitOpRequest", {1: 1, 2: NET_ID, 3: b"\xa1\x01\x01", 4: [b"\xa1\x01\x01", b"\xa1\x01\x02"], 99: "extra"})
+    ok("submit-op-resp-accepted", "SubmitOpResponse accepted (status=1)",
+       "SubmitOpResponse", {1: 1, 2: 1, 3: OP_HASH_1})
+    ok("submit-op-resp-duplicate", "SubmitOpResponse duplicate (status=2)",
+       "SubmitOpResponse", {1: 1, 2: 2, 3: OP_HASH_1})
+    ok("submit-op-resp-rejected", "SubmitOpResponse rejected (status=3) with reason",
+       "SubmitOpResponse", {1: 1, 2: 3, 3: OP_HASH_1, 4: "bad_signature"})
+    ok("submit-op-resp-stored", "SubmitOpResponse stored (status=4): passed the storage rule, "
+       "not valid now; Reason is the current evaluation code",
+       "SubmitOpResponse", {1: 1, 2: 4, 3: OP_HASH_1, 4: "missing_deps"})
+
+    ok("sync-digest-req-summary", "SyncDigestRequest mode=1 (summary)",
+       "SyncDigestRequest", {1: 1, 2: NET_ID, 3: 1})
+    ok("sync-digest-req-buckets", "SyncDigestRequest mode=2 (buckets) with prefix and limit",
+       "SyncDigestRequest", {1: 1, 2: NET_ID, 3: 2, 4: b"\xab", 6: 256})
+    ok("sync-digest-req-hashes", "SyncDigestRequest mode=3 (hashes) with prefix and cursor",
+       "SyncDigestRequest", {1: 1, 2: NET_ID, 3: 3, 4: b"\xab", 5: OP_HASH_1, 6: 512})
+    ok("sync-digest-req-chain", "SyncDigestRequest mode=4 (chain)",
+       "SyncDigestRequest", {1: 1, 2: NET_ID, 3: 4})
+
+    k_lo, k_hi = sorted_hashes(KEY_A, KEY_B)
+    ok("sync-digest-resp-summary", "SyncDigestResponse summary with sorted AuthorFrontiers and state_digest",
+       "SyncDigestResponse", {
+           1: 1, 2: NET_ID, 3: CHAIN_HEAD, 4: CHAIN_TREE, 5: OPS_DIG, 6: 42, 7: STATE_DIG,
+           8: [
+               {1: k_lo, 2: 1, 3: 20, 4: 20, 5: HLC_1, 6: FRONT_A},
+               {1: k_hi, 2: 7, 3: 10, 4: 22, 5: HLC_2, 6: FRONT_B},
+           ],
+       })
+    ok("sync-digest-resp-buckets", "SyncDigestResponse buckets mode with sorted prefixes",
+       "SyncDigestResponse", {
+           1: 1, 2: NET_ID, 3: CHAIN_HEAD, 4: CHAIN_TREE, 5: OPS_DIG, 6: 12,
+           9: [
+               {1: b"\x0f", 2: 5, 3: OP_HASH_1},
+               {1: b"\xf0", 2: 7, 3: OP_HASH_2},
+           ],
+       })
+    op_entries = [{1: h, 2: c} for h, c in sorted(
+        [(OP_HASH_1, COPIES_1), (OP_HASH_2, COPIES_2), (OP_HASH_3, COPIES_3)])]
+    ok("sync-digest-resp-hashes", "SyncDigestResponse hashes mode with OpDigestEntries "
+       "(op_hash, copies_hash) sorted by op_hash and next_cursor",
+       "SyncDigestResponse", {
+           1: 1, 2: NET_ID, 3: CHAIN_HEAD, 4: CHAIN_TREE, 5: OPS_DIG, 6: 3,
+           10: op_entries,
+           12: op_entries[-1][1],
+       })
+    a_lo, a_hi = sorted_hashes(AUM_1, AUM_2)
+    ok("sync-digest-resp-chain", "SyncDigestResponse chain mode with sorted ChainDigestEntries",
+       "SyncDigestResponse", {
+           1: 1, 2: NET_ID, 3: CHAIN_HEAD, 4: CHAIN_TREE, 5: OPS_DIG, 6: 0,
+           11: [
+               {1: a_lo, 2: SIGS_1},
+               {1: a_hi, 2: SIGS_2},
+           ],
+       })
+
+    ok("sync-ops-req-ids", "SyncOpsRequest by sorted aum_ids and op_ids",
+       "SyncOpsRequest", {
+           1: 1, 2: NET_ID,
+           3: sorted_hashes(AUM_1, AUM_2),
+           4: sorted_hashes(OP_HASH_1, OP_HASH_2),
+           6: 256, 7: 2 << 20,
+       })
+    ok("sync-ops-req-ranges", "SyncOpsRequest by sorted AuthorRanges",
+       "SyncOpsRequest", {
+           1: 1, 2: NET_ID,
+           5: [
+               {1: k_lo, 2: 0, 3: 0},
+               {1: k_hi, 2: 3, 3: 15},
+           ],
+       })
+    ok("sync-ops-req-cursor", "SyncOpsRequest continuation by cursor only",
+       "SyncOpsRequest", {1: 1, 2: NET_ID, 8: b"\x01\x02\x03"})
+    ok("sync-ops-resp", "SyncOpsResponse with AUMs, Ops, sorted missing_ids and next_cursor",
+       "SyncOpsResponse", {
+           1: 1, 2: NET_ID,
+           3: [b"\xa1\x01\x01"],
+           4: [b"\xa1\x01\x02", b"\xa1\x01\x03"],
+           5: sorted_hashes(OP_HASH_1, OP_HASH_3),
+           6: b"\x09\x0a",
+       })
+
+    ok("get-bundle-req-node-initial", "GetBundleRequest initial fetch for node audience",
+       "GetBundleRequest", {1: 1, 2: NET_ID, 3: {1: 2, 2: NODE_ID}})
+    ok("get-bundle-req-device-conditional", "GetBundleRequest conditional fetch for device audience",
+       "GetBundleRequest", {
+           1: 1, 2: NET_ID, 3: {1: 1, 2: DEV_ID},
+           4: 11, 5: BUNDLE_HASH, 6: CHAIN_HEAD, 7: OPS_DIG, 8: 42,
+       })
+    ok("get-bundle-resp-ok", "GetBundleResponse ok with bundle and seq",
+       "GetBundleResponse", {1: 1, 2: 1, 3: CHAIN_HEAD, 4: OPS_DIG, 5: b"\xa1\x01\x01", 6: 12})
+    ok("get-bundle-resp-not-modified", "GetBundleResponse not_modified without bundle",
+       "GetBundleResponse", {1: 1, 2: 2, 3: CHAIN_HEAD, 4: OPS_DIG, 6: 11})
+    ok("get-bundle-resp-stale", "GetBundleResponse stale without bundle",
+       "GetBundleResponse", {1: 1, 2: 3, 3: CHAIN_HEAD, 4: OPS_DIG})
+
+    ok("health-resp-anonymous", "HealthResponse to an anonymous caller: only Version and OK",
+       "HealthResponse", {1: 1, 2: True})
+    ok("health-resp", "HealthResponse to an authenticated (mTLS) caller with state digests "
+       "and protocol range",
+       "HealthResponse", {
+           1: 1, 2: True, 3: NET_ID, 4: AUTH_ID, 5: HLC_1,
+           6: CHAIN_HEAD, 7: OPS_DIG, 8: 1, 9: 1,
+       })
+    ok("error-resp-minimal", "ErrorResponse minimal (no message/detail)",
+       "ErrorResponse", {1: 1, 2: "unauthorized"})
+    ok("error-resp-full", "ErrorResponse with message and detail",
+       "ErrorResponse", {1: 1, 2: "bad_cbor", 3: "invalid canonical CBOR", 4: "non_minimal"})
+
+    # Negative cases covering CBOR errors and every schema/validation error in order
+    err_raw("err-cbor-non-minimal", "non-minimal integer encoding in CBOR",
+            "ErrorResponse", bytes.fromhex("a2011801026161"), "non_minimal")
+    err_raw("err-cbor-key-order", "unsorted CBOR map keys",
+            "ErrorResponse", bytes.fromhex("a20261610101"), "key_order")
+    err_raw("err-cbor-trailing", "trailing bytes after CBOR item",
+            "ErrorResponse", enc({1: 1, 2: "bad"}) + b"\x00", "trailing_bytes")
+    err_raw("err-cbor-record-key", "negative map key rejected with record_key",
+            "ErrorResponse", enc({-1: 1, 1: 1, 2: "x"}), "record_key")
+    err("err-type-int-field", "wrong CBOR type for Version",
+        "ErrorResponse", {1: "1", 2: "bad"}, "type")
+    err("err-type-u8-overflow", "integer > 255 for u8 status",
+        "SubmitOpResponse", {1: 1, 2: 256, 3: OP_HASH_1}, "type")
+    err("err-missing-field", "missing required NetworkID",
+        "SubmitOpRequest", {1: 1, 3: b"\x01"}, "missing_field")
+    err("err-missing-nested-field", "missing required Audience.ID",
+        "GetBundleRequest", {1: 1, 2: NET_ID, 3: {1: 1}}, "missing_field")
+    err("err-null-known-field", "null in optional known field gives non_canonical_record",
+        "ErrorResponse", {1: 1, 2: "bad", 3: None}, "non_canonical_record")
+    err("err-empty-optional-field", "empty optional Reason written explicitly",
+        "SubmitOpResponse", {1: 1, 2: 1, 3: OP_HASH_1, 4: ""}, "non_canonical_record")
+    err("err-empty-optional-zero", "optional KnownSeq written as 0",
+        "GetBundleRequest", {1: 1, 2: NET_ID, 3: {1: 1, 2: DEV_ID}, 4: 0}, "non_canonical_record")
+    err("err-bad-version", "Version != 1",
+        "ErrorResponse", {1: 2, 2: "bad"}, "bad_version")
+    err("err-bad-length-network-id", "31-byte NetworkID",
+        "SyncDigestRequest", {1: 1, 2: NET_ID[:31], 3: 1}, "bad_length")
+    err("err-bad-length-audience-id", "65-byte Audience.ID",
+        "GetBundleRequest", {1: 1, 2: NET_ID, 3: {1: 1, 2: b"a" * 65}}, "bad_length")
+    err("err-bad-length-prefix", "5-byte SyncDigestRequest.Prefix",
+        "SyncDigestRequest", {1: 1, 2: NET_ID, 3: 2, 4: b"12345"}, "bad_length")
+    err("err-bad-length-empty-op", "empty Op in SubmitOpRequest",
+        "SubmitOpRequest", {1: 1, 2: NET_ID, 3: b""}, "bad_length")
+    err("err-bad-length-empty-error-code", "empty ErrorResponse.Code",
+        "ErrorResponse", {1: 1, 2: ""}, "bad_length")
+    err("err-bad-value-submit-status", "SubmitOpResponse.Status = 5",
+        "SubmitOpResponse", {1: 1, 2: 5, 3: OP_HASH_1}, "bad_value")
+    err("err-bad-value-digest-mode", "SyncDigestRequest.Mode = 5",
+        "SyncDigestRequest", {1: 1, 2: NET_ID, 3: 5}, "bad_value")
+    err("err-bad-value-max-seq-lt-contig", "AuthorFrontier.MaxSeq < ContiguousSeq",
+        "SyncDigestResponse", {
+            1: 1, 2: NET_ID, 3: CHAIN_HEAD, 4: CHAIN_TREE, 5: OPS_DIG, 6: 5,
+            8: [{1: KEY_A, 2: 1, 3: 5, 4: 4, 5: HLC_1, 6: FRONT_A}],
+        }, "bad_value")
+    err("err-bad-value-after-seq-u63", "AuthorRange.AfterSeq = 2^63 (integers that are hashed stay < 2^63)",
+        "SyncOpsRequest", {1: 1, 2: NET_ID, 5: [{1: KEY_A, 2: 0, 3: 1 << 63}]}, "bad_value")
+    err("err-bad-value-max-hlc-u63", "AuthorFrontier.MaxHLC = 2^63",
+        "SyncDigestResponse", {
+            1: 1, 2: NET_ID, 3: CHAIN_HEAD, 4: CHAIN_TREE, 5: OPS_DIG, 6: 1,
+            8: [{1: KEY_A, 2: 1, 3: 1, 4: 1, 5: 1 << 63, 6: FRONT_A}],
+        }, "bad_value")
+    err("err-bad-value-audience-kind", "Audience.Kind = 3",
+        "GetBundleRequest", {1: 1, 2: NET_ID, 3: {1: 3, 2: DEV_ID}}, "bad_value")
+    err("err-bad-value-proto-range", "HealthResponse.ProtoMax < ProtoMin",
+        "HealthResponse", {
+            1: 1, 2: True, 3: NET_ID, 4: AUTH_ID, 5: HLC_1,
+            6: CHAIN_HEAD, 7: OPS_DIG, 8: 2, 9: 1,
+        }, "bad_value")
+    err("err-bad-fields-reason-on-accepted", "SubmitOpResponse accepted must not carry Reason",
+        "SubmitOpResponse", {1: 1, 2: 1, 3: OP_HASH_1, 4: "unused"}, "bad_fields")
+    err("err-bad-fields-missing-reason-on-rejected", "SubmitOpResponse rejected must carry Reason",
+        "SubmitOpResponse", {1: 1, 2: 3, 3: OP_HASH_1}, "bad_fields")
+    err("err-bad-fields-missing-reason-on-stored", "SubmitOpResponse stored must carry Reason",
+        "SubmitOpResponse", {1: 1, 2: 4, 3: OP_HASH_1}, "bad_fields")
+    err("err-bad-fields-health-partial", "HealthResponse carries some but not all of fields 3..9",
+        "HealthResponse", {1: 1, 2: True, 3: NET_ID, 4: AUTH_ID}, "bad_fields")
+    err("err-bad-fields-prefix-in-summary", "SyncDigestRequest prefix disallowed in mode=1",
+        "SyncDigestRequest", {1: 1, 2: NET_ID, 3: 1, 4: b"\xaa"}, "bad_fields")
+    err("err-bad-fields-multiple-modes-in-resp", "SyncDigestResponse cannot carry both Authors and Buckets",
+        "SyncDigestResponse", {
+            1: 1, 2: NET_ID, 3: CHAIN_HEAD, 4: CHAIN_TREE, 5: OPS_DIG, 6: 1,
+            8: [{1: KEY_A, 2: 1, 3: 1, 4: 1, 5: HLC_1, 6: FRONT_A}],
+            9: [{1: b"\x01", 2: 1, 3: OP_HASH_1}],
+        }, "bad_fields")
+    err("err-bad-fields-empty-sync-ops-req", "SyncOpsRequest with none of aum_ids/op_ids/ranges/cursor",
+        "SyncOpsRequest", {1: 1, 2: NET_ID}, "bad_fields")
+    err("err-bad-fields-ok-without-bundle", "GetBundleResponse status=1 requires Bundle",
+        "GetBundleResponse", {1: 1, 2: 1, 3: CHAIN_HEAD, 4: OPS_DIG}, "bad_fields")
+    err("err-bad-fields-stale-with-bundle", "GetBundleResponse status=3 forbids Bundle",
+        "GetBundleResponse", {1: 1, 2: 3, 3: CHAIN_HEAD, 4: OPS_DIG, 5: b"\x01"}, "bad_fields")
+    err("err-bad-order-hashes", "SyncDigestResponse.Hashes not strictly ascending",
+        "SyncDigestResponse", {
+            1: 1, 2: NET_ID, 3: CHAIN_HEAD, 4: CHAIN_TREE, 5: OPS_DIG, 6: 2,
+            10: list(reversed(op_entries[:2])),
+        }, "bad_order")
+    err("err-bad-length-op-digest-entry", "OpDigestEntry.CopiesHash of 31 bytes",
+        "SyncDigestResponse", {
+            1: 1, 2: NET_ID, 3: CHAIN_HEAD, 4: CHAIN_TREE, 5: OPS_DIG, 6: 1,
+            10: [{1: OP_HASH_1, 2: COPIES_1[:31]}],
+        }, "bad_length")
+    err("err-bad-order-op-ids-dup", "SyncOpsRequest.OpIDs contains duplicate",
+        "SyncOpsRequest", {1: 1, 2: NET_ID, 4: [OP_HASH_1, OP_HASH_1]}, "bad_order")
+    err("err-bad-order-ranges", "SyncOpsRequest.Ranges unsorted",
+        "SyncOpsRequest", {
+            1: 1, 2: NET_ID,
+            5: [{1: k_hi, 2: 1, 3: 0}, {1: k_lo, 2: 1, 3: 0}],
+        }, "bad_order")
+
+    write("authority/encoding",
+          "Canonical CBOR wire encodings and validation errors for authority/sync v1 endpoints.",
+          cases)
+
+
+# ---- Suite 2: authority/digest -----------------------------------------------------------
+
+def gen_digest():
+    cases = []
+
+    # 1. chain_tree_digest
+    ct1 = chain_tree_digest([(AUM_1, SIGS_1)])
+    ct2 = chain_tree_digest([(AUM_1, SIGS_1), (AUM_2, SIGS_2)])
+    ct2_rev = chain_tree_digest([(AUM_2, SIGS_2), (AUM_1, SIGS_1)])
+    ct2_sigchg = chain_tree_digest([(AUM_1, SIGS_1), (AUM_2, h256("auth-vec/sigs-2-merged"))])
+    assert ct2 == ct2_rev and ct2 != ct2_sigchg
+    cases.append({
+        "name": "chain-tree-single",
+        "comment": "chain_tree_digest for a single AUM",
+        "input": {"kind": "chain_tree_digest", "entries": [{"aum_hash": AUM_1.hex(), "sigs_hash": SIGS_1.hex()}]},
+        "expect": {"digest": ct1.hex()},
+    })
+    cases.append({
+        "name": "chain-tree-multi-order-independent",
+        "comment": "input order does not affect chain_tree_digest; normalized_sigs changes alter digest",
+        "input": {
+            "kind": "chain_tree_digest",
+            "entries": [
+                {"aum_hash": AUM_2.hex(), "sigs_hash": SIGS_2.hex()},
+                {"aum_hash": AUM_1.hex(), "sigs_hash": SIGS_1.hex()},
+            ],
+        },
+        "expect": {"digest": ct2.hex()},
+    })
+    cases.append({
+        "name": "chain-tree-sig-merged",
+        "comment": "adding a recovery signature to an existing AUM changes sigs_hash and chain_tree_digest",
+        "input": {
+            "kind": "chain_tree_digest",
+            "entries": [
+                {"aum_hash": AUM_1.hex(), "sigs_hash": SIGS_1.hex()},
+                {"aum_hash": AUM_2.hex(), "sigs_hash": h256("auth-vec/sigs-2-merged").hex()},
+            ],
+        },
+        "expect": {"digest": ct2_sigchg.hex()},
+    })
+
+    # 2. copies_hash and ops_digest over (op_hash, copies_hash) (README §5.2)
+    def ops_json(ops):
+        return [{"op_hash": h.hex(), "sigs": [x.hex() for x in sigs]} for h, sigs in ops]
+
+    ch_1 = copies_hash([SIG_1A])
+    ch_1ab = copies_hash([SIG_1A, SIG_1B])
+    assert ch_1 != ch_1ab and ch_1ab == copies_hash([SIG_1B, SIG_1A])
+    cases.append({
+        "name": "copies-hash-single",
+        "comment": "copies_hash of an op with one stored copy (one author signature)",
+        "input": {"kind": "copies_hash", "sigs": [SIG_1A.hex()]},
+        "expect": {"digest": ch_1.hex()},
+    })
+    cases.append({
+        "name": "copies-hash-two-copies",
+        "comment": "two copies with different author signatures; order-independent",
+        "input": {"kind": "copies_hash", "sigs": [SIG_1B.hex(), SIG_1A.hex()]},
+        "expect": {"digest": ch_1ab.hex()},
+    })
+    many = [fake_sig("auth-vec/sig-many-%d" % i) for i in range(6)]
+    ops_many = [(OP_HASH_1, many)]
+    capped = merge_copies(ops_many)[OP_HASH_1]
+    assert len(capped) == MAX_COPIES and capped == sorted(many)[:MAX_COPIES]
+    cases.append({
+        "name": "ops-digest-copies-capped",
+        "comment": "six distinct copies of one op: only the 4 bytewise smallest signatures are "
+                   "stored and digested",
+        "input": {"kind": "ops_digest", "ops": ops_json(ops_many)},
+        "expect": {"digest": ops_digest(ops_many).hex(),
+                   "copies_hashes": {OP_HASH_1.hex(): copies_hash(capped).hex()}},
+    })
+    od_empty = ops_digest([])
+    cases.append({
+        "name": "ops-digest-empty",
+        "comment": "ops_digest for empty set (n = 0)",
+        "input": {"kind": "ops_digest", "ops": []},
+        "expect": {"digest": od_empty.hex(), "copies_hashes": {}},
+    })
+    multi = [(OP_HASH_3, [SIG_3A]), (OP_HASH_1, [SIG_1A]), (OP_HASH_2, [SIG_2A]), (OP_HASH_1, [SIG_1A])]
+    od_multi = ops_digest(multi)
+    assert od_multi == ops_digest([(OP_HASH_1, [SIG_1A]), (OP_HASH_2, [SIG_2A]), (OP_HASH_3, [SIG_3A])])
+
+    def chs(ops):
+        return {h.hex(): copies_hash(sg).hex() for h, sg in sorted(merge_copies(ops).items())}
+
+    cases.append({
+        "name": "ops-digest-dedup-and-sort",
+        "comment": "ops_digest deduplicates copies, sorts by op_hash and hashes (op_hash, copies_hash)",
+        "input": {"kind": "ops_digest", "ops": ops_json(multi)},
+        "expect": {"digest": od_multi.hex(), "copies_hashes": chs(multi)},
+    })
+    second = multi + [(OP_HASH_1, [SIG_1B])]
+    od_second = ops_digest(second)
+    assert od_second != od_multi
+    cases.append({
+        "name": "ops-digest-second-copy",
+        "comment": "same op_hash set, but one replica also holds a second signature copy of op 1: "
+                   "ops_digest differs, so sync transfers the copy",
+        "input": {"kind": "ops_digest", "ops": ops_json(second)},
+        "expect": {"digest": od_second.hex(), "copies_hashes": chs(second)},
+    })
+
+    # 3. bucket_hash
+    # Use synthetic op hashes with controlled first bytes 0x0a and 0xf1
+    bh_a1 = b"\x0a\x11" + h256("bkt-a1")[2:]
+    bh_a2 = b"\x0a\x22" + h256("bkt-a2")[2:]
+    bh_b1 = b"\xf1\x00" + h256("bkt-b1")[2:]
+    bops = [(bh_b1, [SIG_3A]), (bh_a2, [SIG_2A]), (bh_a1, [SIG_1A, SIG_1B])]
+    cnt_a, dig_a = bucket_hash(b"\x0a", bops)
+    cnt_a2, dig_a2 = bucket_hash(b"\x0a\x11", bops)
+    cases.append({
+        "name": "bucket-hash-1byte",
+        "comment": "1-byte prefix bucket filters matching ops and hashes (op_hash, copies_hash) "
+                   "sorted by op_hash",
+        "input": {"kind": "bucket_hash", "prefix": "0a", "ops": ops_json(bops)},
+        "expect": {"count": cnt_a, "digest": dig_a.hex()},
+    })
+    cases.append({
+        "name": "bucket-hash-2byte",
+        "comment": "2-byte recursive sub-bucket prefix",
+        "input": {"kind": "bucket_hash", "prefix": "0a11", "ops": ops_json(bops)},
+        "expect": {"count": cnt_a2, "digest": dig_a2.hex()},
+    })
+
+    # 4. frontier_hash
+    c1, ms1, mh1, fh1 = frontier_hash(KEY_A, 1, [(1, OP_HASH_1, HLC_1), (2, OP_HASH_2, HLC_2)])
+    c_gap, ms_gap, mh_gap, fh_gap = frontier_hash(KEY_A, 1, [(1, OP_HASH_1, HLC_1), (3, OP_HASH_3, HLC_2)])
+    c_no1, ms_no1, mh_no1, fh_no1 = frontier_hash(KEY_A, 1, [(2, OP_HASH_2, HLC_1), (3, OP_HASH_3, HLC_2)])
+    c_eqv, ms_eqv, mh_eqv, fh_eqv = frontier_hash(
+        KEY_A, 1, [(1, OP_HASH_1, HLC_1), (2, OP_HASH_2, HLC_2), (2, OP_HASH_3, HLC_2)])
+    assert fh1 != fh_eqv
+    cases.append({
+        "name": "frontier-contiguous",
+        "comment": "contiguous author chain seq 1..2",
+        "input": {
+            "kind": "frontier_hash", "key": KEY_A.hex(), "incarnation": 1,
+            "ops": [{"seq": 2, "op_hash": OP_HASH_2.hex(), "hlc": HLC_2},
+                    {"seq": 1, "op_hash": OP_HASH_1.hex(), "hlc": HLC_1}],
+        },
+        "expect": {"contiguous_seq": c1, "max_seq": ms1, "max_hlc": mh1, "digest": fh1.hex()},
+    })
+    cases.append({
+        "name": "frontier-gap-at-2",
+        "comment": "missing seq=2 keeps contiguous_seq at 1 while max_seq is 3",
+        "input": {
+            "kind": "frontier_hash", "key": KEY_A.hex(), "incarnation": 1,
+            "ops": [{"seq": 1, "op_hash": OP_HASH_1.hex(), "hlc": HLC_1},
+                    {"seq": 3, "op_hash": OP_HASH_3.hex(), "hlc": HLC_2}],
+        },
+        "expect": {"contiguous_seq": c_gap, "max_seq": ms_gap, "max_hlc": mh_gap, "digest": fh_gap.hex()},
+    })
+    cases.append({
+        "name": "frontier-gap-at-1",
+        "comment": "missing seq=1 yields contiguous_seq = 0",
+        "input": {
+            "kind": "frontier_hash", "key": KEY_A.hex(), "incarnation": 1,
+            "ops": [{"seq": 2, "op_hash": OP_HASH_2.hex(), "hlc": HLC_1},
+                    {"seq": 3, "op_hash": OP_HASH_3.hex(), "hlc": HLC_2}],
+        },
+        "expect": {"contiguous_seq": c_no1, "max_seq": ms_no1, "max_hlc": mh_no1, "digest": fh_no1.hex()},
+    })
+    cases.append({
+        "name": "frontier-equivocation",
+        "comment": "two distinct ops at seq=2 produce a distinct frontier_hash even with identical max_seq",
+        "input": {
+            "kind": "frontier_hash", "key": KEY_A.hex(), "incarnation": 1,
+            "ops": [{"seq": 1, "op_hash": OP_HASH_1.hex(), "hlc": HLC_1},
+                    {"seq": 2, "op_hash": OP_HASH_2.hex(), "hlc": HLC_2},
+                    {"seq": 2, "op_hash": OP_HASH_3.hex(), "hlc": HLC_2}],
+        },
+        "expect": {"contiguous_seq": c_eqv, "max_seq": ms_eqv, "max_hlc": mh_eqv, "digest": fh_eqv.hex()},
+    })
+
+    # 5. bundle_token and sub_token
+    bt_raw, bt_tok = derive_token(SUB_SECRET_G0, "bundle-token", USER_ID_1, DEV_ID)
+    st_dev_raw, st_dev_tok = derive_token(SUB_SECRET_G0, "sub-token", USER_ID_1, DEV_ID)
+    st_usr_raw, st_usr_tok = derive_token(SUB_SECRET_G0, "sub-token", USER_ID_1, b"")
+    assert bt_tok != st_dev_tok and st_dev_tok != st_usr_tok and len(bt_tok) == 32 and len(st_dev_tok) == 32
+    cases.append({
+        "name": "bundle-token-device",
+        "comment": "device bundle_token derived from sub_secret[g] with L(\"bundle-token\")",
+        "input": {"kind": "bundle_token", "sub_secret": SUB_SECRET_G0.hex(),
+                  "user_id": USER_ID_1.hex(), "device_id": DEV_ID.hex()},
+        "expect": {"raw": bt_raw.hex(), "token": bt_tok},
+    })
+    cases.append({
+        "name": "sub-token-device",
+        "comment": "device-scoped sub_token differs from bundle_token via domain label",
+        "input": {"kind": "sub_token", "sub_secret": SUB_SECRET_G0.hex(),
+                  "user_id": USER_ID_1.hex(), "device_id": DEV_ID.hex()},
+        "expect": {"raw": st_dev_raw.hex(), "token": st_dev_tok},
+    })
+    cases.append({
+        "name": "sub-token-user",
+        "comment": "user-scoped sub_token with empty device_id",
+        "input": {"kind": "sub_token", "sub_secret": SUB_SECRET_G0.hex(),
+                  "user_id": USER_ID_1.hex(), "device_id": ""},
+        "expect": {"raw": st_usr_raw.hex(), "token": st_usr_tok},
+    })
+
+    # Negative derivation cases
+    try:
+        derive_token(SUB_SECRET_G0[:31], "sub-token", USER_ID_1, DEV_ID)
+    except Fail as e:
+        cases.append({
+            "name": "token-err-bad-secret-len",
+            "comment": "sub_secret must be 32 bytes",
+            "input": {"kind": "sub_token", "sub_secret": SUB_SECRET_G0[:31].hex(),
+                      "user_id": USER_ID_1.hex(), "device_id": DEV_ID.hex()},
+            "expect": {"error": e.code},
+        })
+    try:
+        derive_token(SUB_SECRET_G0, "sub-token", USER_ID_1[:15], DEV_ID)
+    except Fail as e:
+        cases.append({
+            "name": "token-err-user-id-len",
+            "comment": "user_id must be exactly 16 bytes (CONTROL_PLANE §5.1a)",
+            "input": {"kind": "sub_token", "sub_secret": SUB_SECRET_G0.hex(),
+                      "user_id": USER_ID_1[:15].hex(), "device_id": DEV_ID.hex()},
+            "expect": {"error": e.code},
+        })
+    try:
+        derive_token(SUB_SECRET_G0, "bundle-token", USER_ID_1, b"")
+    except Fail as e:
+        cases.append({
+            "name": "bundle-token-err-empty-device",
+            "comment": "bundle_token requires non-empty device_id (1..32 bytes)",
+            "input": {"kind": "bundle_token", "sub_secret": SUB_SECRET_G0.hex(),
+                      "user_id": USER_ID_1.hex(), "device_id": ""},
+            "expect": {"error": e.code},
+        })
+
+    write("authority/digest",
+          "Sync digest hashes (chain_tree_digest, copies_hash, ops_digest, bucket_hash, frontier_hash) "
+          "and sub_secret[g] tokens. ops_digest/bucket_hash inputs list stored op copies as "
+          "(op_hash, author signatures); copies of one op_hash merge, at most 4 smallest kept.",
+          cases)
+
+
+def main():
+    check = sys.argv[1:] == ["--check"]
+    if sys.argv[1:] and not check:
+        sys.exit("usage: gen_reference.py [--check]")
+    CH.self_test()
+    gen_encoding()
+    gen_digest()
+    diff = False
+    for name, content in sorted(OUTPUTS.items()):
+        path = os.path.join(OUT, name)
+        if check:
+            try:
+                with open(path, encoding="utf-8") as f:
+                    if f.read() == content:
+                        continue
+            except FileNotFoundError:
+                pass
+            print(f"vectors-check: {path} is stale (authority)", file=sys.stderr)
+            diff = True
+        else:
+            with open(path, "w", encoding="utf-8", newline="\n") as f:
+                f.write(content)
+    if check and diff:
+        sys.exit(1)
+    if check:
+        print("ok")
+
+
+if __name__ == "__main__":
+    main()

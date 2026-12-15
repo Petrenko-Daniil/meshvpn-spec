@@ -1,0 +1,20 @@
+{
+  "suite": "testdata/sample",
+  "version": 1,
+  "spec": "spec/vectors/README.md",
+  "generator": "hand-written",
+  "description": "Loader self-test.",
+  "cases": [
+    {
+      "name": "positive",
+      "comment": "a comment",
+      "input": { "bytes": "00ff10", "text": "hi", "n": 42, "big": "18446744073709551615" },
+      "expect": { "out": "abcd" }
+    },
+    {
+      "name": "negative",
+      "input": { "bytes": "" },
+      "expect": { "error": "bad_thing" }
+    }
+  ]
+}

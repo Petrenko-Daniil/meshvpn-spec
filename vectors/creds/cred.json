@@ -1,0 +1,173 @@
+{
+  "suite": "creds/cred",
+  "version": 1,
+  "spec": "docs/CONTROL_PLANE.md §5.1a",
+  "generator": "spec/vectors/creds/gen_reference.py",
+  "description": "cred_N(u, d, g, c, c_d, s) = HMAC-SHA256(K_N[g], msg), full 32 bytes (CONTROL_PLANE §5.1a, ADR-0030). msg = L(cred)||lp(uid_N)||u64(d)||u64(c)||u64(c_d)||u64(s) (67 bytes). email is <uid_N hex>:<d decimal>.",
+  "cases": [
+    {
+      "name": "c0_s0",
+      "comment": "slot 0, event rotation only: timer slot is 0",
+      "input": {
+        "node_key": "a1ec7008ace806863af8d0d948f042070d51abc560c9ab42a0c915ef18254086",
+        "uid": "57e480785cc1183334e32dd14f514b68",
+        "d": 0,
+        "c": 0,
+        "c_d": 0,
+        "s": 0
+      },
+      "expect": {
+        "msg": "000f6d65736876706e2f76312f63726564001057e480785cc1183334e32dd14f514b680000000000000000000000000000000000000000000000000000000000000000",
+        "cred": "f444c6784f3e713cf066ce162e040fb84af7f3ca4e67e06ce7a9e9fa072b016d",
+        "email": "57e480785cc1183334e32dd14f514b68:0"
+      }
+    },
+    {
+      "name": "c1_s0",
+      "comment": "global user cred_gen c=1 (revokes all devices in one op)",
+      "input": {
+        "node_key": "a1ec7008ace806863af8d0d948f042070d51abc560c9ab42a0c915ef18254086",
+        "uid": "57e480785cc1183334e32dd14f514b68",
+        "d": 0,
+        "c": 1,
+        "c_d": 0,
+        "s": 0
+      },
+      "expect": {
+        "msg": "000f6d65736876706e2f76312f63726564001057e480785cc1183334e32dd14f514b680000000000000000000000000000000100000000000000000000000000000000",
+        "cred": "de86627a857e085c578f2659e2d6acc70d9d39302b9a3dc202c8623555e824c3",
+        "email": "57e480785cc1183334e32dd14f514b68:0"
+      }
+    },
+    {
+      "name": "c0_timer_slot",
+      "comment": "daily slot for 2025-12-11 (1765411200 // 86400)",
+      "input": {
+        "node_key": "a1ec7008ace806863af8d0d948f042070d51abc560c9ab42a0c915ef18254086",
+        "uid": "57e480785cc1183334e32dd14f514b68",
+        "d": 0,
+        "c": 0,
+        "c_d": 0,
+        "s": 20433
+      },
+      "expect": {
+        "msg": "000f6d65736876706e2f76312f63726564001057e480785cc1183334e32dd14f514b680000000000000000000000000000000000000000000000000000000000004fd1",
+        "cred": "401a8de71097584c425341baeb59a5220b36a872834b5a96b39595fcfc6c625c",
+        "email": "57e480785cc1183334e32dd14f514b68:0"
+      }
+    },
+    {
+      "name": "c_max",
+      "comment": "largest allowed u64 integers (2^63-1)",
+      "input": {
+        "node_key": "a1ec7008ace806863af8d0d948f042070d51abc560c9ab42a0c915ef18254086",
+        "uid": "57e480785cc1183334e32dd14f514b68",
+        "d": 9223372036854775807,
+        "c": 9223372036854775807,
+        "c_d": 9223372036854775807,
+        "s": 9223372036854775807
+      },
+      "expect": {
+        "msg": "000f6d65736876706e2f76312f63726564001057e480785cc1183334e32dd14f514b687fffffffffffffff7fffffffffffffff7fffffffffffffff7fffffffffffffff",
+        "cred": "6f15eac8bb0b2362ef62f7b14c92f7717536dd9b09bd60b91e87285c9d9c35c2",
+        "email": "57e480785cc1183334e32dd14f514b68:9223372036854775807"
+      }
+    },
+    {
+      "name": "d1_c0_cd0_s0",
+      "comment": "device slot 1 produces an unrelated cred from slot 0",
+      "input": {
+        "node_key": "a1ec7008ace806863af8d0d948f042070d51abc560c9ab42a0c915ef18254086",
+        "uid": "57e480785cc1183334e32dd14f514b68",
+        "d": 1,
+        "c": 0,
+        "c_d": 0,
+        "s": 0
+      },
+      "expect": {
+        "msg": "000f6d65736876706e2f76312f63726564001057e480785cc1183334e32dd14f514b680000000000000001000000000000000000000000000000000000000000000000",
+        "cred": "84a49d8672607f6e345aef4bff841776f15f1c49905208f05e3573a11605a5a2",
+        "email": "57e480785cc1183334e32dd14f514b68:1"
+      }
+    },
+    {
+      "name": "d0_c0_cd1_s0",
+      "comment": "per-slot rotation counter c_d=1 rotates only slot 0",
+      "input": {
+        "node_key": "a1ec7008ace806863af8d0d948f042070d51abc560c9ab42a0c915ef18254086",
+        "uid": "57e480785cc1183334e32dd14f514b68",
+        "d": 0,
+        "c": 0,
+        "c_d": 1,
+        "s": 0
+      },
+      "expect": {
+        "msg": "000f6d65736876706e2f76312f63726564001057e480785cc1183334e32dd14f514b680000000000000000000000000000000000000000000000010000000000000000",
+        "cred": "6537b600f9c33a441dfaa9d39613e2b50597242abcc45f42e77c1f8a81f2f0f2",
+        "email": "57e480785cc1183334e32dd14f514b68:0"
+      }
+    },
+    {
+      "name": "d5_c2_cd3_timer_slot",
+      "comment": "non-zero d, c, c_d and timer slot s",
+      "input": {
+        "node_key": "a1ec7008ace806863af8d0d948f042070d51abc560c9ab42a0c915ef18254086",
+        "uid": "57e480785cc1183334e32dd14f514b68",
+        "d": 5,
+        "c": 2,
+        "c_d": 3,
+        "s": 20433
+      },
+      "expect": {
+        "msg": "000f6d65736876706e2f76312f63726564001057e480785cc1183334e32dd14f514b680000000000000005000000000000000200000000000000030000000000004fd1",
+        "cred": "ed3ced4b70d914b8e57644f4fa9adfe2aa7054769cbfc4b0efb13cfe61e6f9a4",
+        "email": "57e480785cc1183334e32dd14f514b68:5"
+      }
+    },
+    {
+      "name": "uid_short",
+      "comment": "uid must be exactly 16 bytes",
+      "input": {
+        "node_key": "a1ec7008ace806863af8d0d948f042070d51abc560c9ab42a0c915ef18254086",
+        "uid": "57e480785cc1183334e32dd14f514b",
+        "d": 0,
+        "c": 0,
+        "c_d": 0,
+        "s": 0
+      },
+      "expect": {
+        "error": "bad_length"
+      }
+    },
+    {
+      "name": "d_overflow",
+      "comment": "slot index d > 2^63-1 is rejected",
+      "input": {
+        "node_key": "a1ec7008ace806863af8d0d948f042070d51abc560c9ab42a0c915ef18254086",
+        "uid": "57e480785cc1183334e32dd14f514b68",
+        "d": 9223372036854775808,
+        "c": 0,
+        "c_d": 0,
+        "s": 0
+      },
+      "expect": {
+        "error": "bad_integer"
+      }
+    },
+    {
+      "name": "cd_overflow",
+      "comment": "slot rotation counter c_d > 2^63-1 is rejected",
+      "input": {
+        "node_key": "a1ec7008ace806863af8d0d948f042070d51abc560c9ab42a0c915ef18254086",
+        "uid": "57e480785cc1183334e32dd14f514b68",
+        "d": 0,
+        "c": 0,
+        "c_d": 9223372036854775808,
+        "s": 0
+      },
+      "expect": {
+        "error": "bad_integer"
+      }
+    }
+  ]
+}

@@ -1,0 +1,127 @@
+{
+  "suite": "creds/chain",
+  "version": 1,
+  "spec": "docs/CONTROL_PLANE.md §5.1a",
+  "generator": "spec/vectors/creds/gen_reference.py",
+  "description": "End-to-end: master_secret -> K_N[g], uid_N -> cred_N(u, d, g, c, c_d, s) -> protocol credentials and engine email (what an authority computes for a device).",
+  "cases": [
+    {
+      "name": "node_a_user_1_g0",
+      "input": {
+        "master_secret": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+        "network_id": "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f",
+        "g": 0,
+        "node_id": "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f",
+        "user_id": "808182838485868788898a8b8c8d8e8f",
+        "d": 0,
+        "c": 0,
+        "c_d": 0,
+        "s": 0,
+        "protocols": [
+          "vless",
+          "trojan",
+          "ss2022/2022-blake3-aes-256-gcm",
+          "awg"
+        ]
+      },
+      "expect": {
+        "node_key": "a1ec7008ace806863af8d0d948f042070d51abc560c9ab42a0c915ef18254086",
+        "uid": "57e480785cc1183334e32dd14f514b68",
+        "email": "57e480785cc1183334e32dd14f514b68:0",
+        "cred": "f444c6784f3e713cf066ce162e040fb84af7f3ca4e67e06ce7a9e9fa072b016d",
+        "protocols": {
+          "vless": {
+            "uuid": "7312f2fc-b6bf-4429-9576-f3b54db1ea48"
+          },
+          "trojan": {
+            "password": "1aM4jrRyR2p1YIIxcKlHj0GJfkY35-9z"
+          },
+          "ss2022/2022-blake3-aes-256-gcm": {
+            "psk": "tX++7JxUF2AnFKWMb6zioNHpOzdTAM22k7dQF9Ca5cw="
+          },
+          "awg": {
+            "private_key": "2PplaXw4T+mze+JP2DIEBXTfRZ3NJiOKfJOmlnwShlU=",
+            "public_key": "6TAhrJA23qs+veOCDA4vH0pYJIeps9OHc6hJct1aFk0="
+          }
+        }
+      }
+    },
+    {
+      "name": "node_b_user_2_g1_timer",
+      "input": {
+        "master_secret": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+        "network_id": "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f",
+        "g": 1,
+        "node_id": "606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f",
+        "user_id": "909192939495969798999a9b9c9d9e9f",
+        "d": 0,
+        "c": 3,
+        "c_d": 0,
+        "s": 20433,
+        "protocols": [
+          "vless",
+          "hysteria2",
+          "ss2022/2022-blake3-aes-128-gcm"
+        ]
+      },
+      "expect": {
+        "node_key": "56624259fc916b6f9f9cc419d539685294bb993c7d320cfae9cd90131374032a",
+        "uid": "83ab303042bc0a2c12ef95dc8f2cda5b",
+        "email": "83ab303042bc0a2c12ef95dc8f2cda5b:0",
+        "cred": "93c90936ad6eacd260e6d3baf378db83eacba95563e1f296540edd10dffa46bf",
+        "protocols": {
+          "vless": {
+            "uuid": "eda5fdc8-e888-4c19-b467-00d9d44ac02d"
+          },
+          "hysteria2": {
+            "password": "V7txmowzMk51S1ckDXlixl6K8qIJk_zq"
+          },
+          "ss2022/2022-blake3-aes-128-gcm": {
+            "psk": "UFn/gODiYwYgGIrRQox4Bw=="
+          }
+        }
+      }
+    },
+    {
+      "name": "node_a_user_1_slot1_rotated",
+      "input": {
+        "master_secret": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+        "network_id": "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f",
+        "g": 0,
+        "node_id": "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f",
+        "user_id": "808182838485868788898a8b8c8d8e8f",
+        "d": 1,
+        "c": 0,
+        "c_d": 2,
+        "s": 0,
+        "protocols": [
+          "vless",
+          "hysteria2",
+          "ss2022/2022-blake3-aes-256-gcm",
+          "awg"
+        ]
+      },
+      "expect": {
+        "node_key": "a1ec7008ace806863af8d0d948f042070d51abc560c9ab42a0c915ef18254086",
+        "uid": "57e480785cc1183334e32dd14f514b68",
+        "email": "57e480785cc1183334e32dd14f514b68:1",
+        "cred": "7d99132a272cf76c3576163b873d9a2cdcbc09091eb5c10ca6e1f64a282ebfab",
+        "protocols": {
+          "vless": {
+            "uuid": "b9f2fbd0-2be4-4f8d-87e4-503d64f9ff64"
+          },
+          "hysteria2": {
+            "password": "gmMVjlo9sz_-zuSAfpkPgg6ZhWQyIFWv"
+          },
+          "ss2022/2022-blake3-aes-256-gcm": {
+            "psk": "zimOdJ/I87QURWh+5OtNw41ZxF0GODgfWDU3WjygaRw="
+          },
+          "awg": {
+            "private_key": "MKKIC5F0LPnUq8MjTuG+Cl3ikchiG/gbpCBVVAQjMm4=",
+            "public_key": "ZfUweE68dYac1ZpzhnWu5U7L36x8otI3tFpJZVcQlnw="
+          }
+        }
+      }
+    }
+  ]
+}

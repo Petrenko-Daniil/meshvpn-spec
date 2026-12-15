@@ -1,0 +1,153 @@
+{
+  "suite": "creds/protocols",
+  "version": 1,
+  "spec": "docs/CONTROL_PLANE.md §5.1a",
+  "generator": "spec/vectors/creds/gen_reference.py",
+  "description": "Per-protocol subkey proto_key = HMAC-SHA256(cred, lp(label)) and its encoding: UUIDv4 string, base64url password, base64 SS-2022 PSK, clamped X25519 private key and public key (base64).",
+  "cases": [
+    {
+      "name": "vless",
+      "input": {
+        "cred": "f444c6784f3e713cf066ce162e040fb84af7f3ca4e67e06ce7a9e9fa072b016d",
+        "protocol": "vless"
+      },
+      "expect": {
+        "label": "meshvpn/v1/proto/vless",
+        "proto_key": "7312f2fcb6bfe4295576f3b54db1ea48fe02115085aec1929d74ce76573ec712",
+        "uuid": "7312f2fc-b6bf-4429-9576-f3b54db1ea48"
+      }
+    },
+    {
+      "name": "vmess",
+      "input": {
+        "cred": "f444c6784f3e713cf066ce162e040fb84af7f3ca4e67e06ce7a9e9fa072b016d",
+        "protocol": "vmess"
+      },
+      "expect": {
+        "label": "meshvpn/v1/proto/vmess",
+        "proto_key": "b0e30a61e557446e23b7f4315fec8322f2225d495f096e72320966214d901435",
+        "uuid": "b0e30a61-e557-446e-a3b7-f4315fec8322"
+      }
+    },
+    {
+      "name": "trojan",
+      "input": {
+        "cred": "f444c6784f3e713cf066ce162e040fb84af7f3ca4e67e06ce7a9e9fa072b016d",
+        "protocol": "trojan"
+      },
+      "expect": {
+        "label": "meshvpn/v1/proto/trojan",
+        "proto_key": "d5a3388eb472476a7560823170a9478f41897e4637e7ef734bf8101876d5de42",
+        "password": "1aM4jrRyR2p1YIIxcKlHj0GJfkY35-9z"
+      }
+    },
+    {
+      "name": "hysteria2",
+      "input": {
+        "cred": "f444c6784f3e713cf066ce162e040fb84af7f3ca4e67e06ce7a9e9fa072b016d",
+        "protocol": "hysteria2"
+      },
+      "expect": {
+        "label": "meshvpn/v1/proto/hysteria2",
+        "proto_key": "3c7004a7cd3ee425259664c8288cefbfcbd78b815111dcd93fedaee19a2eb675",
+        "password": "PHAEp80-5CUllmTIKIzvv8vXi4FREdzZ"
+      }
+    },
+    {
+      "name": "naive",
+      "input": {
+        "cred": "f444c6784f3e713cf066ce162e040fb84af7f3ca4e67e06ce7a9e9fa072b016d",
+        "protocol": "naive"
+      },
+      "expect": {
+        "label": "meshvpn/v1/proto/naive",
+        "proto_key": "047b16605bde6b0a06a8da3eef9d2eaf61b96b35e49a2e61d181e92e32a6f997",
+        "password": "BHsWYFveawoGqNo-750ur2G5azXkmi5h"
+      }
+    },
+    {
+      "name": "ss2022_aes_128_gcm",
+      "input": {
+        "cred": "f444c6784f3e713cf066ce162e040fb84af7f3ca4e67e06ce7a9e9fa072b016d",
+        "protocol": "ss2022",
+        "method": "2022-blake3-aes-128-gcm"
+      },
+      "expect": {
+        "label": "meshvpn/v1/proto/ss2022/2022-blake3-aes-128-gcm",
+        "proto_key": "3dc0b515e4fb4510f6c1bf89e33318a6fc3c2b4cdf7e22911024c47e20860d60",
+        "psk": "PcC1FeT7RRD2wb+J4zMYpg=="
+      }
+    },
+    {
+      "name": "ss2022_aes_256_gcm",
+      "input": {
+        "cred": "f444c6784f3e713cf066ce162e040fb84af7f3ca4e67e06ce7a9e9fa072b016d",
+        "protocol": "ss2022",
+        "method": "2022-blake3-aes-256-gcm"
+      },
+      "expect": {
+        "label": "meshvpn/v1/proto/ss2022/2022-blake3-aes-256-gcm",
+        "proto_key": "b57fbeec9c5417602714a58c6face2a0d1e93b375300cdb693b75017d09ae5cc",
+        "psk": "tX++7JxUF2AnFKWMb6zioNHpOzdTAM22k7dQF9Ca5cw="
+      }
+    },
+    {
+      "name": "ss2022_chacha20_poly1305",
+      "input": {
+        "cred": "f444c6784f3e713cf066ce162e040fb84af7f3ca4e67e06ce7a9e9fa072b016d",
+        "protocol": "ss2022",
+        "method": "2022-blake3-chacha20-poly1305"
+      },
+      "expect": {
+        "label": "meshvpn/v1/proto/ss2022/2022-blake3-chacha20-poly1305",
+        "proto_key": "183c4724f98bd7f951eb90111262034e181bdab76e161c9797fe1c4468b7734f",
+        "psk": "GDxHJPmL1/lR65AREmIDThgb2rduFhyXl/4cRGi3c08="
+      }
+    },
+    {
+      "name": "awg",
+      "input": {
+        "cred": "f444c6784f3e713cf066ce162e040fb84af7f3ca4e67e06ce7a9e9fa072b016d",
+        "protocol": "awg"
+      },
+      "expect": {
+        "label": "meshvpn/v1/proto/awg",
+        "proto_key": "dafa65697c384fe9b37be24fd832040574df459dcd26238a7c93a6967c128655",
+        "private_key": "2PplaXw4T+mze+JP2DIEBXTfRZ3NJiOKfJOmlnwShlU=",
+        "public_key": "6TAhrJA23qs+veOCDA4vH0pYJIeps9OHc6hJct1aFk0="
+      }
+    },
+    {
+      "name": "awg_clamp_all_ones",
+      "comment": "clamping and public key from a fixed 32-byte value (not derived)",
+      "input": {
+        "raw_private": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+      },
+      "expect": {
+        "private_key": "+P///////////////////////////////////////38=",
+        "public_key": "hHwNLDdSNPNl5mCVUYejc1oPdhPRYJ06ak2MU66qWiI="
+      }
+    },
+    {
+      "name": "unknown_protocol",
+      "input": {
+        "cred": "f444c6784f3e713cf066ce162e040fb84af7f3ca4e67e06ce7a9e9fa072b016d",
+        "protocol": "wireguard"
+      },
+      "expect": {
+        "error": "unknown_protocol"
+      }
+    },
+    {
+      "name": "ss2022_unknown_method",
+      "input": {
+        "cred": "f444c6784f3e713cf066ce162e040fb84af7f3ca4e67e06ce7a9e9fa072b016d",
+        "protocol": "ss2022",
+        "method": "aes-256-gcm"
+      },
+      "expect": {
+        "error": "unknown_method"
+      }
+    }
+  ]
+}

@@ -1,0 +1,3015 @@
+{
+  "suite": "bundle/project",
+  "version": 1,
+  "spec": "spec/bundle/README.md; ADR-0016, ADR-0020, ADR-0021, ADR-0027, ADR-0030",
+  "generator": "spec/vectors/bundle/gen_reference.py",
+  "description": "Issuer-side projection of a network model into a device's ClientView (spec/bundle/README.md §9) for both projection variants: logical (option B) and paths (opaque path tokens). input.model lists nodes with public endpoints (bucket null = issued to nobody), overlay identities, raw edges with their link transport, issued paths, exit classes and tactics. expect.view is the canonical ClientView; expect.must_not_contain lists byte strings (public addresses outside the bucket, link transports) that must not occur anywhere in the view bytes.",
+  "cases": [
+    {
+      "name": "logical-bucket-a",
+      "comment": "variant B (logical inner nodes); device in bucket-a",
+      "input": {
+        "variant": "logical",
+        "device_id": "6465766963652d6c6170746f702d3031",
+        "bucket": "6275636b65742d61",
+        "model": {
+          "nodes": [
+            {
+              "ref": "7332",
+              "overlay": "fd000000000000000000000000000002",
+              "public": [
+                {
+                  "ref": "73322f707562",
+                  "bucket": null,
+                  "address": "cb007102",
+                  "port": 443,
+                  "protocol": "vless",
+                  "params": {
+                    "flow": "xtls-rprx-vision",
+                    "pbk": "3b7501d0b694629f8a9e5709d97e62cdec0ee751700920dbec0e70726720670d",
+                    "security": "reality",
+                    "sid": "6ba85179e30d4fc2",
+                    "sni": "www.example.com"
+                  }
+                }
+              ],
+              "inbounds": [
+                {
+                  "ref": "73322f6f76",
+                  "port": 8443,
+                  "protocol": "vless",
+                  "params": {
+                    "pin": "143b37320bdd276a475f21768b85231920c37307e9b8b59b871e78172c0e0a77",
+                    "security": "tls",
+                    "sni": "ov.mesh.internal"
+                  }
+                }
+              ],
+              "region": "EU",
+              "caps": 7,
+              "tags": [
+                "dc",
+                "eu-west"
+              ]
+            },
+            {
+              "ref": "7333",
+              "overlay": "fd000000000000000000000000000003",
+              "public": [],
+              "inbounds": [
+                {
+                  "ref": "73332f6f76",
+                  "port": 8443,
+                  "protocol": "vless",
+                  "params": {
+                    "pin": "143b37320bdd276a475f21768b85231920c37307e9b8b59b871e78172c0e0a77",
+                    "security": "tls",
+                    "sni": "ov.mesh.internal"
+                  }
+                }
+              ],
+              "region": "EU",
+              "caps": 5,
+              "tags": []
+            },
+            {
+              "ref": "7334",
+              "overlay": "fd000000000000000000000000000004",
+              "public": [
+                {
+                  "ref": "73342f7265616c697479",
+                  "bucket": "6275636b65742d61",
+                  "address": "c6336404",
+                  "port": 443,
+                  "protocol": "vless",
+                  "params": {
+                    "flow": "xtls-rprx-vision",
+                    "pbk": "3b7501d0b694629f8a9e5709d97e62cdec0ee751700920dbec0e70726720670d",
+                    "security": "reality",
+                    "sid": "6ba85179e30d4fc2",
+                    "sni": "www.example.com"
+                  }
+                }
+              ],
+              "inbounds": [],
+              "region": "EU",
+              "caps": 1,
+              "tags": []
+            },
+            {
+              "ref": "7335",
+              "overlay": "fd000000000000000000000000000005",
+              "public": [
+                {
+                  "ref": "73352f687932",
+                  "bucket": "6275636b65742d61",
+                  "address": "c6336405",
+                  "port": 8443,
+                  "protocol": "hysteria2",
+                  "params": {
+                    "obfs": "salamander",
+                    "sni": "www.example.org"
+                  }
+                },
+                {
+                  "ref": "73352f7868747470",
+                  "bucket": "6275636b65742d61",
+                  "address": "c6336405",
+                  "port": 443,
+                  "protocol": "vless",
+                  "params": {
+                    "mode": "packet-up",
+                    "network": "xhttp",
+                    "path": "/x7",
+                    "security": "tls",
+                    "sni": "cdn.example.net"
+                  }
+                },
+                {
+                  "ref": "73352f78687474702d62",
+                  "bucket": "6275636b65742d62",
+                  "address": "c6336437",
+                  "port": 443,
+                  "protocol": "vless",
+                  "params": {
+                    "mode": "packet-up",
+                    "network": "xhttp",
+                    "path": "/x7",
+                    "security": "tls",
+                    "sni": "cdn.example.net"
+                  }
+                }
+              ],
+              "inbounds": [
+                {
+                  "ref": "73352f6f76",
+                  "port": 8443,
+                  "protocol": "vless",
+                  "params": {
+                    "pin": "143b37320bdd276a475f21768b85231920c37307e9b8b59b871e78172c0e0a77",
+                    "security": "tls",
+                    "sni": "ov.mesh.internal"
+                  }
+                }
+              ],
+              "region": "EU",
+              "caps": 7,
+              "tags": []
+            },
+            {
+              "ref": "7336",
+              "overlay": "fd000000000000000000000000000006",
+              "public": [
+                {
+                  "ref": "73362f7265616c697479",
+                  "bucket": "6275636b65742d62",
+                  "address": "c6336406",
+                  "port": 443,
+                  "protocol": "vless",
+                  "params": {
+                    "flow": "xtls-rprx-vision",
+                    "pbk": "3b7501d0b694629f8a9e5709d97e62cdec0ee751700920dbec0e70726720670d",
+                    "security": "reality",
+                    "sid": "6ba85179e30d4fc2",
+                    "sni": "www.example.com"
+                  }
+                }
+              ],
+              "inbounds": [
+                {
+                  "ref": "73362f6f76",
+                  "port": 8443,
+                  "protocol": "vless",
+                  "params": {
+                    "pin": "143b37320bdd276a475f21768b85231920c37307e9b8b59b871e78172c0e0a77",
+                    "security": "tls",
+                    "sni": "ov.mesh.internal"
+                  }
+                }
+              ],
+              "region": "NA",
+              "caps": 5,
+              "tags": []
+            },
+            {
+              "ref": "7337",
+              "overlay": "fd000000000000000000000000000007",
+              "public": [
+                {
+                  "ref": "73372f707562",
+                  "bucket": null,
+                  "address": "cb007107",
+                  "port": 443,
+                  "protocol": "trojan",
+                  "params": {}
+                }
+              ],
+              "inbounds": [],
+              "region": "EU",
+              "caps": 0,
+              "tags": [
+                "transit"
+              ]
+            }
+          ],
+          "edges": [
+            {
+              "from": "7334",
+              "to": "7332",
+              "estimate": {
+                "rtt_p50_ms": 120,
+                "rtt_p95_ms": 410,
+                "loss_ppm": 40000,
+                "not_after": 117776056320000000
+              },
+              "link": "link:xhttp"
+            },
+            {
+              "from": "7335",
+              "to": "7332",
+              "estimate": {
+                "rtt_p50_ms": 41,
+                "rtt_p95_ms": 60,
+                "loss_ppm": 1000,
+                "goodput_kbps": 90000,
+                "not_after": 117776056320000000
+              },
+              "link": "link:wireguard"
+            },
+            {
+              "from": "7335",
+              "to": "7333",
+              "estimate": {
+                "rtt_p50_ms": 55,
+                "rtt_p95_ms": 80,
+                "not_after": 117771809587200000
+              },
+              "link": "link:wireguard"
+            },
+            {
+              "from": "7335",
+              "to": "7337",
+              "estimate": {
+                "rtt_p50_ms": 20,
+                "not_after": 117776056320000000
+              },
+              "link": "link:wireguard"
+            },
+            {
+              "from": "7336",
+              "to": "7332",
+              "estimate": {
+                "rtt_p50_ms": 30,
+                "not_after": 117776056320000000
+              },
+              "link": "link:wireguard"
+            },
+            {
+              "from": "7337",
+              "to": "7333",
+              "estimate": {
+                "rtt_p50_ms": 25,
+                "freeze_ppm": 2000,
+                "not_after": 117776056320000000
+              },
+              "link": "link:xhttp"
+            }
+          ],
+          "paths": [
+            {
+              "id": "7031",
+              "entry": "7335",
+              "exit": "7332",
+              "hops": [
+                "7332"
+              ],
+              "token": "7061312e6d657368",
+              "estimate": {
+                "rtt_p50_ms": 98,
+                "rtt_p95_ms": 140,
+                "not_after": 117776056320000000
+              },
+              "not_after": null
+            },
+            {
+              "id": "7032",
+              "entry": "7334",
+              "exit": "7333",
+              "hops": [
+                "7332",
+                "7333"
+              ],
+              "token": "7061322e6d657368",
+              "estimate": {
+                "rtt_p50_ms": 160,
+                "not_after": 117776056320000000
+              },
+              "not_after": 117776056320000000
+            },
+            {
+              "id": "7033",
+              "entry": "7336",
+              "exit": "7332",
+              "hops": [
+                "7332"
+              ],
+              "token": "7062332e6d657368",
+              "estimate": {
+                "rtt_p50_ms": 40,
+                "not_after": 117776056320000000
+              },
+              "not_after": null
+            },
+            {
+              "id": "7034",
+              "entry": "7335",
+              "exit": "7335",
+              "hops": [],
+              "token": null,
+              "estimate": {
+                "rtt_p50_ms": 30,
+                "not_after": 117771809587200000
+              },
+              "not_after": null
+            }
+          ],
+          "exit_classes": [
+            {
+              "name": "banking",
+              "exits": [
+                "7332"
+              ]
+            },
+            {
+              "name": "gaming",
+              "exits": [
+                "7336"
+              ]
+            },
+            {
+              "name": "generic",
+              "exits": [
+                "7332",
+                "7333",
+                "7335",
+                "7336"
+              ]
+            }
+          ],
+          "tactics": {
+            "soft_expiry_ms": 259200000,
+            "probe": {
+              "handshakes_per_hour": 60,
+              "bytes_per_hour": 8388608,
+              "parallel_tls_per_sni": 2,
+              "stagger_ms": 250,
+              "new_tls_interval_ms": 600000
+            },
+            "switching": {
+              "upgrade_gain_ppm": 150000,
+              "upgrade_hold_ms": 300000,
+              "min_path_life_ms": 600000,
+              "freeze_ms": 4000,
+              "max_hops": 3
+            },
+            "classes": [
+              {
+                "name": "banking",
+                "pin_ms": 7200000
+              },
+              {
+                "name": "gaming",
+                "pin_ms": 1800000,
+                "max_rtt_ms": 120,
+                "needs_udp": true
+              },
+              {
+                "name": "generic",
+                "pin_ms": 1800000
+              }
+            ],
+            "warm_standby": true,
+            "first_hop": [
+              "hysteria2",
+              "vless"
+            ],
+            "nesting": [
+              [
+                "hysteria2",
+                "vless"
+              ],
+              [
+                "vless",
+                "vless"
+              ],
+              [
+                "vless",
+                "hysteria2"
+              ]
+            ]
+          }
+        }
+      },
+      "expect": {
+        "view": "a9010102506465766963652d6c6170746f702d303103486275636b65742d610483a6014a73342f7265616c6974790242733403486275636b65742d610444c6336404051901bb06a20165766c65737302a56370626b58203b7501d0b694629f8a9e5709d97e62cdec0ee751700920dbec0e70726720670d63736964486ba85179e30d4fc263736e696f7777772e6578616d706c652e636f6d64666c6f777078746c732d727072782d766973696f6e687365637572697479677265616c697479a6014673352f6879320242733503486275636b65742d610444c6336405051920fb06a2016968797374657269613202a263736e696f7777772e6578616d706c652e6f7267646f6266736a73616c616d616e646572a6014873352f78687474700242733503486275636b65742d610444c6336405051901bb06a20165766c65737302a563736e696f63646e2e6578616d706c652e6e6574646d6f6465697061636b65742d75706470617468632f7837676e6574776f726b65786874747068736563757269747963746c730586a6014273320250fd0000000000000000000000000000020381a3014573322f6f76021920fb03a20165766c65737302a36370696e5820143b37320bdd276a475f21768b85231920c37307e9b8b59b871e78172c0e0a7763736e69706f762e6d6573682e696e7465726e616c68736563757269747963746c7304624555050706826264636765752d77657374a5014273330250fd0000000000000000000000000000030381a3014573332f6f76021920fb03a20165766c65737302a36370696e5820143b37320bdd276a475f21768b85231920c37307e9b8b59b871e78172c0e0a7763736e69706f762e6d6573682e696e7465726e616c68736563757269747963746c73046245550505a4014273340250fd000000000000000000000000000004046245550501a5014273350250fd0000000000000000000000000000050381a3014573352f6f76021920fb03a20165766c65737302a36370696e5820143b37320bdd276a475f21768b85231920c37307e9b8b59b871e78172c0e0a7763736e69706f762e6d6573682e696e7465726e616c68736563757269747963746c73046245550507a5014273360250fd0000000000000000000000000000060381a3014573362f6f76021920fb03a20165766c65737302a36370696e5820143b37320bdd276a475f21768b85231920c37307e9b8b59b871e78172c0e0a7763736e69706f762e6d6573682e696e7465726e616c68736563757269747963746c7304624e410505a4014273370250fd000000000000000000000000000007046245550681677472616e7369740683a5014270310242733503427332048142733206a301186202188c061b01a26cb300000000a6014270320242733403427333048242733242733306a20118a0061b01a26cb300000000071b01a26cb300000000a401427034024273350342733506a201181e061b01a268d63b0000000785a3014273340242733203a40118780219019a03199c40061b01a26cb300000000a3014273350242733203a501182902183c031903e8041a00015f90061b01a26cb300000000a3014273350242733303a3011837021850061b01a268d63b000000a3014273350242733703a20114061b01a26cb300000000a3014273370242733303a3011819051907d0061b01a26cb3000000000883a2016762616e6b696e670281427332a2016667616d696e670281427336a2016767656e65726963028442733242733342733542733609a7011a0f73140002a501183c021a0080000003020418fa051a000927c003a5011a000249f0021a000493e0031a000927c004190fa005030483a2016762616e6b696e67021a006ddd00a4016667616d696e67021a001b774003187804f5a2016767656e65726963021a001b774005f506826968797374657269613265766c6573730783826968797374657269613265766c6573738265766c65737365766c6573738265766c65737369687973746572696132",
+        "entries": [
+          "73342f7265616c697479",
+          "73352f687932",
+          "73352f7868747470"
+        ],
+        "nodes": [
+          "7332",
+          "7333",
+          "7334",
+          "7335",
+          "7336",
+          "7337"
+        ],
+        "must_not_contain": [
+          "cb007102",
+          "c6336437",
+          "c6336406",
+          "cb007107",
+          "6c696e6b3a776972656775617264",
+          "6c696e6b3a7868747470"
+        ]
+      }
+    },
+    {
+      "name": "logical-bucket-b",
+      "comment": "variant B (logical inner nodes); device in bucket-b",
+      "input": {
+        "variant": "logical",
+        "device_id": "6465766963652d70686f6e652d3032",
+        "bucket": "6275636b65742d62",
+        "model": {
+          "nodes": [
+            {
+              "ref": "7332",
+              "overlay": "fd000000000000000000000000000002",
+              "public": [
+                {
+                  "ref": "73322f707562",
+                  "bucket": null,
+                  "address": "cb007102",
+                  "port": 443,
+                  "protocol": "vless",
+                  "params": {
+                    "flow": "xtls-rprx-vision",
+                    "pbk": "3b7501d0b694629f8a9e5709d97e62cdec0ee751700920dbec0e70726720670d",
+                    "security": "reality",
+                    "sid": "6ba85179e30d4fc2",
+                    "sni": "www.example.com"
+                  }
+                }
+              ],
+              "inbounds": [
+                {
+                  "ref": "73322f6f76",
+                  "port": 8443,
+                  "protocol": "vless",
+                  "params": {
+                    "pin": "143b37320bdd276a475f21768b85231920c37307e9b8b59b871e78172c0e0a77",
+                    "security": "tls",
+                    "sni": "ov.mesh.internal"
+                  }
+                }
+              ],
+              "region": "EU",
+              "caps": 7,
+              "tags": [
+                "dc",
+                "eu-west"
+              ]
+            },
+            {
+              "ref": "7333",
+              "overlay": "fd000000000000000000000000000003",
+              "public": [],
+              "inbounds": [
+                {
+                  "ref": "73332f6f76",
+                  "port": 8443,
+                  "protocol": "vless",
+                  "params": {
+                    "pin": "143b37320bdd276a475f21768b85231920c37307e9b8b59b871e78172c0e0a77",
+                    "security": "tls",
+                    "sni": "ov.mesh.internal"
+                  }
+                }
+              ],
+              "region": "EU",
+              "caps": 5,
+              "tags": []
+            },
+            {
+              "ref": "7334",
+              "overlay": "fd000000000000000000000000000004",
+              "public": [
+                {
+                  "ref": "73342f7265616c697479",
+                  "bucket": "6275636b65742d61",
+                  "address": "c6336404",
+                  "port": 443,
+                  "protocol": "vless",
+                  "params": {
+                    "flow": "xtls-rprx-vision",
+                    "pbk": "3b7501d0b694629f8a9e5709d97e62cdec0ee751700920dbec0e70726720670d",
+                    "security": "reality",
+                    "sid": "6ba85179e30d4fc2",
+                    "sni": "www.example.com"
+                  }
+                }
+              ],
+              "inbounds": [],
+              "region": "EU",
+              "caps": 1,
+              "tags": []
+            },
+            {
+              "ref": "7335",
+              "overlay": "fd000000000000000000000000000005",
+              "public": [
+                {
+                  "ref": "73352f687932",
+                  "bucket": "6275636b65742d61",
+                  "address": "c6336405",
+                  "port": 8443,
+                  "protocol": "hysteria2",
+                  "params": {
+                    "obfs": "salamander",
+                    "sni": "www.example.org"
+                  }
+                },
+                {
+                  "ref": "73352f7868747470",
+                  "bucket": "6275636b65742d61",
+                  "address": "c6336405",
+                  "port": 443,
+                  "protocol": "vless",
+                  "params": {
+                    "mode": "packet-up",
+                    "network": "xhttp",
+                    "path": "/x7",
+                    "security": "tls",
+                    "sni": "cdn.example.net"
+                  }
+                },
+                {
+                  "ref": "73352f78687474702d62",
+                  "bucket": "6275636b65742d62",
+                  "address": "c6336437",
+                  "port": 443,
+                  "protocol": "vless",
+                  "params": {
+                    "mode": "packet-up",
+                    "network": "xhttp",
+                    "path": "/x7",
+                    "security": "tls",
+                    "sni": "cdn.example.net"
+                  }
+                }
+              ],
+              "inbounds": [
+                {
+                  "ref": "73352f6f76",
+                  "port": 8443,
+                  "protocol": "vless",
+                  "params": {
+                    "pin": "143b37320bdd276a475f21768b85231920c37307e9b8b59b871e78172c0e0a77",
+                    "security": "tls",
+                    "sni": "ov.mesh.internal"
+                  }
+                }
+              ],
+              "region": "EU",
+              "caps": 7,
+              "tags": []
+            },
+            {
+              "ref": "7336",
+              "overlay": "fd000000000000000000000000000006",
+              "public": [
+                {
+                  "ref": "73362f7265616c697479",
+                  "bucket": "6275636b65742d62",
+                  "address": "c6336406",
+                  "port": 443,
+                  "protocol": "vless",
+                  "params": {
+                    "flow": "xtls-rprx-vision",
+                    "pbk": "3b7501d0b694629f8a9e5709d97e62cdec0ee751700920dbec0e70726720670d",
+                    "security": "reality",
+                    "sid": "6ba85179e30d4fc2",
+                    "sni": "www.example.com"
+                  }
+                }
+              ],
+              "inbounds": [
+                {
+                  "ref": "73362f6f76",
+                  "port": 8443,
+                  "protocol": "vless",
+                  "params": {
+                    "pin": "143b37320bdd276a475f21768b85231920c37307e9b8b59b871e78172c0e0a77",
+                    "security": "tls",
+                    "sni": "ov.mesh.internal"
+                  }
+                }
+              ],
+              "region": "NA",
+              "caps": 5,
+              "tags": []
+            },
+            {
+              "ref": "7337",
+              "overlay": "fd000000000000000000000000000007",
+              "public": [
+                {
+                  "ref": "73372f707562",
+                  "bucket": null,
+                  "address": "cb007107",
+                  "port": 443,
+                  "protocol": "trojan",
+                  "params": {}
+                }
+              ],
+              "inbounds": [],
+              "region": "EU",
+              "caps": 0,
+              "tags": [
+                "transit"
+              ]
+            }
+          ],
+          "edges": [
+            {
+              "from": "7334",
+              "to": "7332",
+              "estimate": {
+                "rtt_p50_ms": 120,
+                "rtt_p95_ms": 410,
+                "loss_ppm": 40000,
+                "not_after": 117776056320000000
+              },
+              "link": "link:xhttp"
+            },
+            {
+              "from": "7335",
+              "to": "7332",
+              "estimate": {
+                "rtt_p50_ms": 41,
+                "rtt_p95_ms": 60,
+                "loss_ppm": 1000,
+                "goodput_kbps": 90000,
+                "not_after": 117776056320000000
+              },
+              "link": "link:wireguard"
+            },
+            {
+              "from": "7335",
+              "to": "7333",
+              "estimate": {
+                "rtt_p50_ms": 55,
+                "rtt_p95_ms": 80,
+                "not_after": 117771809587200000
+              },
+              "link": "link:wireguard"
+            },
+            {
+              "from": "7335",
+              "to": "7337",
+              "estimate": {
+                "rtt_p50_ms": 20,
+                "not_after": 117776056320000000
+              },
+              "link": "link:wireguard"
+            },
+            {
+              "from": "7336",
+              "to": "7332",
+              "estimate": {
+                "rtt_p50_ms": 30,
+                "not_after": 117776056320000000
+              },
+              "link": "link:wireguard"
+            },
+            {
+              "from": "7337",
+              "to": "7333",
+              "estimate": {
+                "rtt_p50_ms": 25,
+                "freeze_ppm": 2000,
+                "not_after": 117776056320000000
+              },
+              "link": "link:xhttp"
+            }
+          ],
+          "paths": [
+            {
+              "id": "7031",
+              "entry": "7335",
+              "exit": "7332",
+              "hops": [
+                "7332"
+              ],
+              "token": "7061312e6d657368",
+              "estimate": {
+                "rtt_p50_ms": 98,
+                "rtt_p95_ms": 140,
+                "not_after": 117776056320000000
+              },
+              "not_after": null
+            },
+            {
+              "id": "7032",
+              "entry": "7334",
+              "exit": "7333",
+              "hops": [
+                "7332",
+                "7333"
+              ],
+              "token": "7061322e6d657368",
+              "estimate": {
+                "rtt_p50_ms": 160,
+                "not_after": 117776056320000000
+              },
+              "not_after": 117776056320000000
+            },
+            {
+              "id": "7033",
+              "entry": "7336",
+              "exit": "7332",
+              "hops": [
+                "7332"
+              ],
+              "token": "7062332e6d657368",
+              "estimate": {
+                "rtt_p50_ms": 40,
+                "not_after": 117776056320000000
+              },
+              "not_after": null
+            },
+            {
+              "id": "7034",
+              "entry": "7335",
+              "exit": "7335",
+              "hops": [],
+              "token": null,
+              "estimate": {
+                "rtt_p50_ms": 30,
+                "not_after": 117771809587200000
+              },
+              "not_after": null
+            }
+          ],
+          "exit_classes": [
+            {
+              "name": "banking",
+              "exits": [
+                "7332"
+              ]
+            },
+            {
+              "name": "gaming",
+              "exits": [
+                "7336"
+              ]
+            },
+            {
+              "name": "generic",
+              "exits": [
+                "7332",
+                "7333",
+                "7335",
+                "7336"
+              ]
+            }
+          ],
+          "tactics": {
+            "soft_expiry_ms": 259200000,
+            "probe": {
+              "handshakes_per_hour": 60,
+              "bytes_per_hour": 8388608,
+              "parallel_tls_per_sni": 2,
+              "stagger_ms": 250,
+              "new_tls_interval_ms": 600000
+            },
+            "switching": {
+              "upgrade_gain_ppm": 150000,
+              "upgrade_hold_ms": 300000,
+              "min_path_life_ms": 600000,
+              "freeze_ms": 4000,
+              "max_hops": 3
+            },
+            "classes": [
+              {
+                "name": "banking",
+                "pin_ms": 7200000
+              },
+              {
+                "name": "gaming",
+                "pin_ms": 1800000,
+                "max_rtt_ms": 120,
+                "needs_udp": true
+              },
+              {
+                "name": "generic",
+                "pin_ms": 1800000
+              }
+            ],
+            "warm_standby": true,
+            "first_hop": [
+              "hysteria2",
+              "vless"
+            ],
+            "nesting": [
+              [
+                "hysteria2",
+                "vless"
+              ],
+              [
+                "vless",
+                "vless"
+              ],
+              [
+                "vless",
+                "hysteria2"
+              ]
+            ]
+          }
+        }
+      },
+      "expect": {
+        "view": "a90101024f6465766963652d70686f6e652d303203486275636b65742d620482a6014a73352f78687474702d620242733503486275636b65742d620444c6336437051901bb06a20165766c65737302a563736e696f63646e2e6578616d706c652e6e6574646d6f6465697061636b65742d75706470617468632f7837676e6574776f726b65786874747068736563757269747963746c73a6014a73362f7265616c6974790242733603486275636b65742d620444c6336406051901bb06a20165766c65737302a56370626b58203b7501d0b694629f8a9e5709d97e62cdec0ee751700920dbec0e70726720670d63736964486ba85179e30d4fc263736e696f7777772e6578616d706c652e636f6d64666c6f777078746c732d727072782d766973696f6e687365637572697479677265616c6974790586a6014273320250fd0000000000000000000000000000020381a3014573322f6f76021920fb03a20165766c65737302a36370696e5820143b37320bdd276a475f21768b85231920c37307e9b8b59b871e78172c0e0a7763736e69706f762e6d6573682e696e7465726e616c68736563757269747963746c7304624555050706826264636765752d77657374a5014273330250fd0000000000000000000000000000030381a3014573332f6f76021920fb03a20165766c65737302a36370696e5820143b37320bdd276a475f21768b85231920c37307e9b8b59b871e78172c0e0a7763736e69706f762e6d6573682e696e7465726e616c68736563757269747963746c73046245550505a4014273340250fd000000000000000000000000000004046245550501a5014273350250fd0000000000000000000000000000050381a3014573352f6f76021920fb03a20165766c65737302a36370696e5820143b37320bdd276a475f21768b85231920c37307e9b8b59b871e78172c0e0a7763736e69706f762e6d6573682e696e7465726e616c68736563757269747963746c73046245550507a5014273360250fd0000000000000000000000000000060381a3014573362f6f76021920fb03a20165766c65737302a36370696e5820143b37320bdd276a475f21768b85231920c37307e9b8b59b871e78172c0e0a7763736e69706f762e6d6573682e696e7465726e616c68736563757269747963746c7304624e410505a4014273370250fd000000000000000000000000000007046245550681677472616e7369740683a5014270310242733503427332048142733206a301186202188c061b01a26cb300000000a5014270330242733603427332048142733206a2011828061b01a26cb300000000a401427034024273350342733506a201181e061b01a268d63b0000000785a3014273350242733203a501182902183c031903e8041a00015f90061b01a26cb300000000a3014273350242733303a3011837021850061b01a268d63b000000a3014273350242733703a20114061b01a26cb300000000a3014273360242733203a201181e061b01a26cb300000000a3014273370242733303a3011819051907d0061b01a26cb3000000000883a2016762616e6b696e670281427332a2016667616d696e670281427336a2016767656e65726963028442733242733342733542733609a7011a0f73140002a501183c021a0080000003020418fa051a000927c003a5011a000249f0021a000493e0031a000927c004190fa005030483a2016762616e6b696e67021a006ddd00a4016667616d696e67021a001b774003187804f5a2016767656e65726963021a001b774005f506826968797374657269613265766c6573730783826968797374657269613265766c6573738265766c65737365766c6573738265766c65737369687973746572696132",
+        "entries": [
+          "73352f78687474702d62",
+          "73362f7265616c697479"
+        ],
+        "nodes": [
+          "7332",
+          "7333",
+          "7334",
+          "7335",
+          "7336",
+          "7337"
+        ],
+        "must_not_contain": [
+          "cb007102",
+          "c6336404",
+          "c6336405",
+          "c6336405",
+          "cb007107",
+          "6c696e6b3a776972656775617264",
+          "6c696e6b3a7868747470"
+        ]
+      }
+    },
+    {
+      "name": "logical-bucket-empty",
+      "comment": "variant B (logical inner nodes); device in bucket-empty",
+      "input": {
+        "variant": "logical",
+        "device_id": "6465766963652d6e6577",
+        "bucket": "6275636b65742d656d707479",
+        "model": {
+          "nodes": [
+            {
+              "ref": "7332",
+              "overlay": "fd000000000000000000000000000002",
+              "public": [
+                {
+                  "ref": "73322f707562",
+                  "bucket": null,
+                  "address": "cb007102",
+                  "port": 443,
+                  "protocol": "vless",
+                  "params": {
+                    "flow": "xtls-rprx-vision",
+                    "pbk": "3b7501d0b694629f8a9e5709d97e62cdec0ee751700920dbec0e70726720670d",
+                    "security": "reality",
+                    "sid": "6ba85179e30d4fc2",
+                    "sni": "www.example.com"
+                  }
+                }
+              ],
+              "inbounds": [
+                {
+                  "ref": "73322f6f76",
+                  "port": 8443,
+                  "protocol": "vless",
+                  "params": {
+                    "pin": "143b37320bdd276a475f21768b85231920c37307e9b8b59b871e78172c0e0a77",
+                    "security": "tls",
+                    "sni": "ov.mesh.internal"
+                  }
+                }
+              ],
+              "region": "EU",
+              "caps": 7,
+              "tags": [
+                "dc",
+                "eu-west"
+              ]
+            },
+            {
+              "ref": "7333",
+              "overlay": "fd000000000000000000000000000003",
+              "public": [],
+              "inbounds": [
+                {
+                  "ref": "73332f6f76",
+                  "port": 8443,
+                  "protocol": "vless",
+                  "params": {
+                    "pin": "143b37320bdd276a475f21768b85231920c37307e9b8b59b871e78172c0e0a77",
+                    "security": "tls",
+                    "sni": "ov.mesh.internal"
+                  }
+                }
+              ],
+              "region": "EU",
+              "caps": 5,
+              "tags": []
+            },
+            {
+              "ref": "7334",
+              "overlay": "fd000000000000000000000000000004",
+              "public": [
+                {
+                  "ref": "73342f7265616c697479",
+                  "bucket": "6275636b65742d61",
+                  "address": "c6336404",
+                  "port": 443,
+                  "protocol": "vless",
+                  "params": {
+                    "flow": "xtls-rprx-vision",
+                    "pbk": "3b7501d0b694629f8a9e5709d97e62cdec0ee751700920dbec0e70726720670d",
+                    "security": "reality",
+                    "sid": "6ba85179e30d4fc2",
+                    "sni": "www.example.com"
+                  }
+                }
+              ],
+              "inbounds": [],
+              "region": "EU",
+              "caps": 1,
+              "tags": []
+            },
+            {
+              "ref": "7335",
+              "overlay": "fd000000000000000000000000000005",
+              "public": [
+                {
+                  "ref": "73352f687932",
+                  "bucket": "6275636b65742d61",
+                  "address": "c6336405",
+                  "port": 8443,
+                  "protocol": "hysteria2",
+                  "params": {
+                    "obfs": "salamander",
+                    "sni": "www.example.org"
+                  }
+                },
+                {
+                  "ref": "73352f7868747470",
+                  "bucket": "6275636b65742d61",
+                  "address": "c6336405",
+                  "port": 443,
+                  "protocol": "vless",
+                  "params": {
+                    "mode": "packet-up",
+                    "network": "xhttp",
+                    "path": "/x7",
+                    "security": "tls",
+                    "sni": "cdn.example.net"
+                  }
+                },
+                {
+                  "ref": "73352f78687474702d62",
+                  "bucket": "6275636b65742d62",
+                  "address": "c6336437",
+                  "port": 443,
+                  "protocol": "vless",
+                  "params": {
+                    "mode": "packet-up",
+                    "network": "xhttp",
+                    "path": "/x7",
+                    "security": "tls",
+                    "sni": "cdn.example.net"
+                  }
+                }
+              ],
+              "inbounds": [
+                {
+                  "ref": "73352f6f76",
+                  "port": 8443,
+                  "protocol": "vless",
+                  "params": {
+                    "pin": "143b37320bdd276a475f21768b85231920c37307e9b8b59b871e78172c0e0a77",
+                    "security": "tls",
+                    "sni": "ov.mesh.internal"
+                  }
+                }
+              ],
+              "region": "EU",
+              "caps": 7,
+              "tags": []
+            },
+            {
+              "ref": "7336",
+              "overlay": "fd000000000000000000000000000006",
+              "public": [
+                {
+                  "ref": "73362f7265616c697479",
+                  "bucket": "6275636b65742d62",
+                  "address": "c6336406",
+                  "port": 443,
+                  "protocol": "vless",
+                  "params": {
+                    "flow": "xtls-rprx-vision",
+                    "pbk": "3b7501d0b694629f8a9e5709d97e62cdec0ee751700920dbec0e70726720670d",
+                    "security": "reality",
+                    "sid": "6ba85179e30d4fc2",
+                    "sni": "www.example.com"
+                  }
+                }
+              ],
+              "inbounds": [
+                {
+                  "ref": "73362f6f76",
+                  "port": 8443,
+                  "protocol": "vless",
+                  "params": {
+                    "pin": "143b37320bdd276a475f21768b85231920c37307e9b8b59b871e78172c0e0a77",
+                    "security": "tls",
+                    "sni": "ov.mesh.internal"
+                  }
+                }
+              ],
+              "region": "NA",
+              "caps": 5,
+              "tags": []
+            },
+            {
+              "ref": "7337",
+              "overlay": "fd000000000000000000000000000007",
+              "public": [
+                {
+                  "ref": "73372f707562",
+                  "bucket": null,
+                  "address": "cb007107",
+                  "port": 443,
+                  "protocol": "trojan",
+                  "params": {}
+                }
+              ],
+              "inbounds": [],
+              "region": "EU",
+              "caps": 0,
+              "tags": [
+                "transit"
+              ]
+            }
+          ],
+          "edges": [
+            {
+              "from": "7334",
+              "to": "7332",
+              "estimate": {
+                "rtt_p50_ms": 120,
+                "rtt_p95_ms": 410,
+                "loss_ppm": 40000,
+                "not_after": 117776056320000000
+              },
+              "link": "link:xhttp"
+            },
+            {
+              "from": "7335",
+              "to": "7332",
+              "estimate": {
+                "rtt_p50_ms": 41,
+                "rtt_p95_ms": 60,
+                "loss_ppm": 1000,
+                "goodput_kbps": 90000,
+                "not_after": 117776056320000000
+              },
+              "link": "link:wireguard"
+            },
+            {
+              "from": "7335",
+              "to": "7333",
+              "estimate": {
+                "rtt_p50_ms": 55,
+                "rtt_p95_ms": 80,
+                "not_after": 117771809587200000
+              },
+              "link": "link:wireguard"
+            },
+            {
+              "from": "7335",
+              "to": "7337",
+              "estimate": {
+                "rtt_p50_ms": 20,
+                "not_after": 117776056320000000
+              },
+              "link": "link:wireguard"
+            },
+            {
+              "from": "7336",
+              "to": "7332",
+              "estimate": {
+                "rtt_p50_ms": 30,
+                "not_after": 117776056320000000
+              },
+              "link": "link:wireguard"
+            },
+            {
+              "from": "7337",
+              "to": "7333",
+              "estimate": {
+                "rtt_p50_ms": 25,
+                "freeze_ppm": 2000,
+                "not_after": 117776056320000000
+              },
+              "link": "link:xhttp"
+            }
+          ],
+          "paths": [
+            {
+              "id": "7031",
+              "entry": "7335",
+              "exit": "7332",
+              "hops": [
+                "7332"
+              ],
+              "token": "7061312e6d657368",
+              "estimate": {
+                "rtt_p50_ms": 98,
+                "rtt_p95_ms": 140,
+                "not_after": 117776056320000000
+              },
+              "not_after": null
+            },
+            {
+              "id": "7032",
+              "entry": "7334",
+              "exit": "7333",
+              "hops": [
+                "7332",
+                "7333"
+              ],
+              "token": "7061322e6d657368",
+              "estimate": {
+                "rtt_p50_ms": 160,
+                "not_after": 117776056320000000
+              },
+              "not_after": 117776056320000000
+            },
+            {
+              "id": "7033",
+              "entry": "7336",
+              "exit": "7332",
+              "hops": [
+                "7332"
+              ],
+              "token": "7062332e6d657368",
+              "estimate": {
+                "rtt_p50_ms": 40,
+                "not_after": 117776056320000000
+              },
+              "not_after": null
+            },
+            {
+              "id": "7034",
+              "entry": "7335",
+              "exit": "7335",
+              "hops": [],
+              "token": null,
+              "estimate": {
+                "rtt_p50_ms": 30,
+                "not_after": 117771809587200000
+              },
+              "not_after": null
+            }
+          ],
+          "exit_classes": [
+            {
+              "name": "banking",
+              "exits": [
+                "7332"
+              ]
+            },
+            {
+              "name": "gaming",
+              "exits": [
+                "7336"
+              ]
+            },
+            {
+              "name": "generic",
+              "exits": [
+                "7332",
+                "7333",
+                "7335",
+                "7336"
+              ]
+            }
+          ],
+          "tactics": {
+            "soft_expiry_ms": 259200000,
+            "probe": {
+              "handshakes_per_hour": 60,
+              "bytes_per_hour": 8388608,
+              "parallel_tls_per_sni": 2,
+              "stagger_ms": 250,
+              "new_tls_interval_ms": 600000
+            },
+            "switching": {
+              "upgrade_gain_ppm": 150000,
+              "upgrade_hold_ms": 300000,
+              "min_path_life_ms": 600000,
+              "freeze_ms": 4000,
+              "max_hops": 3
+            },
+            "classes": [
+              {
+                "name": "banking",
+                "pin_ms": 7200000
+              },
+              {
+                "name": "gaming",
+                "pin_ms": 1800000,
+                "max_rtt_ms": 120,
+                "needs_udp": true
+              },
+              {
+                "name": "generic",
+                "pin_ms": 1800000
+              }
+            ],
+            "warm_standby": true,
+            "first_hop": [
+              "hysteria2",
+              "vless"
+            ],
+            "nesting": [
+              [
+                "hysteria2",
+                "vless"
+              ],
+              [
+                "vless",
+                "vless"
+              ],
+              [
+                "vless",
+                "hysteria2"
+              ]
+            ]
+          }
+        }
+      },
+      "expect": {
+        "view": "a80101024a6465766963652d6e6577034c6275636b65742d656d70747904800586a6014273320250fd0000000000000000000000000000020381a3014573322f6f76021920fb03a20165766c65737302a36370696e5820143b37320bdd276a475f21768b85231920c37307e9b8b59b871e78172c0e0a7763736e69706f762e6d6573682e696e7465726e616c68736563757269747963746c7304624555050706826264636765752d77657374a5014273330250fd0000000000000000000000000000030381a3014573332f6f76021920fb03a20165766c65737302a36370696e5820143b37320bdd276a475f21768b85231920c37307e9b8b59b871e78172c0e0a7763736e69706f762e6d6573682e696e7465726e616c68736563757269747963746c73046245550505a4014273340250fd000000000000000000000000000004046245550501a5014273350250fd0000000000000000000000000000050381a3014573352f6f76021920fb03a20165766c65737302a36370696e5820143b37320bdd276a475f21768b85231920c37307e9b8b59b871e78172c0e0a7763736e69706f762e6d6573682e696e7465726e616c68736563757269747963746c73046245550507a5014273360250fd0000000000000000000000000000060381a3014573362f6f76021920fb03a20165766c65737302a36370696e5820143b37320bdd276a475f21768b85231920c37307e9b8b59b871e78172c0e0a7763736e69706f762e6d6573682e696e7465726e616c68736563757269747963746c7304624e410505a4014273370250fd000000000000000000000000000007046245550681677472616e7369740781a3014273370242733303a3011819051907d0061b01a26cb3000000000883a2016762616e6b696e670281427332a2016667616d696e670281427336a2016767656e65726963028442733242733342733542733609a7011a0f73140002a501183c021a0080000003020418fa051a000927c003a5011a000249f0021a000493e0031a000927c004190fa005030483a2016762616e6b696e67021a006ddd00a4016667616d696e67021a001b774003187804f5a2016767656e65726963021a001b774005f506826968797374657269613265766c6573730783826968797374657269613265766c6573738265766c65737365766c6573738265766c65737369687973746572696132",
+        "entries": [],
+        "nodes": [
+          "7332",
+          "7333",
+          "7334",
+          "7335",
+          "7336",
+          "7337"
+        ],
+        "must_not_contain": [
+          "cb007102",
+          "c6336404",
+          "c6336405",
+          "c6336405",
+          "c6336437",
+          "c6336406",
+          "cb007107",
+          "6c696e6b3a776972656775617264",
+          "6c696e6b3a7868747470"
+        ]
+      }
+    },
+    {
+      "name": "paths-bucket-a",
+      "comment": "opaque path tokens; device in bucket-a",
+      "input": {
+        "variant": "paths",
+        "device_id": "6465766963652d6c6170746f702d3031",
+        "bucket": "6275636b65742d61",
+        "model": {
+          "nodes": [
+            {
+              "ref": "7332",
+              "overlay": "fd000000000000000000000000000002",
+              "public": [
+                {
+                  "ref": "73322f707562",
+                  "bucket": null,
+                  "address": "cb007102",
+                  "port": 443,
+                  "protocol": "vless",
+                  "params": {
+                    "flow": "xtls-rprx-vision",
+                    "pbk": "3b7501d0b694629f8a9e5709d97e62cdec0ee751700920dbec0e70726720670d",
+                    "security": "reality",
+                    "sid": "6ba85179e30d4fc2",
+                    "sni": "www.example.com"
+                  }
+                }
+              ],
+              "inbounds": [
+                {
+                  "ref": "73322f6f76",
+                  "port": 8443,
+                  "protocol": "vless",
+                  "params": {
+                    "pin": "143b37320bdd276a475f21768b85231920c37307e9b8b59b871e78172c0e0a77",
+                    "security": "tls",
+                    "sni": "ov.mesh.internal"
+                  }
+                }
+              ],
+              "region": "EU",
+              "caps": 7,
+              "tags": [
+                "dc",
+                "eu-west"
+              ]
+            },
+            {
+              "ref": "7333",
+              "overlay": "fd000000000000000000000000000003",
+              "public": [],
+              "inbounds": [
+                {
+                  "ref": "73332f6f76",
+                  "port": 8443,
+                  "protocol": "vless",
+                  "params": {
+                    "pin": "143b37320bdd276a475f21768b85231920c37307e9b8b59b871e78172c0e0a77",
+                    "security": "tls",
+                    "sni": "ov.mesh.internal"
+                  }
+                }
+              ],
+              "region": "EU",
+              "caps": 5,
+              "tags": []
+            },
+            {
+              "ref": "7334",
+              "overlay": "fd000000000000000000000000000004",
+              "public": [
+                {
+                  "ref": "73342f7265616c697479",
+                  "bucket": "6275636b65742d61",
+                  "address": "c6336404",
+                  "port": 443,
+                  "protocol": "vless",
+                  "params": {
+                    "flow": "xtls-rprx-vision",
+                    "pbk": "3b7501d0b694629f8a9e5709d97e62cdec0ee751700920dbec0e70726720670d",
+                    "security": "reality",
+                    "sid": "6ba85179e30d4fc2",
+                    "sni": "www.example.com"
+                  }
+                }
+              ],
+              "inbounds": [],
+              "region": "EU",
+              "caps": 1,
+              "tags": []
+            },
+            {
+              "ref": "7335",
+              "overlay": "fd000000000000000000000000000005",
+              "public": [
+                {
+                  "ref": "73352f687932",
+                  "bucket": "6275636b65742d61",
+                  "address": "c6336405",
+                  "port": 8443,
+                  "protocol": "hysteria2",
+                  "params": {
+                    "obfs": "salamander",
+                    "sni": "www.example.org"
+                  }
+                },
+                {
+                  "ref": "73352f7868747470",
+                  "bucket": "6275636b65742d61",
+                  "address": "c6336405",
+                  "port": 443,
+                  "protocol": "vless",
+                  "params": {
+                    "mode": "packet-up",
+                    "network": "xhttp",
+                    "path": "/x7",
+                    "security": "tls",
+                    "sni": "cdn.example.net"
+                  }
+                },
+                {
+                  "ref": "73352f78687474702d62",
+                  "bucket": "6275636b65742d62",
+                  "address": "c6336437",
+                  "port": 443,
+                  "protocol": "vless",
+                  "params": {
+                    "mode": "packet-up",
+                    "network": "xhttp",
+                    "path": "/x7",
+                    "security": "tls",
+                    "sni": "cdn.example.net"
+                  }
+                }
+              ],
+              "inbounds": [
+                {
+                  "ref": "73352f6f76",
+                  "port": 8443,
+                  "protocol": "vless",
+                  "params": {
+                    "pin": "143b37320bdd276a475f21768b85231920c37307e9b8b59b871e78172c0e0a77",
+                    "security": "tls",
+                    "sni": "ov.mesh.internal"
+                  }
+                }
+              ],
+              "region": "EU",
+              "caps": 7,
+              "tags": []
+            },
+            {
+              "ref": "7336",
+              "overlay": "fd000000000000000000000000000006",
+              "public": [
+                {
+                  "ref": "73362f7265616c697479",
+                  "bucket": "6275636b65742d62",
+                  "address": "c6336406",
+                  "port": 443,
+                  "protocol": "vless",
+                  "params": {
+                    "flow": "xtls-rprx-vision",
+                    "pbk": "3b7501d0b694629f8a9e5709d97e62cdec0ee751700920dbec0e70726720670d",
+                    "security": "reality",
+                    "sid": "6ba85179e30d4fc2",
+                    "sni": "www.example.com"
+                  }
+                }
+              ],
+              "inbounds": [
+                {
+                  "ref": "73362f6f76",
+                  "port": 8443,
+                  "protocol": "vless",
+                  "params": {
+                    "pin": "143b37320bdd276a475f21768b85231920c37307e9b8b59b871e78172c0e0a77",
+                    "security": "tls",
+                    "sni": "ov.mesh.internal"
+                  }
+                }
+              ],
+              "region": "NA",
+              "caps": 5,
+              "tags": []
+            },
+            {
+              "ref": "7337",
+              "overlay": "fd000000000000000000000000000007",
+              "public": [
+                {
+                  "ref": "73372f707562",
+                  "bucket": null,
+                  "address": "cb007107",
+                  "port": 443,
+                  "protocol": "trojan",
+                  "params": {}
+                }
+              ],
+              "inbounds": [],
+              "region": "EU",
+              "caps": 0,
+              "tags": [
+                "transit"
+              ]
+            }
+          ],
+          "edges": [
+            {
+              "from": "7334",
+              "to": "7332",
+              "estimate": {
+                "rtt_p50_ms": 120,
+                "rtt_p95_ms": 410,
+                "loss_ppm": 40000,
+                "not_after": 117776056320000000
+              },
+              "link": "link:xhttp"
+            },
+            {
+              "from": "7335",
+              "to": "7332",
+              "estimate": {
+                "rtt_p50_ms": 41,
+                "rtt_p95_ms": 60,
+                "loss_ppm": 1000,
+                "goodput_kbps": 90000,
+                "not_after": 117776056320000000
+              },
+              "link": "link:wireguard"
+            },
+            {
+              "from": "7335",
+              "to": "7333",
+              "estimate": {
+                "rtt_p50_ms": 55,
+                "rtt_p95_ms": 80,
+                "not_after": 117771809587200000
+              },
+              "link": "link:wireguard"
+            },
+            {
+              "from": "7335",
+              "to": "7337",
+              "estimate": {
+                "rtt_p50_ms": 20,
+                "not_after": 117776056320000000
+              },
+              "link": "link:wireguard"
+            },
+            {
+              "from": "7336",
+              "to": "7332",
+              "estimate": {
+                "rtt_p50_ms": 30,
+                "not_after": 117776056320000000
+              },
+              "link": "link:wireguard"
+            },
+            {
+              "from": "7337",
+              "to": "7333",
+              "estimate": {
+                "rtt_p50_ms": 25,
+                "freeze_ppm": 2000,
+                "not_after": 117776056320000000
+              },
+              "link": "link:xhttp"
+            }
+          ],
+          "paths": [
+            {
+              "id": "7031",
+              "entry": "7335",
+              "exit": "7332",
+              "hops": [
+                "7332"
+              ],
+              "token": "7061312e6d657368",
+              "estimate": {
+                "rtt_p50_ms": 98,
+                "rtt_p95_ms": 140,
+                "not_after": 117776056320000000
+              },
+              "not_after": null
+            },
+            {
+              "id": "7032",
+              "entry": "7334",
+              "exit": "7333",
+              "hops": [
+                "7332",
+                "7333"
+              ],
+              "token": "7061322e6d657368",
+              "estimate": {
+                "rtt_p50_ms": 160,
+                "not_after": 117776056320000000
+              },
+              "not_after": 117776056320000000
+            },
+            {
+              "id": "7033",
+              "entry": "7336",
+              "exit": "7332",
+              "hops": [
+                "7332"
+              ],
+              "token": "7062332e6d657368",
+              "estimate": {
+                "rtt_p50_ms": 40,
+                "not_after": 117776056320000000
+              },
+              "not_after": null
+            },
+            {
+              "id": "7034",
+              "entry": "7335",
+              "exit": "7335",
+              "hops": [],
+              "token": null,
+              "estimate": {
+                "rtt_p50_ms": 30,
+                "not_after": 117771809587200000
+              },
+              "not_after": null
+            }
+          ],
+          "exit_classes": [
+            {
+              "name": "banking",
+              "exits": [
+                "7332"
+              ]
+            },
+            {
+              "name": "gaming",
+              "exits": [
+                "7336"
+              ]
+            },
+            {
+              "name": "generic",
+              "exits": [
+                "7332",
+                "7333",
+                "7335",
+                "7336"
+              ]
+            }
+          ],
+          "tactics": {
+            "soft_expiry_ms": 259200000,
+            "probe": {
+              "handshakes_per_hour": 60,
+              "bytes_per_hour": 8388608,
+              "parallel_tls_per_sni": 2,
+              "stagger_ms": 250,
+              "new_tls_interval_ms": 600000
+            },
+            "switching": {
+              "upgrade_gain_ppm": 150000,
+              "upgrade_hold_ms": 300000,
+              "min_path_life_ms": 600000,
+              "freeze_ms": 4000,
+              "max_hops": 3
+            },
+            "classes": [
+              {
+                "name": "banking",
+                "pin_ms": 7200000
+              },
+              {
+                "name": "gaming",
+                "pin_ms": 1800000,
+                "max_rtt_ms": 120,
+                "needs_udp": true
+              },
+              {
+                "name": "generic",
+                "pin_ms": 1800000
+              }
+            ],
+            "warm_standby": true,
+            "first_hop": [
+              "hysteria2",
+              "vless"
+            ],
+            "nesting": [
+              [
+                "hysteria2",
+                "vless"
+              ],
+              [
+                "vless",
+                "vless"
+              ],
+              [
+                "vless",
+                "hysteria2"
+              ]
+            ]
+          }
+        }
+      },
+      "expect": {
+        "view": "a8010102506465766963652d6c6170746f702d303103486275636b65742d610483a6014a73342f7265616c6974790242733403486275636b65742d610444c6336404051901bb06a20165766c65737302a56370626b58203b7501d0b694629f8a9e5709d97e62cdec0ee751700920dbec0e70726720670d63736964486ba85179e30d4fc263736e696f7777772e6578616d706c652e636f6d64666c6f777078746c732d727072782d766973696f6e687365637572697479677265616c697479a6014673352f6879320242733503486275636b65742d610444c6336405051920fb06a2016968797374657269613202a263736e696f7777772e6578616d706c652e6f7267646f6266736a73616c616d616e646572a6014873352f78687474700242733503486275636b65742d610444c6336405051901bb06a20165766c65737302a563736e696f63646e2e6578616d706c652e6e6574646d6f6465697061636b65742d75706470617468632f7837676e6574776f726b65786874747068736563757269747963746c730584a6014273320250fd0000000000000000000000000000020381a3014573322f6f76021920fb03a20165766c65737302a36370696e5820143b37320bdd276a475f21768b85231920c37307e9b8b59b871e78172c0e0a7763736e69706f762e6d6573682e696e7465726e616c68736563757269747963746c7304624555050706826264636765752d77657374a5014273330250fd0000000000000000000000000000030381a3014573332f6f76021920fb03a20165766c65737302a36370696e5820143b37320bdd276a475f21768b85231920c37307e9b8b59b871e78172c0e0a7763736e69706f762e6d6573682e696e7465726e616c68736563757269747963746c73046245550505a4014273340250fd000000000000000000000000000004046245550501a5014273350250fd0000000000000000000000000000050381a3014573352f6f76021920fb03a20165766c65737302a36370696e5820143b37320bdd276a475f21768b85231920c37307e9b8b59b871e78172c0e0a7763736e69706f762e6d6573682e696e7465726e616c68736563757269747963746c730462455505070683a501427031024273350342733205487061312e6d65736806a301186202188c061b01a26cb300000000a601427032024273340342733305487061322e6d65736806a20118a0061b01a26cb300000000071b01a26cb300000000a401427034024273350342733506a201181e061b01a268d63b0000000882a2016762616e6b696e670281427332a2016767656e65726963028342733242733342733509a7011a0f73140002a501183c021a0080000003020418fa051a000927c003a5011a000249f0021a000493e0031a000927c004190fa005030483a2016762616e6b696e67021a006ddd00a4016667616d696e67021a001b774003187804f5a2016767656e65726963021a001b774005f506826968797374657269613265766c6573730783826968797374657269613265766c6573738265766c65737365766c6573738265766c65737369687973746572696132",
+        "entries": [
+          "73342f7265616c697479",
+          "73352f687932",
+          "73352f7868747470"
+        ],
+        "nodes": [
+          "7332",
+          "7333",
+          "7334",
+          "7335"
+        ],
+        "must_not_contain": [
+          "cb007102",
+          "c6336437",
+          "c6336406",
+          "cb007107",
+          "6c696e6b3a776972656775617264",
+          "6c696e6b3a7868747470"
+        ]
+      }
+    },
+    {
+      "name": "paths-bucket-b",
+      "comment": "opaque path tokens; device in bucket-b",
+      "input": {
+        "variant": "paths",
+        "device_id": "6465766963652d70686f6e652d3032",
+        "bucket": "6275636b65742d62",
+        "model": {
+          "nodes": [
+            {
+              "ref": "7332",
+              "overlay": "fd000000000000000000000000000002",
+              "public": [
+                {
+                  "ref": "73322f707562",
+                  "bucket": null,
+                  "address": "cb007102",
+                  "port": 443,
+                  "protocol": "vless",
+                  "params": {
+                    "flow": "xtls-rprx-vision",
+                    "pbk": "3b7501d0b694629f8a9e5709d97e62cdec0ee751700920dbec0e70726720670d",
+                    "security": "reality",
+                    "sid": "6ba85179e30d4fc2",
+                    "sni": "www.example.com"
+                  }
+                }
+              ],
+              "inbounds": [
+                {
+                  "ref": "73322f6f76",
+                  "port": 8443,
+                  "protocol": "vless",
+                  "params": {
+                    "pin": "143b37320bdd276a475f21768b85231920c37307e9b8b59b871e78172c0e0a77",
+                    "security": "tls",
+                    "sni": "ov.mesh.internal"
+                  }
+                }
+              ],
+              "region": "EU",
+              "caps": 7,
+              "tags": [
+                "dc",
+                "eu-west"
+              ]
+            },
+            {
+              "ref": "7333",
+              "overlay": "fd000000000000000000000000000003",
+              "public": [],
+              "inbounds": [
+                {
+                  "ref": "73332f6f76",
+                  "port": 8443,
+                  "protocol": "vless",
+                  "params": {
+                    "pin": "143b37320bdd276a475f21768b85231920c37307e9b8b59b871e78172c0e0a77",
+                    "security": "tls",
+                    "sni": "ov.mesh.internal"
+                  }
+                }
+              ],
+              "region": "EU",
+              "caps": 5,
+              "tags": []
+            },
+            {
+              "ref": "7334",
+              "overlay": "fd000000000000000000000000000004",
+              "public": [
+                {
+                  "ref": "73342f7265616c697479",
+                  "bucket": "6275636b65742d61",
+                  "address": "c6336404",
+                  "port": 443,
+                  "protocol": "vless",
+                  "params": {
+                    "flow": "xtls-rprx-vision",
+                    "pbk": "3b7501d0b694629f8a9e5709d97e62cdec0ee751700920dbec0e70726720670d",
+                    "security": "reality",
+                    "sid": "6ba85179e30d4fc2",
+                    "sni": "www.example.com"
+                  }
+                }
+              ],
+              "inbounds": [],
+              "region": "EU",
+              "caps": 1,
+              "tags": []
+            },
+            {
+              "ref": "7335",
+              "overlay": "fd000000000000000000000000000005",
+              "public": [
+                {
+                  "ref": "73352f687932",
+                  "bucket": "6275636b65742d61",
+                  "address": "c6336405",
+                  "port": 8443,
+                  "protocol": "hysteria2",
+                  "params": {
+                    "obfs": "salamander",
+                    "sni": "www.example.org"
+                  }
+                },
+                {
+                  "ref": "73352f7868747470",
+                  "bucket": "6275636b65742d61",
+                  "address": "c6336405",
+                  "port": 443,
+                  "protocol": "vless",
+                  "params": {
+                    "mode": "packet-up",
+                    "network": "xhttp",
+                    "path": "/x7",
+                    "security": "tls",
+                    "sni": "cdn.example.net"
+                  }
+                },
+                {
+                  "ref": "73352f78687474702d62",
+                  "bucket": "6275636b65742d62",
+                  "address": "c6336437",
+                  "port": 443,
+                  "protocol": "vless",
+                  "params": {
+                    "mode": "packet-up",
+                    "network": "xhttp",
+                    "path": "/x7",
+                    "security": "tls",
+                    "sni": "cdn.example.net"
+                  }
+                }
+              ],
+              "inbounds": [
+                {
+                  "ref": "73352f6f76",
+                  "port": 8443,
+                  "protocol": "vless",
+                  "params": {
+                    "pin": "143b37320bdd276a475f21768b85231920c37307e9b8b59b871e78172c0e0a77",
+                    "security": "tls",
+                    "sni": "ov.mesh.internal"
+                  }
+                }
+              ],
+              "region": "EU",
+              "caps": 7,
+              "tags": []
+            },
+            {
+              "ref": "7336",
+              "overlay": "fd000000000000000000000000000006",
+              "public": [
+                {
+                  "ref": "73362f7265616c697479",
+                  "bucket": "6275636b65742d62",
+                  "address": "c6336406",
+                  "port": 443,
+                  "protocol": "vless",
+                  "params": {
+                    "flow": "xtls-rprx-vision",
+                    "pbk": "3b7501d0b694629f8a9e5709d97e62cdec0ee751700920dbec0e70726720670d",
+                    "security": "reality",
+                    "sid": "6ba85179e30d4fc2",
+                    "sni": "www.example.com"
+                  }
+                }
+              ],
+              "inbounds": [
+                {
+                  "ref": "73362f6f76",
+                  "port": 8443,
+                  "protocol": "vless",
+                  "params": {
+                    "pin": "143b37320bdd276a475f21768b85231920c37307e9b8b59b871e78172c0e0a77",
+                    "security": "tls",
+                    "sni": "ov.mesh.internal"
+                  }
+                }
+              ],
+              "region": "NA",
+              "caps": 5,
+              "tags": []
+            },
+            {
+              "ref": "7337",
+              "overlay": "fd000000000000000000000000000007",
+              "public": [
+                {
+                  "ref": "73372f707562",
+                  "bucket": null,
+                  "address": "cb007107",
+                  "port": 443,
+                  "protocol": "trojan",
+                  "params": {}
+                }
+              ],
+              "inbounds": [],
+              "region": "EU",
+              "caps": 0,
+              "tags": [
+                "transit"
+              ]
+            }
+          ],
+          "edges": [
+            {
+              "from": "7334",
+              "to": "7332",
+              "estimate": {
+                "rtt_p50_ms": 120,
+                "rtt_p95_ms": 410,
+                "loss_ppm": 40000,
+                "not_after": 117776056320000000
+              },
+              "link": "link:xhttp"
+            },
+            {
+              "from": "7335",
+              "to": "7332",
+              "estimate": {
+                "rtt_p50_ms": 41,
+                "rtt_p95_ms": 60,
+                "loss_ppm": 1000,
+                "goodput_kbps": 90000,
+                "not_after": 117776056320000000
+              },
+              "link": "link:wireguard"
+            },
+            {
+              "from": "7335",
+              "to": "7333",
+              "estimate": {
+                "rtt_p50_ms": 55,
+                "rtt_p95_ms": 80,
+                "not_after": 117771809587200000
+              },
+              "link": "link:wireguard"
+            },
+            {
+              "from": "7335",
+              "to": "7337",
+              "estimate": {
+                "rtt_p50_ms": 20,
+                "not_after": 117776056320000000
+              },
+              "link": "link:wireguard"
+            },
+            {
+              "from": "7336",
+              "to": "7332",
+              "estimate": {
+                "rtt_p50_ms": 30,
+                "not_after": 117776056320000000
+              },
+              "link": "link:wireguard"
+            },
+            {
+              "from": "7337",
+              "to": "7333",
+              "estimate": {
+                "rtt_p50_ms": 25,
+                "freeze_ppm": 2000,
+                "not_after": 117776056320000000
+              },
+              "link": "link:xhttp"
+            }
+          ],
+          "paths": [
+            {
+              "id": "7031",
+              "entry": "7335",
+              "exit": "7332",
+              "hops": [
+                "7332"
+              ],
+              "token": "7061312e6d657368",
+              "estimate": {
+                "rtt_p50_ms": 98,
+                "rtt_p95_ms": 140,
+                "not_after": 117776056320000000
+              },
+              "not_after": null
+            },
+            {
+              "id": "7032",
+              "entry": "7334",
+              "exit": "7333",
+              "hops": [
+                "7332",
+                "7333"
+              ],
+              "token": "7061322e6d657368",
+              "estimate": {
+                "rtt_p50_ms": 160,
+                "not_after": 117776056320000000
+              },
+              "not_after": 117776056320000000
+            },
+            {
+              "id": "7033",
+              "entry": "7336",
+              "exit": "7332",
+              "hops": [
+                "7332"
+              ],
+              "token": "7062332e6d657368",
+              "estimate": {
+                "rtt_p50_ms": 40,
+                "not_after": 117776056320000000
+              },
+              "not_after": null
+            },
+            {
+              "id": "7034",
+              "entry": "7335",
+              "exit": "7335",
+              "hops": [],
+              "token": null,
+              "estimate": {
+                "rtt_p50_ms": 30,
+                "not_after": 117771809587200000
+              },
+              "not_after": null
+            }
+          ],
+          "exit_classes": [
+            {
+              "name": "banking",
+              "exits": [
+                "7332"
+              ]
+            },
+            {
+              "name": "gaming",
+              "exits": [
+                "7336"
+              ]
+            },
+            {
+              "name": "generic",
+              "exits": [
+                "7332",
+                "7333",
+                "7335",
+                "7336"
+              ]
+            }
+          ],
+          "tactics": {
+            "soft_expiry_ms": 259200000,
+            "probe": {
+              "handshakes_per_hour": 60,
+              "bytes_per_hour": 8388608,
+              "parallel_tls_per_sni": 2,
+              "stagger_ms": 250,
+              "new_tls_interval_ms": 600000
+            },
+            "switching": {
+              "upgrade_gain_ppm": 150000,
+              "upgrade_hold_ms": 300000,
+              "min_path_life_ms": 600000,
+              "freeze_ms": 4000,
+              "max_hops": 3
+            },
+            "classes": [
+              {
+                "name": "banking",
+                "pin_ms": 7200000
+              },
+              {
+                "name": "gaming",
+                "pin_ms": 1800000,
+                "max_rtt_ms": 120,
+                "needs_udp": true
+              },
+              {
+                "name": "generic",
+                "pin_ms": 1800000
+              }
+            ],
+            "warm_standby": true,
+            "first_hop": [
+              "hysteria2",
+              "vless"
+            ],
+            "nesting": [
+              [
+                "hysteria2",
+                "vless"
+              ],
+              [
+                "vless",
+                "vless"
+              ],
+              [
+                "vless",
+                "hysteria2"
+              ]
+            ]
+          }
+        }
+      },
+      "expect": {
+        "view": "a80101024f6465766963652d70686f6e652d303203486275636b65742d620482a6014a73352f78687474702d620242733503486275636b65742d620444c6336437051901bb06a20165766c65737302a563736e696f63646e2e6578616d706c652e6e6574646d6f6465697061636b65742d75706470617468632f7837676e6574776f726b65786874747068736563757269747963746c73a6014a73362f7265616c6974790242733603486275636b65742d620444c6336406051901bb06a20165766c65737302a56370626b58203b7501d0b694629f8a9e5709d97e62cdec0ee751700920dbec0e70726720670d63736964486ba85179e30d4fc263736e696f7777772e6578616d706c652e636f6d64666c6f777078746c732d727072782d766973696f6e687365637572697479677265616c6974790583a6014273320250fd0000000000000000000000000000020381a3014573322f6f76021920fb03a20165766c65737302a36370696e5820143b37320bdd276a475f21768b85231920c37307e9b8b59b871e78172c0e0a7763736e69706f762e6d6573682e696e7465726e616c68736563757269747963746c7304624555050706826264636765752d77657374a5014273350250fd0000000000000000000000000000050381a3014573352f6f76021920fb03a20165766c65737302a36370696e5820143b37320bdd276a475f21768b85231920c37307e9b8b59b871e78172c0e0a7763736e69706f762e6d6573682e696e7465726e616c68736563757269747963746c73046245550507a5014273360250fd0000000000000000000000000000060381a3014573362f6f76021920fb03a20165766c65737302a36370696e5820143b37320bdd276a475f21768b85231920c37307e9b8b59b871e78172c0e0a7763736e69706f762e6d6573682e696e7465726e616c68736563757269747963746c7304624e4105050683a501427031024273350342733205487061312e6d65736806a301186202188c061b01a26cb300000000a501427033024273360342733205487062332e6d65736806a2011828061b01a26cb300000000a401427034024273350342733506a201181e061b01a268d63b0000000883a2016762616e6b696e670281427332a2016667616d696e670281427336a2016767656e65726963028342733242733542733609a7011a0f73140002a501183c021a0080000003020418fa051a000927c003a5011a000249f0021a000493e0031a000927c004190fa005030483a2016762616e6b696e67021a006ddd00a4016667616d696e67021a001b774003187804f5a2016767656e65726963021a001b774005f506826968797374657269613265766c6573730783826968797374657269613265766c6573738265766c65737365766c6573738265766c65737369687973746572696132",
+        "entries": [
+          "73352f78687474702d62",
+          "73362f7265616c697479"
+        ],
+        "nodes": [
+          "7332",
+          "7335",
+          "7336"
+        ],
+        "must_not_contain": [
+          "cb007102",
+          "c6336404",
+          "c6336405",
+          "c6336405",
+          "cb007107",
+          "6c696e6b3a776972656775617264",
+          "6c696e6b3a7868747470"
+        ]
+      }
+    },
+    {
+      "name": "paths-bucket-empty",
+      "comment": "opaque path tokens; device in bucket-empty",
+      "input": {
+        "variant": "paths",
+        "device_id": "6465766963652d6e6577",
+        "bucket": "6275636b65742d656d707479",
+        "model": {
+          "nodes": [
+            {
+              "ref": "7332",
+              "overlay": "fd000000000000000000000000000002",
+              "public": [
+                {
+                  "ref": "73322f707562",
+                  "bucket": null,
+                  "address": "cb007102",
+                  "port": 443,
+                  "protocol": "vless",
+                  "params": {
+                    "flow": "xtls-rprx-vision",
+                    "pbk": "3b7501d0b694629f8a9e5709d97e62cdec0ee751700920dbec0e70726720670d",
+                    "security": "reality",
+                    "sid": "6ba85179e30d4fc2",
+                    "sni": "www.example.com"
+                  }
+                }
+              ],
+              "inbounds": [
+                {
+                  "ref": "73322f6f76",
+                  "port": 8443,
+                  "protocol": "vless",
+                  "params": {
+                    "pin": "143b37320bdd276a475f21768b85231920c37307e9b8b59b871e78172c0e0a77",
+                    "security": "tls",
+                    "sni": "ov.mesh.internal"
+                  }
+                }
+              ],
+              "region": "EU",
+              "caps": 7,
+              "tags": [
+                "dc",
+                "eu-west"
+              ]
+            },
+            {
+              "ref": "7333",
+              "overlay": "fd000000000000000000000000000003",
+              "public": [],
+              "inbounds": [
+                {
+                  "ref": "73332f6f76",
+                  "port": 8443,
+                  "protocol": "vless",
+                  "params": {
+                    "pin": "143b37320bdd276a475f21768b85231920c37307e9b8b59b871e78172c0e0a77",
+                    "security": "tls",
+                    "sni": "ov.mesh.internal"
+                  }
+                }
+              ],
+              "region": "EU",
+              "caps": 5,
+              "tags": []
+            },
+            {
+              "ref": "7334",
+              "overlay": "fd000000000000000000000000000004",
+              "public": [
+                {
+                  "ref": "73342f7265616c697479",
+                  "bucket": "6275636b65742d61",
+                  "address": "c6336404",
+                  "port": 443,
+                  "protocol": "vless",
+                  "params": {
+                    "flow": "xtls-rprx-vision",
+                    "pbk": "3b7501d0b694629f8a9e5709d97e62cdec0ee751700920dbec0e70726720670d",
+                    "security": "reality",
+                    "sid": "6ba85179e30d4fc2",
+                    "sni": "www.example.com"
+                  }
+                }
+              ],
+              "inbounds": [],
+              "region": "EU",
+              "caps": 1,
+              "tags": []
+            },
+            {
+              "ref": "7335",
+              "overlay": "fd000000000000000000000000000005",
+              "public": [
+                {
+                  "ref": "73352f687932",
+                  "bucket": "6275636b65742d61",
+                  "address": "c6336405",
+                  "port": 8443,
+                  "protocol": "hysteria2",
+                  "params": {
+                    "obfs": "salamander",
+                    "sni": "www.example.org"
+                  }
+                },
+                {
+                  "ref": "73352f7868747470",
+                  "bucket": "6275636b65742d61",
+                  "address": "c6336405",
+                  "port": 443,
+                  "protocol": "vless",
+                  "params": {
+                    "mode": "packet-up",
+                    "network": "xhttp",
+                    "path": "/x7",
+                    "security": "tls",
+                    "sni": "cdn.example.net"
+                  }
+                },
+                {
+                  "ref": "73352f78687474702d62",
+                  "bucket": "6275636b65742d62",
+                  "address": "c6336437",
+                  "port": 443,
+                  "protocol": "vless",
+                  "params": {
+                    "mode": "packet-up",
+                    "network": "xhttp",
+                    "path": "/x7",
+                    "security": "tls",
+                    "sni": "cdn.example.net"
+                  }
+                }
+              ],
+              "inbounds": [
+                {
+                  "ref": "73352f6f76",
+                  "port": 8443,
+                  "protocol": "vless",
+                  "params": {
+                    "pin": "143b37320bdd276a475f21768b85231920c37307e9b8b59b871e78172c0e0a77",
+                    "security": "tls",
+                    "sni": "ov.mesh.internal"
+                  }
+                }
+              ],
+              "region": "EU",
+              "caps": 7,
+              "tags": []
+            },
+            {
+              "ref": "7336",
+              "overlay": "fd000000000000000000000000000006",
+              "public": [
+                {
+                  "ref": "73362f7265616c697479",
+                  "bucket": "6275636b65742d62",
+                  "address": "c6336406",
+                  "port": 443,
+                  "protocol": "vless",
+                  "params": {
+                    "flow": "xtls-rprx-vision",
+                    "pbk": "3b7501d0b694629f8a9e5709d97e62cdec0ee751700920dbec0e70726720670d",
+                    "security": "reality",
+                    "sid": "6ba85179e30d4fc2",
+                    "sni": "www.example.com"
+                  }
+                }
+              ],
+              "inbounds": [
+                {
+                  "ref": "73362f6f76",
+                  "port": 8443,
+                  "protocol": "vless",
+                  "params": {
+                    "pin": "143b37320bdd276a475f21768b85231920c37307e9b8b59b871e78172c0e0a77",
+                    "security": "tls",
+                    "sni": "ov.mesh.internal"
+                  }
+                }
+              ],
+              "region": "NA",
+              "caps": 5,
+              "tags": []
+            },
+            {
+              "ref": "7337",
+              "overlay": "fd000000000000000000000000000007",
+              "public": [
+                {
+                  "ref": "73372f707562",
+                  "bucket": null,
+                  "address": "cb007107",
+                  "port": 443,
+                  "protocol": "trojan",
+                  "params": {}
+                }
+              ],
+              "inbounds": [],
+              "region": "EU",
+              "caps": 0,
+              "tags": [
+                "transit"
+              ]
+            }
+          ],
+          "edges": [
+            {
+              "from": "7334",
+              "to": "7332",
+              "estimate": {
+                "rtt_p50_ms": 120,
+                "rtt_p95_ms": 410,
+                "loss_ppm": 40000,
+                "not_after": 117776056320000000
+              },
+              "link": "link:xhttp"
+            },
+            {
+              "from": "7335",
+              "to": "7332",
+              "estimate": {
+                "rtt_p50_ms": 41,
+                "rtt_p95_ms": 60,
+                "loss_ppm": 1000,
+                "goodput_kbps": 90000,
+                "not_after": 117776056320000000
+              },
+              "link": "link:wireguard"
+            },
+            {
+              "from": "7335",
+              "to": "7333",
+              "estimate": {
+                "rtt_p50_ms": 55,
+                "rtt_p95_ms": 80,
+                "not_after": 117771809587200000
+              },
+              "link": "link:wireguard"
+            },
+            {
+              "from": "7335",
+              "to": "7337",
+              "estimate": {
+                "rtt_p50_ms": 20,
+                "not_after": 117776056320000000
+              },
+              "link": "link:wireguard"
+            },
+            {
+              "from": "7336",
+              "to": "7332",
+              "estimate": {
+                "rtt_p50_ms": 30,
+                "not_after": 117776056320000000
+              },
+              "link": "link:wireguard"
+            },
+            {
+              "from": "7337",
+              "to": "7333",
+              "estimate": {
+                "rtt_p50_ms": 25,
+                "freeze_ppm": 2000,
+                "not_after": 117776056320000000
+              },
+              "link": "link:xhttp"
+            }
+          ],
+          "paths": [
+            {
+              "id": "7031",
+              "entry": "7335",
+              "exit": "7332",
+              "hops": [
+                "7332"
+              ],
+              "token": "7061312e6d657368",
+              "estimate": {
+                "rtt_p50_ms": 98,
+                "rtt_p95_ms": 140,
+                "not_after": 117776056320000000
+              },
+              "not_after": null
+            },
+            {
+              "id": "7032",
+              "entry": "7334",
+              "exit": "7333",
+              "hops": [
+                "7332",
+                "7333"
+              ],
+              "token": "7061322e6d657368",
+              "estimate": {
+                "rtt_p50_ms": 160,
+                "not_after": 117776056320000000
+              },
+              "not_after": 117776056320000000
+            },
+            {
+              "id": "7033",
+              "entry": "7336",
+              "exit": "7332",
+              "hops": [
+                "7332"
+              ],
+              "token": "7062332e6d657368",
+              "estimate": {
+                "rtt_p50_ms": 40,
+                "not_after": 117776056320000000
+              },
+              "not_after": null
+            },
+            {
+              "id": "7034",
+              "entry": "7335",
+              "exit": "7335",
+              "hops": [],
+              "token": null,
+              "estimate": {
+                "rtt_p50_ms": 30,
+                "not_after": 117771809587200000
+              },
+              "not_after": null
+            }
+          ],
+          "exit_classes": [
+            {
+              "name": "banking",
+              "exits": [
+                "7332"
+              ]
+            },
+            {
+              "name": "gaming",
+              "exits": [
+                "7336"
+              ]
+            },
+            {
+              "name": "generic",
+              "exits": [
+                "7332",
+                "7333",
+                "7335",
+                "7336"
+              ]
+            }
+          ],
+          "tactics": {
+            "soft_expiry_ms": 259200000,
+            "probe": {
+              "handshakes_per_hour": 60,
+              "bytes_per_hour": 8388608,
+              "parallel_tls_per_sni": 2,
+              "stagger_ms": 250,
+              "new_tls_interval_ms": 600000
+            },
+            "switching": {
+              "upgrade_gain_ppm": 150000,
+              "upgrade_hold_ms": 300000,
+              "min_path_life_ms": 600000,
+              "freeze_ms": 4000,
+              "max_hops": 3
+            },
+            "classes": [
+              {
+                "name": "banking",
+                "pin_ms": 7200000
+              },
+              {
+                "name": "gaming",
+                "pin_ms": 1800000,
+                "max_rtt_ms": 120,
+                "needs_udp": true
+              },
+              {
+                "name": "generic",
+                "pin_ms": 1800000
+              }
+            ],
+            "warm_standby": true,
+            "first_hop": [
+              "hysteria2",
+              "vless"
+            ],
+            "nesting": [
+              [
+                "hysteria2",
+                "vless"
+              ],
+              [
+                "vless",
+                "vless"
+              ],
+              [
+                "vless",
+                "hysteria2"
+              ]
+            ]
+          }
+        }
+      },
+      "expect": {
+        "view": "a60101024a6465766963652d6e6577034c6275636b65742d656d7074790480058009a7011a0f73140002a501183c021a0080000003020418fa051a000927c003a5011a000249f0021a000493e0031a000927c004190fa005030483a2016762616e6b696e67021a006ddd00a4016667616d696e67021a001b774003187804f5a2016767656e65726963021a001b774005f506826968797374657269613265766c6573730783826968797374657269613265766c6573738265766c65737365766c6573738265766c65737369687973746572696132",
+        "entries": [],
+        "nodes": [],
+        "must_not_contain": [
+          "cb007102",
+          "c6336404",
+          "c6336405",
+          "c6336405",
+          "c6336437",
+          "c6336406",
+          "cb007107",
+          "6c696e6b3a776972656775617264",
+          "6c696e6b3a7868747470"
+        ]
+      }
+    },
+    {
+      "name": "logical-mvp-single-bucket",
+      "comment": "MVP single-bucket mode (ADR-0030): every bucketed Endpoint propagates Endpoint.Bucket=default to EntryPoint.Bucket and ClientView.Bucket; unbucketed endpoints stay hidden; ProbeSink set",
+      "input": {
+        "variant": "logical",
+        "device_id": "6465766963652d6c6170746f702d3031",
+        "bucket": "64656661756c74",
+        "model": {
+          "nodes": [
+            {
+              "ref": "7332",
+              "overlay": "fd000000000000000000000000000002",
+              "public": [
+                {
+                  "ref": "73322f707562",
+                  "bucket": null,
+                  "address": "cb007102",
+                  "port": 443,
+                  "protocol": "vless",
+                  "params": {
+                    "flow": "xtls-rprx-vision",
+                    "pbk": "3b7501d0b694629f8a9e5709d97e62cdec0ee751700920dbec0e70726720670d",
+                    "security": "reality",
+                    "sid": "6ba85179e30d4fc2",
+                    "sni": "www.example.com"
+                  }
+                }
+              ],
+              "inbounds": [
+                {
+                  "ref": "73322f6f76",
+                  "port": 8443,
+                  "protocol": "vless",
+                  "params": {
+                    "pin": "143b37320bdd276a475f21768b85231920c37307e9b8b59b871e78172c0e0a77",
+                    "security": "tls",
+                    "sni": "ov.mesh.internal"
+                  }
+                }
+              ],
+              "region": "EU",
+              "caps": 7,
+              "tags": [
+                "dc",
+                "eu-west"
+              ]
+            },
+            {
+              "ref": "7333",
+              "overlay": "fd000000000000000000000000000003",
+              "public": [],
+              "inbounds": [
+                {
+                  "ref": "73332f6f76",
+                  "port": 8443,
+                  "protocol": "vless",
+                  "params": {
+                    "pin": "143b37320bdd276a475f21768b85231920c37307e9b8b59b871e78172c0e0a77",
+                    "security": "tls",
+                    "sni": "ov.mesh.internal"
+                  }
+                }
+              ],
+              "region": "EU",
+              "caps": 5,
+              "tags": []
+            },
+            {
+              "ref": "7334",
+              "overlay": "fd000000000000000000000000000004",
+              "public": [
+                {
+                  "ref": "73342f7265616c697479",
+                  "bucket": "64656661756c74",
+                  "address": "c6336404",
+                  "port": 443,
+                  "protocol": "vless",
+                  "params": {
+                    "flow": "xtls-rprx-vision",
+                    "pbk": "3b7501d0b694629f8a9e5709d97e62cdec0ee751700920dbec0e70726720670d",
+                    "security": "reality",
+                    "sid": "6ba85179e30d4fc2",
+                    "sni": "www.example.com"
+                  }
+                }
+              ],
+              "inbounds": [],
+              "region": "EU",
+              "caps": 1,
+              "tags": []
+            },
+            {
+              "ref": "7335",
+              "overlay": "fd000000000000000000000000000005",
+              "public": [
+                {
+                  "ref": "73352f687932",
+                  "bucket": "64656661756c74",
+                  "address": "c6336405",
+                  "port": 8443,
+                  "protocol": "hysteria2",
+                  "params": {
+                    "obfs": "salamander",
+                    "sni": "www.example.org"
+                  }
+                },
+                {
+                  "ref": "73352f7868747470",
+                  "bucket": "64656661756c74",
+                  "address": "c6336405",
+                  "port": 443,
+                  "protocol": "vless",
+                  "params": {
+                    "mode": "packet-up",
+                    "network": "xhttp",
+                    "path": "/x7",
+                    "security": "tls",
+                    "sni": "cdn.example.net"
+                  }
+                },
+                {
+                  "ref": "73352f78687474702d62",
+                  "bucket": "64656661756c74",
+                  "address": "c6336437",
+                  "port": 443,
+                  "protocol": "vless",
+                  "params": {
+                    "mode": "packet-up",
+                    "network": "xhttp",
+                    "path": "/x7",
+                    "security": "tls",
+                    "sni": "cdn.example.net"
+                  }
+                }
+              ],
+              "inbounds": [
+                {
+                  "ref": "73352f6f76",
+                  "port": 8443,
+                  "protocol": "vless",
+                  "params": {
+                    "pin": "143b37320bdd276a475f21768b85231920c37307e9b8b59b871e78172c0e0a77",
+                    "security": "tls",
+                    "sni": "ov.mesh.internal"
+                  }
+                }
+              ],
+              "region": "EU",
+              "caps": 7,
+              "tags": []
+            },
+            {
+              "ref": "7336",
+              "overlay": "fd000000000000000000000000000006",
+              "public": [
+                {
+                  "ref": "73362f7265616c697479",
+                  "bucket": "64656661756c74",
+                  "address": "c6336406",
+                  "port": 443,
+                  "protocol": "vless",
+                  "params": {
+                    "flow": "xtls-rprx-vision",
+                    "pbk": "3b7501d0b694629f8a9e5709d97e62cdec0ee751700920dbec0e70726720670d",
+                    "security": "reality",
+                    "sid": "6ba85179e30d4fc2",
+                    "sni": "www.example.com"
+                  }
+                }
+              ],
+              "inbounds": [
+                {
+                  "ref": "73362f6f76",
+                  "port": 8443,
+                  "protocol": "vless",
+                  "params": {
+                    "pin": "143b37320bdd276a475f21768b85231920c37307e9b8b59b871e78172c0e0a77",
+                    "security": "tls",
+                    "sni": "ov.mesh.internal"
+                  }
+                }
+              ],
+              "region": "NA",
+              "caps": 5,
+              "tags": []
+            },
+            {
+              "ref": "7337",
+              "overlay": "fd000000000000000000000000000007",
+              "public": [
+                {
+                  "ref": "73372f707562",
+                  "bucket": null,
+                  "address": "cb007107",
+                  "port": 443,
+                  "protocol": "trojan",
+                  "params": {}
+                }
+              ],
+              "inbounds": [],
+              "region": "EU",
+              "caps": 0,
+              "tags": [
+                "transit"
+              ]
+            }
+          ],
+          "edges": [
+            {
+              "from": "7334",
+              "to": "7332",
+              "estimate": {
+                "rtt_p50_ms": 120,
+                "rtt_p95_ms": 410,
+                "loss_ppm": 40000,
+                "not_after": 117776056320000000
+              },
+              "link": "link:xhttp"
+            },
+            {
+              "from": "7335",
+              "to": "7332",
+              "estimate": {
+                "rtt_p50_ms": 41,
+                "rtt_p95_ms": 60,
+                "loss_ppm": 1000,
+                "goodput_kbps": 90000,
+                "not_after": 117776056320000000
+              },
+              "link": "link:wireguard"
+            },
+            {
+              "from": "7335",
+              "to": "7333",
+              "estimate": {
+                "rtt_p50_ms": 55,
+                "rtt_p95_ms": 80,
+                "not_after": 117771809587200000
+              },
+              "link": "link:wireguard"
+            },
+            {
+              "from": "7335",
+              "to": "7337",
+              "estimate": {
+                "rtt_p50_ms": 20,
+                "not_after": 117776056320000000
+              },
+              "link": "link:wireguard"
+            },
+            {
+              "from": "7336",
+              "to": "7332",
+              "estimate": {
+                "rtt_p50_ms": 30,
+                "not_after": 117776056320000000
+              },
+              "link": "link:wireguard"
+            },
+            {
+              "from": "7337",
+              "to": "7333",
+              "estimate": {
+                "rtt_p50_ms": 25,
+                "freeze_ppm": 2000,
+                "not_after": 117776056320000000
+              },
+              "link": "link:xhttp"
+            }
+          ],
+          "paths": [
+            {
+              "id": "7031",
+              "entry": "7335",
+              "exit": "7332",
+              "hops": [
+                "7332"
+              ],
+              "token": "7061312e6d657368",
+              "estimate": {
+                "rtt_p50_ms": 98,
+                "rtt_p95_ms": 140,
+                "not_after": 117776056320000000
+              },
+              "not_after": null
+            },
+            {
+              "id": "7032",
+              "entry": "7334",
+              "exit": "7333",
+              "hops": [
+                "7332",
+                "7333"
+              ],
+              "token": "7061322e6d657368",
+              "estimate": {
+                "rtt_p50_ms": 160,
+                "not_after": 117776056320000000
+              },
+              "not_after": 117776056320000000
+            },
+            {
+              "id": "7033",
+              "entry": "7336",
+              "exit": "7332",
+              "hops": [
+                "7332"
+              ],
+              "token": "7062332e6d657368",
+              "estimate": {
+                "rtt_p50_ms": 40,
+                "not_after": 117776056320000000
+              },
+              "not_after": null
+            },
+            {
+              "id": "7034",
+              "entry": "7335",
+              "exit": "7335",
+              "hops": [],
+              "token": null,
+              "estimate": {
+                "rtt_p50_ms": 30,
+                "not_after": 117771809587200000
+              },
+              "not_after": null
+            }
+          ],
+          "exit_classes": [
+            {
+              "name": "banking",
+              "exits": [
+                "7332"
+              ]
+            },
+            {
+              "name": "gaming",
+              "exits": [
+                "7336"
+              ]
+            },
+            {
+              "name": "generic",
+              "exits": [
+                "7332",
+                "7333",
+                "7335",
+                "7336"
+              ]
+            }
+          ],
+          "tactics": {
+            "soft_expiry_ms": 259200000,
+            "probe": {
+              "handshakes_per_hour": 60,
+              "bytes_per_hour": 8388608,
+              "parallel_tls_per_sni": 2,
+              "stagger_ms": 250,
+              "new_tls_interval_ms": 600000
+            },
+            "switching": {
+              "upgrade_gain_ppm": 150000,
+              "upgrade_hold_ms": 300000,
+              "min_path_life_ms": 600000,
+              "freeze_ms": 4000,
+              "max_hops": 3
+            },
+            "classes": [
+              {
+                "name": "banking",
+                "pin_ms": 7200000
+              },
+              {
+                "name": "gaming",
+                "pin_ms": 1800000,
+                "max_rtt_ms": 120,
+                "needs_udp": true
+              },
+              {
+                "name": "generic",
+                "pin_ms": 1800000
+              }
+            ],
+            "warm_standby": true,
+            "first_hop": [
+              "hysteria2",
+              "vless"
+            ],
+            "nesting": [
+              [
+                "hysteria2",
+                "vless"
+              ],
+              [
+                "vless",
+                "vless"
+              ],
+              [
+                "vless",
+                "hysteria2"
+              ]
+            ]
+          },
+          "probe_sink": {
+            "address": "7f000001",
+            "port": 18480,
+            "paths": [
+              "/bytes/<n>",
+              "/generate_204",
+              "/hold",
+              "/ping"
+            ]
+          }
+        }
+      },
+      "expect": {
+        "view": "aa010102506465766963652d6c6170746f702d3031034764656661756c740485a6014a73342f7265616c69747902427334034764656661756c740444c6336404051901bb06a20165766c65737302a56370626b58203b7501d0b694629f8a9e5709d97e62cdec0ee751700920dbec0e70726720670d63736964486ba85179e30d4fc263736e696f7777772e6578616d706c652e636f6d64666c6f777078746c732d727072782d766973696f6e687365637572697479677265616c697479a6014673352f68793202427335034764656661756c740444c6336405051920fb06a2016968797374657269613202a263736e696f7777772e6578616d706c652e6f7267646f6266736a73616c616d616e646572a6014873352f786874747002427335034764656661756c740444c6336405051901bb06a20165766c65737302a563736e696f63646e2e6578616d706c652e6e6574646d6f6465697061636b65742d75706470617468632f7837676e6574776f726b65786874747068736563757269747963746c73a6014a73352f78687474702d6202427335034764656661756c740444c6336437051901bb06a20165766c65737302a563736e696f63646e2e6578616d706c652e6e6574646d6f6465697061636b65742d75706470617468632f7837676e6574776f726b65786874747068736563757269747963746c73a6014a73362f7265616c69747902427336034764656661756c740444c6336406051901bb06a20165766c65737302a56370626b58203b7501d0b694629f8a9e5709d97e62cdec0ee751700920dbec0e70726720670d63736964486ba85179e30d4fc263736e696f7777772e6578616d706c652e636f6d64666c6f777078746c732d727072782d766973696f6e687365637572697479677265616c6974790586a6014273320250fd0000000000000000000000000000020381a3014573322f6f76021920fb03a20165766c65737302a36370696e5820143b37320bdd276a475f21768b85231920c37307e9b8b59b871e78172c0e0a7763736e69706f762e6d6573682e696e7465726e616c68736563757269747963746c7304624555050706826264636765752d77657374a5014273330250fd0000000000000000000000000000030381a3014573332f6f76021920fb03a20165766c65737302a36370696e5820143b37320bdd276a475f21768b85231920c37307e9b8b59b871e78172c0e0a7763736e69706f762e6d6573682e696e7465726e616c68736563757269747963746c73046245550505a4014273340250fd000000000000000000000000000004046245550501a5014273350250fd0000000000000000000000000000050381a3014573352f6f76021920fb03a20165766c65737302a36370696e5820143b37320bdd276a475f21768b85231920c37307e9b8b59b871e78172c0e0a7763736e69706f762e6d6573682e696e7465726e616c68736563757269747963746c73046245550507a5014273360250fd0000000000000000000000000000060381a3014573362f6f76021920fb03a20165766c65737302a36370696e5820143b37320bdd276a475f21768b85231920c37307e9b8b59b871e78172c0e0a7763736e69706f762e6d6573682e696e7465726e616c68736563757269747963746c7304624e410505a4014273370250fd000000000000000000000000000007046245550681677472616e7369740684a5014270310242733503427332048142733206a301186202188c061b01a26cb300000000a6014270320242733403427333048242733242733306a20118a0061b01a26cb300000000071b01a26cb300000000a5014270330242733603427332048142733206a2011828061b01a26cb300000000a401427034024273350342733506a201181e061b01a268d63b0000000786a3014273340242733203a40118780219019a03199c40061b01a26cb300000000a3014273350242733203a501182902183c031903e8041a00015f90061b01a26cb300000000a3014273350242733303a3011837021850061b01a268d63b000000a3014273350242733703a20114061b01a26cb300000000a3014273360242733203a201181e061b01a26cb300000000a3014273370242733303a3011819051907d0061b01a26cb3000000000883a2016762616e6b696e670281427332a2016667616d696e670281427336a2016767656e65726963028442733242733342733542733609a7011a0f73140002a501183c021a0080000003020418fa051a000927c003a5011a000249f0021a000493e0031a000927c004190fa005030483a2016762616e6b696e67021a006ddd00a4016667616d696e67021a001b774003187804f5a2016767656e65726963021a001b774005f506826968797374657269613265766c6573730783826968797374657269613265766c6573738265766c65737365766c6573738265766c657373696879737465726961320aa301447f0000010219483003846a2f62797465732f3c6e3e6d2f67656e65726174655f323034652f686f6c64652f70696e67",
+        "entries": [
+          "73342f7265616c697479",
+          "73352f687932",
+          "73352f7868747470",
+          "73352f78687474702d62",
+          "73362f7265616c697479"
+        ],
+        "nodes": [
+          "7332",
+          "7333",
+          "7334",
+          "7335",
+          "7336",
+          "7337"
+        ],
+        "must_not_contain": [
+          "cb007102",
+          "cb007107",
+          "6c696e6b3a776972656775617264",
+          "6c696e6b3a7868747470"
+        ]
+      }
+    }
+  ]
+}

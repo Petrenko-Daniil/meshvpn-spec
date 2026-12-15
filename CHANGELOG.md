@@ -1,0 +1,99 @@
+# spec changelog
+
+Wire formats and reference vectors in this module are **v0-draft** until volunteer migration. Until then a format may change without a new ADR, provided that:
+
+1. the vectors in `vectors/` are regenerated in a **separate commit** (never together with the implementation that must satisfy them);
+2. the change is recorded here, newest first, with affected suites and whether previously valid encodings become invalid;
+3. the spec text or the ADR that defines the format gets a short clarification.
+
+After the v1 freeze, every format change requires a new ADR.
+
+Entry format:
+
+```
+## YYYY-MM-DD — <summary>
+- Suites: <paths under vectors/>
+- Compatibility: <breaking | additive | vectors-only>
+- Defined by: <ADR / spec section>
+```
+
+## Unreleased (v0-draft)
+
+### Authority sync and bundle refinements (AWG window, NodeSlots, copies in ops_digest, storage rule, issuer keys)
+- Suites: `creds/window_set`; `authority/encoding`, `authority/digest`; `bundle/encoding`,
+  `bundle/verify`; `oplog/encoding`, `oplog/validate`.
+- Compatibility: **breaking**:
+  - `installed_set` for `awg` ignores `g_grace` and `c_grace` (G = {g}, C = {c}); new `awg` cases
+    during `g_grace` / `c_grace`;
+  - `ops_digest` and `bucket_hash` hash `(op_hash || copies_hash)` per op (new label
+    `sync/op-copies`), so every previous digest value changes; `SyncDigestResponse.Hashes` (field 10)
+    is now `[]OpDigestEntry{1 op_hash, 2 copies_hash}` instead of `[][]byte`;
+  - `HealthResponse` fields 3–9 are optional, all-or-none (anonymous callers get `{1, 2}`);
+  - `bundle_token` / `sub_token` require `user_id` of exactly 16 bytes;
+  - `AuthorFrontier` / `AuthorRange` integers `>= 2^63` are `bad_value`.
+  Additive: `SubmitOpResponse.Status = 4` (`stored`, with `Reason`); `NetworkBundle` field
+  `15 NodeSlots` (node audience only; `bad_fields` for devices; new check code `bad_node_slots`);
+  `DeviceCreds` field `4 BundleToken` (24 bytes); oplog `User` field `4 cred_grace` and `Device`
+  field `8 slot_grace` (`bad_body` without their generation field).
+- Defined by: `spec/proto/authority/README.md` §2.4, §2.5, §4.1, §4.3, §4.4, §4.6, §5.2, §5.4,
+  §7.1, §8; `spec/bundle/README.md` §4.1.1, §4.3, §6.4; `spec/oplog/README.md` §5, §5.1;
+  `docs/CONTROL_PLANE.md` §4.4, §4.6, §4.8, §5.1a, §5.2, §5.3, §8, §9;
+  `docs/adr/0030-device-slots.md` and `docs/adr/0031-authority-sync-v1.md`.
+
+### Device slots in creds/AWG, oplog slot & node transport fields, bundle k-node & probe-sink
+- Suites: `creds/cred`, `creds/protocols`, `creds/chain`, `creds/node`, `creds/awg_address`,
+  `creds/awg_pinned`, `creds/window`, `creds/window_set`; `oplog/encoding`, `oplog/validate`,
+  `oplog/merge`; `bundle/encoding`, `bundle/verify`, `bundle/clientview`, `bundle/project`.
+- Compatibility: **breaking** for `creds/*` (`cred_N` now includes `u64(d)` and `u64(c_d)`,
+  engine user key is `<uid_N hex>:<d decimal>`, AWG `h4`/`h6` and peer identity use `(uid_N, d, c_d)`,
+  window tuples gain `c_d` / `slot_gen`); **additive** for `oplog/*` (Device fields `5 slot`,
+  `6 slot_gen`, `7 manual`; Node public transport fields `8 reality`, `9 hysteria2`, `10 awg`;
+  new entity `6 AwgLease` with scope `awg:lease`; `oplog` fixture chain adds `awg:lease` to owner
+  scopes) and `bundle/*` (`NetworkBundle` field `14 NodeKeys` for sealed `k-node` delivery per
+  generation; `ClientView` field `10 ProbeSink` for `/bytes/<n>`, `/generate_204`, `/hold`, `/ping`;
+  explicit `Endpoint.Bucket -> ClientView.Bucket` propagation).
+- Defined by: `docs/adr/0030-device-slots.md`, `docs/CONTROL_PLANE.md` §3.3/§4.4/§4.6/§5.1-5.2,
+  `spec/oplog/README.md`, `spec/bundle/README.md`.
+
+### Authority and sync v1 wire contract
+- Suites: `authority/encoding`, `authority/digest` (new), with generator
+  `vectors/authority/gen_reference.py` and independent reader `vectors/authority/read_reference.py`.
+- Compatibility: additive (new protocol wire format; no existing suite changed).
+- Defined by: `spec/proto/authority/README.md`, `docs/adr/0031-authority-sync-v1.md`.
+  Defines HTTPS (TLS 1.3) transport with Ed25519 mTLS and `sub_secret[g]` capability tokens,
+  canonical CBOR schemas for `SubmitOp`, `SyncDigest`, `SyncOps`, `GetBundle`, `Health`, and
+  `ErrorResponse`, `GetSubscription` formats (`links`, `xray`, `singbox`, `clash`, `awg`),
+  sync digest formulas (`chain_tree_digest`, `ops_digest`, `bucket_hash`, `frontier_hash`),
+  and token derivations (`bundle-token`, `sub-token`).
+
+### Local client flight-recorder telemetry format and gap classification
+- Suites: `telemetry/classification` (new, with `.jsonl` trace fixtures and generator
+  `vectors/telemetry/gen_reference.py`).
+- Compatibility: additive (new local-only format; nothing is sent over the network).
+- Defined by: `spec/telemetry/README.md`.
+  Defines the JSONL record envelope (`ts`, `seq`, `session_id`, `proc_id`, `kind`, `path_id`),
+  session/host/network/path/snapshot/dropped event kinds, crash-safe ring layout, forward-compatible
+  unknown-kind handling, and normative gap classification (`crash`, `user_off`, `signal`, `sleep`,
+  `offline`, `silence`).
+
+### `Op` record, entities and single-author merge
+- Suites: `oplog/encoding`, `oplog/validate`, `oplog/merge` (new), with an independent reader
+  `vectors/oplog/read_reference.py`.
+- Compatibility: additive (new format). `Op` records inside `NetworkBundle.Ops` are now
+  byte-defined; the placeholder ops of the `bundle/*` vectors are unchanged and stay opaque there.
+- Defined by: `spec/oplog/README.md`, `docs/CONTROL_PLANE.md` §4.3-4.7, `docs/adr/0027-control-plane-order-and-bundle.md`.
+  New domain label `op` (`sig_msg = L("op") ‖ op_hash`); entity field ids for Network, Node,
+  TransportProfile, User, Device; `state_digest` over a canonical `State` record.
+
+### `NetworkBundle` / `ClientView` schema and vectors
+- Suites: `bundle/encoding`, `bundle/verify`, `bundle/clientview`, `bundle/project` (new), with an
+  independent reader `vectors/bundle/read_reference.py`.
+- Compatibility: additive (new format, no existing suite changed).
+- Defined by: `spec/bundle/README.md` (contract C11), `docs/adr/0027-control-plane-order-and-bundle.md`;
+  uses ADR-0016, ADR-0020 (sealed box purpose `device-creds`), ADR-0021 (signature layout). New domain
+  labels `bundle`, `edge-snapshot`; new scope `bundle:issue` (v0-draft).
+
+### v0-draft baseline recorded
+- Suites at baseline: `cbor/` (ADR-0016), `crypto/` (ADR-0017), `creds/` (ADR-0004, ADR-0018,
+  ADR-0019), `sealedbox/` (ADR-0020), `chain/` (ADR-0021).
+- Compatibility: no format change.

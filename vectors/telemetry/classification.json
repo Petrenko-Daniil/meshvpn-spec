@@ -1,0 +1,424 @@
+{
+  "suite": "telemetry/classification",
+  "version": 1,
+  "spec": "spec/telemetry/README.md",
+  "generator": "spec/vectors/telemetry/gen_reference.py",
+  "description": "Gap classification, torn-line recovery, unknown-kind tolerance and per-path state summaries for local JSONL flight-recorder traces.",
+  "cases": [
+    {
+      "name": "crash_kill",
+      "comment": "Session 1 stops abruptly without session.down; session 2 starts 4m later -> crash gap.",
+      "input": {
+        "file": "crash_kill.jsonl"
+      },
+      "expect": {
+        "sessions": [
+          {
+            "session_id": "10000000000000000000000000000001",
+            "start": "2026-12-15T10:00:00.000Z",
+            "end": "2026-12-15T10:01:00.000Z",
+            "end_reason": "crash",
+            "events": 3
+          },
+          {
+            "session_id": "10000000000000000000000000000002",
+            "start": "2026-12-15T10:05:00.000Z",
+            "end": "2026-12-15T10:07:00.000Z",
+            "end_reason": "signal",
+            "events": 3
+          }
+        ],
+        "gaps": [
+          {
+            "kind": "crash",
+            "start": "2026-12-15T10:01:00.000Z",
+            "end": "2026-12-15T10:05:00.000Z",
+            "session_id": "10000000000000000000000000000001"
+          }
+        ],
+        "switches": [],
+        "freeze_checks": 0,
+        "torn_lines": 0,
+        "dropped": 0,
+        "paths": {
+          "p1": {
+            "healthy_ms": 180000,
+            "suspect_ms": 0,
+            "failed_ms": 0,
+            "recovering_ms": 0,
+            "switches_to": 0,
+            "switches_from": 0
+          },
+          "p2": {
+            "healthy_ms": 180000,
+            "suspect_ms": 0,
+            "failed_ms": 0,
+            "recovering_ms": 0,
+            "switches_to": 0,
+            "switches_from": 0
+          }
+        }
+      }
+    },
+    {
+      "name": "crash_recovered",
+      "comment": "Restart annotates unclosed prior session with session.down reason=crash-recovered -> crash gap from last live event.",
+      "input": {
+        "file": "crash_recovered.jsonl"
+      },
+      "expect": {
+        "sessions": [
+          {
+            "session_id": "10000000000000000000000000000001",
+            "start": "2026-12-15T10:00:00.000Z",
+            "end": "2026-12-15T10:01:00.000Z",
+            "end_reason": "crash-recovered",
+            "events": 3
+          },
+          {
+            "session_id": "10000000000000000000000000000002",
+            "start": "2026-12-15T10:05:00.000Z",
+            "end": "2026-12-15T10:06:00.000Z",
+            "end_reason": "signal",
+            "events": 2
+          }
+        ],
+        "gaps": [
+          {
+            "kind": "crash",
+            "start": "2026-12-15T10:01:00.000Z",
+            "end": "2026-12-15T10:05:00.000Z",
+            "session_id": "10000000000000000000000000000001"
+          }
+        ],
+        "switches": [],
+        "freeze_checks": 0,
+        "torn_lines": 0,
+        "dropped": 0,
+        "paths": {
+          "p1": {
+            "healthy_ms": 120000,
+            "suspect_ms": 0,
+            "failed_ms": 0,
+            "recovering_ms": 0,
+            "switches_to": 0,
+            "switches_from": 0
+          }
+        }
+      }
+    },
+    {
+      "name": "user_off",
+      "comment": "Session 1 ends with session.down reason=user -> user_off gap until session 2.",
+      "input": {
+        "file": "user_off.jsonl"
+      },
+      "expect": {
+        "sessions": [
+          {
+            "session_id": "10000000000000000000000000000001",
+            "start": "2026-12-15T10:00:00.000Z",
+            "end": "2026-12-15T10:02:00.000Z",
+            "end_reason": "user",
+            "events": 3
+          },
+          {
+            "session_id": "10000000000000000000000000000002",
+            "start": "2026-12-15T10:30:00.000Z",
+            "end": "2026-12-15T10:32:00.000Z",
+            "end_reason": "signal",
+            "events": 3
+          }
+        ],
+        "gaps": [
+          {
+            "kind": "user_off",
+            "start": "2026-12-15T10:02:00.000Z",
+            "end": "2026-12-15T10:30:00.000Z",
+            "session_id": "10000000000000000000000000000001"
+          }
+        ],
+        "switches": [],
+        "freeze_checks": 0,
+        "torn_lines": 0,
+        "dropped": 0,
+        "paths": {
+          "p1": {
+            "healthy_ms": 240000,
+            "suspect_ms": 0,
+            "failed_ms": 0,
+            "recovering_ms": 0,
+            "switches_to": 0,
+            "switches_from": 0
+          },
+          "p2": {
+            "healthy_ms": 240000,
+            "suspect_ms": 0,
+            "failed_ms": 0,
+            "recovering_ms": 0,
+            "switches_to": 0,
+            "switches_from": 0
+          }
+        }
+      }
+    },
+    {
+      "name": "signal_stop",
+      "comment": "Session 1 ends with session.down reason=signal -> signal gap until session 2.",
+      "input": {
+        "file": "signal_stop.jsonl"
+      },
+      "expect": {
+        "sessions": [
+          {
+            "session_id": "10000000000000000000000000000001",
+            "start": "2026-12-15T10:00:00.000Z",
+            "end": "2026-12-15T10:01:00.000Z",
+            "end_reason": "signal",
+            "events": 2
+          },
+          {
+            "session_id": "10000000000000000000000000000002",
+            "start": "2026-12-15T10:11:00.000Z",
+            "end": "2026-12-15T10:12:00.000Z",
+            "end_reason": "signal",
+            "events": 2
+          }
+        ],
+        "gaps": [
+          {
+            "kind": "signal",
+            "start": "2026-12-15T10:01:00.000Z",
+            "end": "2026-12-15T10:11:00.000Z",
+            "session_id": "10000000000000000000000000000001"
+          }
+        ],
+        "switches": [],
+        "freeze_checks": 0,
+        "torn_lines": 0,
+        "dropped": 0,
+        "paths": {
+          "p1": {
+            "healthy_ms": 120000,
+            "suspect_ms": 0,
+            "failed_ms": 0,
+            "recovering_ms": 0,
+            "switches_to": 0,
+            "switches_from": 0
+          }
+        }
+      }
+    },
+    {
+      "name": "sleep_resume",
+      "comment": "Host sleeps 30m within one session -> sleep gap, no false silence gap, sleep excluded from path state time.",
+      "input": {
+        "file": "sleep_resume.jsonl"
+      },
+      "expect": {
+        "sessions": [
+          {
+            "session_id": "10000000000000000000000000000001",
+            "start": "2026-12-15T10:00:00.000Z",
+            "end": "2026-12-15T10:33:00.000Z",
+            "end_reason": "signal",
+            "events": 6
+          }
+        ],
+        "gaps": [
+          {
+            "kind": "sleep",
+            "start": "2026-12-15T10:01:30.000Z",
+            "end": "2026-12-15T10:31:30.000Z",
+            "session_id": "10000000000000000000000000000001"
+          }
+        ],
+        "switches": [],
+        "freeze_checks": 0,
+        "torn_lines": 0,
+        "dropped": 0,
+        "paths": {
+          "p1": {
+            "healthy_ms": 180000,
+            "suspect_ms": 0,
+            "failed_ms": 0,
+            "recovering_ms": 0,
+            "switches_to": 0,
+            "switches_from": 0
+          }
+        }
+      }
+    },
+    {
+      "name": "offline_net",
+      "comment": "Default route disappears for 4m then returns on eth0 -> offline gap, no false silence gap.",
+      "input": {
+        "file": "offline_net.jsonl"
+      },
+      "expect": {
+        "sessions": [
+          {
+            "session_id": "10000000000000000000000000000001",
+            "start": "2026-12-15T10:00:00.000Z",
+            "end": "2026-12-15T10:07:00.000Z",
+            "end_reason": "signal",
+            "events": 6
+          }
+        ],
+        "gaps": [
+          {
+            "kind": "offline",
+            "start": "2026-12-15T10:02:00.000Z",
+            "end": "2026-12-15T10:06:00.000Z",
+            "session_id": "10000000000000000000000000000001"
+          }
+        ],
+        "switches": [],
+        "freeze_checks": 0,
+        "torn_lines": 0,
+        "dropped": 0,
+        "paths": {
+          "p1": {
+            "healthy_ms": 420000,
+            "suspect_ms": 0,
+            "failed_ms": 0,
+            "recovering_ms": 0,
+            "switches_to": 0,
+            "switches_from": 0
+          }
+        }
+      }
+    },
+    {
+      "name": "degrading_channel",
+      "comment": "Channel freezes on p1 while host stays awake and online -> 0 gaps, freeze check, switch p1->p2, unknown kind accepted.",
+      "input": {
+        "file": "degrading_channel.jsonl"
+      },
+      "expect": {
+        "sessions": [
+          {
+            "session_id": "10000000000000000000000000000001",
+            "start": "2026-12-15T10:00:00.000Z",
+            "end": "2026-12-15T10:03:00.000Z",
+            "end_reason": "signal",
+            "events": 14
+          }
+        ],
+        "gaps": [],
+        "switches": [
+          {
+            "ts": "2026-12-15T10:00:00.000Z",
+            "key": "tcp",
+            "from": "",
+            "to": "p1",
+            "reason": "primary"
+          },
+          {
+            "ts": "2026-12-15T10:01:35.000Z",
+            "key": "tcp",
+            "from": "p1",
+            "to": "p2",
+            "reason": "stall"
+          }
+        ],
+        "freeze_checks": 1,
+        "torn_lines": 0,
+        "dropped": 3,
+        "paths": {
+          "p1": {
+            "healthy_ms": 93000,
+            "suspect_ms": 2000,
+            "failed_ms": 85000,
+            "recovering_ms": 0,
+            "switches_to": 1,
+            "switches_from": 1
+          },
+          "p2": {
+            "healthy_ms": 180000,
+            "suspect_ms": 0,
+            "failed_ms": 0,
+            "recovering_ms": 0,
+            "switches_to": 1,
+            "switches_from": 0
+          }
+        }
+      }
+    },
+    {
+      "name": "torn_line_crash",
+      "comment": "Truncated final JSON line is skipped (torn_lines=1) and unclosed session older than 150s classifies as trailing crash.",
+      "input": {
+        "file": "torn_line_crash.jsonl",
+        "at": "2026-12-15T10:10:00.000Z"
+      },
+      "expect": {
+        "sessions": [
+          {
+            "session_id": "10000000000000000000000000000001",
+            "start": "2026-12-15T10:00:00.000Z",
+            "end": "2026-12-15T10:01:00.000Z",
+            "end_reason": "crash",
+            "events": 2
+          }
+        ],
+        "gaps": [
+          {
+            "kind": "crash",
+            "start": "2026-12-15T10:01:00.000Z",
+            "end": "2026-12-15T10:10:00.000Z",
+            "session_id": "10000000000000000000000000000001"
+          }
+        ],
+        "switches": [],
+        "freeze_checks": 0,
+        "torn_lines": 1,
+        "dropped": 0,
+        "paths": {
+          "p1": {
+            "healthy_ms": 60000,
+            "suspect_ms": 0,
+            "failed_ms": 0,
+            "recovering_ms": 0,
+            "switches_to": 0,
+            "switches_from": 0
+          }
+        }
+      }
+    },
+    {
+      "name": "active_session",
+      "comment": "Unclosed session whose last event is 30s before `at` (<= 150s silence threshold) is active, not a crash.",
+      "input": {
+        "file": "active_session.jsonl",
+        "at": "2026-12-15T10:01:30.000Z"
+      },
+      "expect": {
+        "sessions": [
+          {
+            "session_id": "10000000000000000000000000000001",
+            "start": "2026-12-15T10:00:00.000Z",
+            "end": "2026-12-15T10:01:00.000Z",
+            "end_reason": "active",
+            "events": 2
+          }
+        ],
+        "gaps": [],
+        "switches": [],
+        "freeze_checks": 0,
+        "torn_lines": 0,
+        "dropped": 0,
+        "paths": {
+          "p1": {
+            "healthy_ms": 60000,
+            "suspect_ms": 0,
+            "failed_ms": 0,
+            "recovering_ms": 0,
+            "switches_to": 0,
+            "switches_from": 0
+          }
+        }
+      }
+    }
+  ]
+}

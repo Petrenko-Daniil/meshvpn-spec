@@ -1,0 +1,381 @@
+{
+  "suite": "sealedbox/sealedbox",
+  "version": 1,
+  "spec": "docs/adr/0020-sealed-box-format.md",
+  "generator": "spec/vectors/sealedbox/gen_reference.py",
+  "description": "Anonymous X25519 + HKDF-SHA256 + XChaCha20-Poly1305 sealed box v2 with context-bound AAD.",
+  "cases": [
+    {
+      "name": "k_node_empty",
+      "comment": "k-node purpose with empty plaintext and generation 0",
+      "input": {
+        "esk": "cd8f564e655f7e51a3f7e3b99b0d0c7b82b28c75570d1b1b41ed205bce8c8760",
+        "recipient_sk": "3886102ed0dae2766f6ad13a3f71740cb13938f71e5af1e795fad018ef917c63",
+        "recipient_pk": "10e0f245ace88901036fc7484fc619f650f7fc21d8d135553a5d747e270c691a",
+        "purpose": "k-node",
+        "network_id": "6ee7531658ff3d0231ed541807c0165e1ec20f991e97bea620230e25ce8b99eb",
+        "recipient_id": "ec17c53140647406ab6294390ff3b39329e4703d1452e155f3a7018f7b734eb4",
+        "generation": 0,
+        "plaintext": ""
+      },
+      "expect": {
+        "epk": "0f5822418230c7cb66ba876c013d9086f7e41d66297c019333f3c9a5ba5c2703",
+        "aad": "001b6d65736876706e2f76312f7365616c6564626f782f6b2d6e6f646500206ee7531658ff3d0231ed541807c0165e1ec20f991e97bea620230e25ce8b99eb0020ec17c53140647406ab6294390ff3b39329e4703d1452e155f3a7018f7b734eb40000000000000000",
+        "key": "bbdc0ffac33bdb1e3316cbd4a4a360c0e51bccc94b7123f9eb8689a28c53184e",
+        "sealed": "0f5822418230c7cb66ba876c013d9086f7e41d66297c019333f3c9a5ba5c2703d8099dcfc9d5dfdeb8eaec1c7c3de295"
+      }
+    },
+    {
+      "name": "k_node_1byte",
+      "comment": "k-node purpose with 1-byte plaintext",
+      "input": {
+        "esk": "98f1c01ef9497663ffebce2736d0a05590ad215f2d91f4a62998018ae83dbb75",
+        "recipient_sk": "3886102ed0dae2766f6ad13a3f71740cb13938f71e5af1e795fad018ef917c63",
+        "recipient_pk": "10e0f245ace88901036fc7484fc619f650f7fc21d8d135553a5d747e270c691a",
+        "purpose": "k-node",
+        "network_id": "6ee7531658ff3d0231ed541807c0165e1ec20f991e97bea620230e25ce8b99eb",
+        "recipient_id": "ec17c53140647406ab6294390ff3b39329e4703d1452e155f3a7018f7b734eb4",
+        "generation": 1,
+        "plaintext": "42"
+      },
+      "expect": {
+        "epk": "10463ec357f4f78b549f9516bf8b5147a446403e8c8954531f4fb39c03ee7408",
+        "aad": "001b6d65736876706e2f76312f7365616c6564626f782f6b2d6e6f646500206ee7531658ff3d0231ed541807c0165e1ec20f991e97bea620230e25ce8b99eb0020ec17c53140647406ab6294390ff3b39329e4703d1452e155f3a7018f7b734eb40000000000000001",
+        "key": "9c715e977c860a3175605d454ec2b1577aeb4eae6e69a0a95b38be966bf38b7e",
+        "sealed": "10463ec357f4f78b549f9516bf8b5147a446403e8c8954531f4fb39c03ee740888cc84efe6f82b8e90886b91f0a86ea0aa"
+      }
+    },
+    {
+      "name": "k_node_64bytes",
+      "comment": "k-node purpose with 64-byte plaintext (exact ChaCha20 block boundary)",
+      "input": {
+        "esk": "0c454997afabc97a83c59439997045928454082b17d53b2c1a033d4b1c589308",
+        "recipient_sk": "3886102ed0dae2766f6ad13a3f71740cb13938f71e5af1e795fad018ef917c63",
+        "recipient_pk": "10e0f245ace88901036fc7484fc619f650f7fc21d8d135553a5d747e270c691a",
+        "purpose": "k-node",
+        "network_id": "6ee7531658ff3d0231ed541807c0165e1ec20f991e97bea620230e25ce8b99eb",
+        "recipient_id": "e26787165ccf2299a37c1135f997f8500eabd3b516706d8e8667303fe478c153",
+        "generation": 7,
+        "plaintext": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f"
+      },
+      "expect": {
+        "epk": "2225e4503d044611a06b925db3698f05324c253484625ee68776265c85c2f437",
+        "aad": "001b6d65736876706e2f76312f7365616c6564626f782f6b2d6e6f646500206ee7531658ff3d0231ed541807c0165e1ec20f991e97bea620230e25ce8b99eb0020e26787165ccf2299a37c1135f997f8500eabd3b516706d8e8667303fe478c1530000000000000007",
+        "key": "dbc85be0b3e2f2fe2973e1e020dbe60b7168ab4dc343fcd09ed9d3eb1c2052de",
+        "sealed": "2225e4503d044611a06b925db3698f05324c253484625ee68776265c85c2f4379dead1659c9895aad5ee999a866891b8f236229898a9b285fe90eeac8557234b8e52ef9d3e1bc1ce24df00d8de16942f7f8e38a34663e2635f2a3c18a8b3c61b514df12fcf6d1f14c4adee42de68c9d4"
+      }
+    },
+    {
+      "name": "authority_secrets_32bytes",
+      "comment": "authority-secrets purpose with 32-byte secret and 16-byte authority ID",
+      "input": {
+        "esk": "09c492012146075ac22c7e88ac6a64bae187913c0f1b1d5a5a1cee5a5cedb574",
+        "recipient_sk": "48a66c34e06bf6cca3708d0cc98acbb765142028b4b9c77b82eae681bab79b2a",
+        "recipient_pk": "7f35554b3029934add47f5496b2b9472d1acf9c5e50caab565fa6102ee757329",
+        "purpose": "authority-secrets",
+        "network_id": "20ecbeab6ee0aedf6d994966a24a02bbdc915ec431a179e09580ac7c249f5092",
+        "recipient_id": "7bb97f65a4119d9fd4ff65136dca92f0",
+        "generation": 1,
+        "plaintext": "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf"
+      },
+      "expect": {
+        "epk": "ba982cacf93da8f12a99dc4c70fcab22ebc2ae1901b878d5a9fe08f2315cc940",
+        "aad": "00266d65736876706e2f76312f7365616c6564626f782f617574686f726974792d73656372657473002020ecbeab6ee0aedf6d994966a24a02bbdc915ec431a179e09580ac7c249f509200107bb97f65a4119d9fd4ff65136dca92f00000000000000001",
+        "key": "f6c72471d569cbdb413eca34ed2c32d752ef4312350586c6cfde69134fca7c15",
+        "sealed": "ba982cacf93da8f12a99dc4c70fcab22ebc2ae1901b878d5a9fe08f2315cc940b5d42b5013df52cea16fdbbca3e334f6ce023e75fb8e23dea24288c662293f9df42cf55d2b0e95a3603b6f4b52988258"
+      }
+    },
+    {
+      "name": "authority_secrets_1000bytes",
+      "comment": "authority-secrets purpose with 1000-byte multi-block payload and >32-bit generation",
+      "input": {
+        "esk": "f1ae526aa20b5879ae030ff6ac8cf2ab725c19ca3090c7f0086919f20fe9d46e",
+        "recipient_sk": "48a66c34e06bf6cca3708d0cc98acbb765142028b4b9c77b82eae681bab79b2a",
+        "recipient_pk": "7f35554b3029934add47f5496b2b9472d1acf9c5e50caab565fa6102ee757329",
+        "purpose": "authority-secrets",
+        "network_id": "20ecbeab6ee0aedf6d994966a24a02bbdc915ec431a179e09580ac7c249f5092",
+        "recipient_id": "9d062aa01ac946e95ab66ad86862bcd51ab054edea1291750370d6c9de8d089b",
+        "generation": 4294967297,
+        "plaintext": "031425364758697a8b9cadbecfe0f102132435465768798a9bacbdcedff00112233445566778899aabbccddeef00112233445566778899aabbccddeeff102132435465768798a9bacbdcedfe0f2031425364758697a8b9cadbecfd0e1f30415263748596a7b8c9daebfc0d1e2f405162738495a6b7c8d9eafb0c1d2e3f5061728394a5b6c7d8e9fa0b1c2d3e4f60718293a4b5c6d7e8f90a1b2c3d4e5f708192a3b4c5d6e7f8091a2b3c4d5e6f8091a2b3c4d5e6f708192a3b4c5d6e7f90a1b2c3d4e5f60718293a4b5c6d7e8fa0b1c2d3e4f5061728394a5b6c7d8e9fb0c1d2e3f405162738495a6b7c8d9eafc0d1e2f30415263748596a7b8c9daebfd0e1f2031425364758697a8b9cadbecfe0f102132435465768798a9bacbdcedff00112233445566778899aabbccddeef00112233445566778899aabbccddeeff102132435465768798a9bacbdcedfe0f2031425364758697a8b9cadbecfd0e1f30415263748596a7b8c9daebfc0d1e2f405162738495a6b7c8d9eafb0c1d2e3f5061728394a5b6c7d8e9fa0b1c2d3e4f60718293a4b5c6d7e8f90a1b2c3d4e5f708192a3b4c5d6e7f8091a2b3c4d5e6f8091a2b3c4d5e6f708192a3b4c5d6e7f90a1b2c3d4e5f60718293a4b5c6d7e8fa0b1c2d3e4f5061728394a5b6c7d8e9fb0c1d2e3f405162738495a6b7c8d9eafc0d1e2f30415263748596a7b8c9daebfd0e1f2031425364758697a8b9cadbecfe0f102132435465768798a9bacbdcedff00112233445566778899aabbccddeef00112233445566778899aabbccddeeff102132435465768798a9bacbdcedfe0f2031425364758697a8b9cadbecfd0e1f30415263748596a7b8c9daebfc0d1e2f405162738495a6b7c8d9eafb0c1d2e3f5061728394a5b6c7d8e9fa0b1c2d3e4f60718293a4b5c6d7e8f90a1b2c3d4e5f708192a3b4c5d6e7f8091a2b3c4d5e6f8091a2b3c4d5e6f708192a3b4c5d6e7f90a1b2c3d4e5f60718293a4b5c6d7e8fa0b1c2d3e4f5061728394a5b6c7d8e9fb0c1d2e3f405162738495a6b7c8d9eafc0d1e2f30415263748596a7b8c9daebfd0e1f2031425364758697a8b9cadbecfe0f102132435465768798a9bacbdcedff00112233445566778899aabbccddeef00112233445566778899aabbccddeeff102132435465768798a9bacbdcedfe0f2031425364758697a8b9cadbecfd0e1f30415263748596a7b8c9daebfc0d1e2f405162738495a6b7c8d9eafb0c1d2e3f5061728394a5b6c7d8e9fa0b1c2d3e4f60718293a4b5c6d7e8f90a1b2c3d4e5f708192a3b4c5d6e7f8091a2b3c4d5e6f8091a2b3c4d5e6f708192a3b4c5d6e7f90a1b2c3d4e5f60718293a4b5c6d7e8fa0b1c2d3e4f5061728394a5b6c7d8e9fb0c1d2e3f405162738495a"
+      },
+      "expect": {
+        "epk": "c39c2e07c3c765d43abdde048e5813acebbca443240dda754333f5dea75f9353",
+        "aad": "00266d65736876706e2f76312f7365616c6564626f782f617574686f726974792d73656372657473002020ecbeab6ee0aedf6d994966a24a02bbdc915ec431a179e09580ac7c249f509200209d062aa01ac946e95ab66ad86862bcd51ab054edea1291750370d6c9de8d089b0000000100000001",
+        "key": "084f84460578b84facc74d59443f8c8347ba1866c4c01adc71f6c23d18716ed5",
+        "sealed": "c39c2e07c3c765d43abdde048e5813acebbca443240dda754333f5dea75f935324191a9a01ae432dbfec390e19a00566e8420e4e3a7d15f514f966ffb3a9df28fdff46f2a4ff84b8c2b822e01b11463b1716001450b8f09745c96aec8f9b2f2759aad191c5ce19c273d5d79eac0466f50a34f124ac077187a32d0eafc67692e021f62c43d66a64faf5651096d1f8faa893b83d36699efa675292171ef7bd1e7a8ab6507cf43d825aed4610128aa3ad16d166bc81e6d9d4e8cb3d2ef302c9dcb8dae199e9f5ae8248fba02c98dd41a46ac2455d406cdfaa3894dbf694b6580b1f0216a30ead1385578462cb309d7b56002c1773293cecb85db6a9780e8a54dd1481813668163c78673b4efa820c42d3f10c74c4bdf7b68c4357b9428164e5a9e52b7f486983e0c6be2d0370b46ed7228c25c30f69ad9dae804731bb97d5f388ea14a7a93eeef800416b2159bf43e8c9426c3e9c609b736c292d1b90a7426ccceb10a8e55ca67e6014766e252829b07a42ddd46d21c024cc6add0c8dafe5dabb942340e50cc1b71eb3a13a26639e8b4e20716460813edc413cd6d012080ad06987bf901a5fbaf991359e747bc4b494c74c4458d67e00807bdef19c30887775877675a40b3fb6a234cf642ba871a5ef825f1391dc453a42307f7237df89334c165078586d4f2056c862e828d87d5220ae71f0e9c69f492f10ac127ade61305885f9bedbb6f03488564c0a30745bed547f49782ce429bd92b9febb1958506de6dd37a84945f850efadc9358f4b918a02e24dedf77c702d621b79a4ba7a94920399372928dd3d256fdcdb8cc21f339f1637cb484dcea2e3a8f045958d31795c77c11ee41b51948376c59604bbec2d6279c12f9af03dc63a4087841e4680fc3d9cbcadb9fb4c0a04f6644b24564f08751cfc2d532ce974351042eb3ce871b4bb6313d1d055de3a8e954557a4c49ff4afac8d40f050157e16e739952af48caeea1a51546ed3ea8a28b00a7e3aeddf10f3f61b3c63ddb1a98fbf2a35bf7f0356b47beb7ba92f4ede6f03c5daaf24516998532df325de9c4033d2452dd305a656b64b1416c9be39f318ef1d6c3d84d0ac1a31f0be7daa2ae97f41d09d36bc55dcb9d11ea45836a84ceedda5ce2ef67b8f7e8f63a4c978827d5df469108491dad0e33d4eec606a130a0187699c0dcce1f30c97962de5907ffc05b0034a240f9f14718ac469b2c3c8e1becabe019ff039450e3bc135b2ad0be2aa1edc1d44db0b859541a6b0a645564bf742b15ac9c8577d4ca1cdaa48e8bee80b07288da1d806587b31e7928cb11ec11cdb6b7ca47828f2bbf0c4e7d5fe04bd930afb485a989917299f5e951ffe17f9774954eccec53c01330a61c2e053a1286a0582b1ce3428e91c73ad657cf6a7d78bfaf50e6efed279424dac8964c47ad28b65a0ef6c0c4d8dd10374dc9baf2618d119a37a83ea524f669942641f11a502977b4b95"
+      }
+    },
+    {
+      "name": "open_bad_length_31",
+      "comment": "31-byte truncated box (incomplete epk)",
+      "input": {
+        "recipient_sk": "3886102ed0dae2766f6ad13a3f71740cb13938f71e5af1e795fad018ef917c63",
+        "recipient_pk": "10e0f245ace88901036fc7484fc619f650f7fc21d8d135553a5d747e270c691a",
+        "purpose": "k-node",
+        "network_id": "6ee7531658ff3d0231ed541807c0165e1ec20f991e97bea620230e25ce8b99eb",
+        "recipient_id": "e26787165ccf2299a37c1135f997f8500eabd3b516706d8e8667303fe478c153",
+        "generation": 7,
+        "sealed": "2225e4503d044611a06b925db3698f05324c253484625ee68776265c85c2f4"
+      },
+      "expect": {
+        "error": "bad_length"
+      }
+    },
+    {
+      "name": "open_bad_length_47",
+      "comment": "47-byte truncated box (1 byte short of 48-byte overhead)",
+      "input": {
+        "recipient_sk": "3886102ed0dae2766f6ad13a3f71740cb13938f71e5af1e795fad018ef917c63",
+        "recipient_pk": "10e0f245ace88901036fc7484fc619f650f7fc21d8d135553a5d747e270c691a",
+        "purpose": "k-node",
+        "network_id": "6ee7531658ff3d0231ed541807c0165e1ec20f991e97bea620230e25ce8b99eb",
+        "recipient_id": "e26787165ccf2299a37c1135f997f8500eabd3b516706d8e8667303fe478c153",
+        "generation": 7,
+        "sealed": "0f5822418230c7cb66ba876c013d9086f7e41d66297c019333f3c9a5ba5c2703d8099dcfc9d5dfdeb8eaec1c7c3de2"
+      },
+      "expect": {
+        "error": "bad_length"
+      }
+    },
+    {
+      "name": "open_low_order_epk_zero",
+      "comment": "epk is all-zero point",
+      "input": {
+        "recipient_sk": "3886102ed0dae2766f6ad13a3f71740cb13938f71e5af1e795fad018ef917c63",
+        "recipient_pk": "10e0f245ace88901036fc7484fc619f650f7fc21d8d135553a5d747e270c691a",
+        "purpose": "k-node",
+        "network_id": "6ee7531658ff3d0231ed541807c0165e1ec20f991e97bea620230e25ce8b99eb",
+        "recipient_id": "e26787165ccf2299a37c1135f997f8500eabd3b516706d8e8667303fe478c153",
+        "generation": 7,
+        "sealed": "00000000000000000000000000000000000000000000000000000000000000005f6ac5b6c710e374dc5f3d73e1117cb66a494a7d716617be27"
+      },
+      "expect": {
+        "error": "low_order_epk"
+      }
+    },
+    {
+      "name": "open_low_order_epk_one",
+      "comment": "epk is u=1 (order 4)",
+      "input": {
+        "recipient_sk": "3886102ed0dae2766f6ad13a3f71740cb13938f71e5af1e795fad018ef917c63",
+        "recipient_pk": "10e0f245ace88901036fc7484fc619f650f7fc21d8d135553a5d747e270c691a",
+        "purpose": "k-node",
+        "network_id": "6ee7531658ff3d0231ed541807c0165e1ec20f991e97bea620230e25ce8b99eb",
+        "recipient_id": "e26787165ccf2299a37c1135f997f8500eabd3b516706d8e8667303fe478c153",
+        "generation": 7,
+        "sealed": "010000000000000000000000000000000000000000000000000000000000000097309951fd5dc199fcb7dc0b3fb1c06be10f7a2ecf99f3c025"
+      },
+      "expect": {
+        "error": "low_order_epk"
+      }
+    },
+    {
+      "name": "open_low_order_epk_order8_a",
+      "comment": "epk is first order-8 Curve25519 point",
+      "input": {
+        "recipient_sk": "3886102ed0dae2766f6ad13a3f71740cb13938f71e5af1e795fad018ef917c63",
+        "recipient_pk": "10e0f245ace88901036fc7484fc619f650f7fc21d8d135553a5d747e270c691a",
+        "purpose": "k-node",
+        "network_id": "6ee7531658ff3d0231ed541807c0165e1ec20f991e97bea620230e25ce8b99eb",
+        "recipient_id": "e26787165ccf2299a37c1135f997f8500eabd3b516706d8e8667303fe478c153",
+        "generation": 7,
+        "sealed": "5f9c95bca3508c24b1d0b1559c83ef5b04445cc4581c8e86d8224eddd09f115737a2ec42f16fc59802ad6459748415795f879112e1c7d184b2"
+      },
+      "expect": {
+        "error": "low_order_epk"
+      }
+    },
+    {
+      "name": "open_low_order_epk_order8_b",
+      "comment": "epk is second order-8 Curve25519 point",
+      "input": {
+        "recipient_sk": "3886102ed0dae2766f6ad13a3f71740cb13938f71e5af1e795fad018ef917c63",
+        "recipient_pk": "10e0f245ace88901036fc7484fc619f650f7fc21d8d135553a5d747e270c691a",
+        "purpose": "k-node",
+        "network_id": "6ee7531658ff3d0231ed541807c0165e1ec20f991e97bea620230e25ce8b99eb",
+        "recipient_id": "e26787165ccf2299a37c1135f997f8500eabd3b516706d8e8667303fe478c153",
+        "generation": 7,
+        "sealed": "e0eb7a7c3b41b8ae1656e3faf19fc46ada098deb9c32b1fd866205165f49b800ec6cf9ba833e82e67ce9ee96928f1d258959d580649c3750a6"
+      },
+      "expect": {
+        "error": "low_order_epk"
+      }
+    },
+    {
+      "name": "open_low_order_epk_p_minus_1",
+      "comment": "epk is u=p-1 (order 4 on twist)",
+      "input": {
+        "recipient_sk": "3886102ed0dae2766f6ad13a3f71740cb13938f71e5af1e795fad018ef917c63",
+        "recipient_pk": "10e0f245ace88901036fc7484fc619f650f7fc21d8d135553a5d747e270c691a",
+        "purpose": "k-node",
+        "network_id": "6ee7531658ff3d0231ed541807c0165e1ec20f991e97bea620230e25ce8b99eb",
+        "recipient_id": "e26787165ccf2299a37c1135f997f8500eabd3b516706d8e8667303fe478c153",
+        "generation": 7,
+        "sealed": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f76c8960f6a82d8f5658a3c94d83c3e1b3fffd84d5f0b4bd5fd"
+      },
+      "expect": {
+        "error": "low_order_epk"
+      }
+    },
+    {
+      "name": "open_low_order_epk_p",
+      "comment": "epk is non-canonical u=p (0 mod p)",
+      "input": {
+        "recipient_sk": "3886102ed0dae2766f6ad13a3f71740cb13938f71e5af1e795fad018ef917c63",
+        "recipient_pk": "10e0f245ace88901036fc7484fc619f650f7fc21d8d135553a5d747e270c691a",
+        "purpose": "k-node",
+        "network_id": "6ee7531658ff3d0231ed541807c0165e1ec20f991e97bea620230e25ce8b99eb",
+        "recipient_id": "e26787165ccf2299a37c1135f997f8500eabd3b516706d8e8667303fe478c153",
+        "generation": 7,
+        "sealed": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f673d11b66ad6434977438f3cb5a181b6a9e5cf55009e97ff8b"
+      },
+      "expect": {
+        "error": "low_order_epk"
+      }
+    },
+    {
+      "name": "open_low_order_epk_p_plus_1",
+      "comment": "epk is non-canonical u=p+1 (1 mod p)",
+      "input": {
+        "recipient_sk": "3886102ed0dae2766f6ad13a3f71740cb13938f71e5af1e795fad018ef917c63",
+        "recipient_pk": "10e0f245ace88901036fc7484fc619f650f7fc21d8d135553a5d747e270c691a",
+        "purpose": "k-node",
+        "network_id": "6ee7531658ff3d0231ed541807c0165e1ec20f991e97bea620230e25ce8b99eb",
+        "recipient_id": "e26787165ccf2299a37c1135f997f8500eabd3b516706d8e8667303fe478c153",
+        "generation": 7,
+        "sealed": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7fc677a8f351ef4a4fba84ff97187698234294821beabf038546"
+      },
+      "expect": {
+        "error": "low_order_epk"
+      }
+    },
+    {
+      "name": "open_low_order_epk_zero_msb",
+      "comment": "epk is zero with ignored high bit set",
+      "input": {
+        "recipient_sk": "3886102ed0dae2766f6ad13a3f71740cb13938f71e5af1e795fad018ef917c63",
+        "recipient_pk": "10e0f245ace88901036fc7484fc619f650f7fc21d8d135553a5d747e270c691a",
+        "purpose": "k-node",
+        "network_id": "6ee7531658ff3d0231ed541807c0165e1ec20f991e97bea620230e25ce8b99eb",
+        "recipient_id": "e26787165ccf2299a37c1135f997f8500eabd3b516706d8e8667303fe478c153",
+        "generation": 7,
+        "sealed": "00000000000000000000000000000000000000000000000000000000000000804767d5ca7a5577318909856a890efdec3111391a308c68e34e"
+      },
+      "expect": {
+        "error": "low_order_epk"
+      }
+    },
+    {
+      "name": "open_auth_failed_flip_last_byte",
+      "comment": "flipped last byte (Poly1305 tag)",
+      "input": {
+        "recipient_sk": "3886102ed0dae2766f6ad13a3f71740cb13938f71e5af1e795fad018ef917c63",
+        "recipient_pk": "10e0f245ace88901036fc7484fc619f650f7fc21d8d135553a5d747e270c691a",
+        "purpose": "k-node",
+        "network_id": "6ee7531658ff3d0231ed541807c0165e1ec20f991e97bea620230e25ce8b99eb",
+        "recipient_id": "e26787165ccf2299a37c1135f997f8500eabd3b516706d8e8667303fe478c153",
+        "generation": 7,
+        "sealed": "2225e4503d044611a06b925db3698f05324c253484625ee68776265c85c2f4379dead1659c9895aad5ee999a866891b8f236229898a9b285fe90eeac8557234b8e52ef9d3e1bc1ce24df00d8de16942f7f8e38a34663e2635f2a3c18a8b3c61b514df12fcf6d1f14c4adee42de68c9d5"
+      },
+      "expect": {
+        "error": "auth_failed"
+      }
+    },
+    {
+      "name": "open_auth_failed_flip_epk_byte",
+      "comment": "flipped first byte of epk",
+      "input": {
+        "recipient_sk": "3886102ed0dae2766f6ad13a3f71740cb13938f71e5af1e795fad018ef917c63",
+        "recipient_pk": "10e0f245ace88901036fc7484fc619f650f7fc21d8d135553a5d747e270c691a",
+        "purpose": "k-node",
+        "network_id": "6ee7531658ff3d0231ed541807c0165e1ec20f991e97bea620230e25ce8b99eb",
+        "recipient_id": "e26787165ccf2299a37c1135f997f8500eabd3b516706d8e8667303fe478c153",
+        "generation": 7,
+        "sealed": "2325e4503d044611a06b925db3698f05324c253484625ee68776265c85c2f4379dead1659c9895aad5ee999a866891b8f236229898a9b285fe90eeac8557234b8e52ef9d3e1bc1ce24df00d8de16942f7f8e38a34663e2635f2a3c18a8b3c61b514df12fcf6d1f14c4adee42de68c9d4"
+      },
+      "expect": {
+        "error": "auth_failed"
+      }
+    },
+    {
+      "name": "open_auth_failed_flip_ct_byte",
+      "comment": "flipped first byte of ciphertext",
+      "input": {
+        "recipient_sk": "3886102ed0dae2766f6ad13a3f71740cb13938f71e5af1e795fad018ef917c63",
+        "recipient_pk": "10e0f245ace88901036fc7484fc619f650f7fc21d8d135553a5d747e270c691a",
+        "purpose": "k-node",
+        "network_id": "6ee7531658ff3d0231ed541807c0165e1ec20f991e97bea620230e25ce8b99eb",
+        "recipient_id": "e26787165ccf2299a37c1135f997f8500eabd3b516706d8e8667303fe478c153",
+        "generation": 7,
+        "sealed": "2225e4503d044611a06b925db3698f05324c253484625ee68776265c85c2f4379cead1659c9895aad5ee999a866891b8f236229898a9b285fe90eeac8557234b8e52ef9d3e1bc1ce24df00d8de16942f7f8e38a34663e2635f2a3c18a8b3c61b514df12fcf6d1f14c4adee42de68c9d4"
+      },
+      "expect": {
+        "error": "auth_failed"
+      }
+    },
+    {
+      "name": "open_wrong_aad_purpose",
+      "comment": "open k-node box with purpose authority-secrets",
+      "input": {
+        "recipient_sk": "3886102ed0dae2766f6ad13a3f71740cb13938f71e5af1e795fad018ef917c63",
+        "recipient_pk": "10e0f245ace88901036fc7484fc619f650f7fc21d8d135553a5d747e270c691a",
+        "purpose": "authority-secrets",
+        "network_id": "6ee7531658ff3d0231ed541807c0165e1ec20f991e97bea620230e25ce8b99eb",
+        "recipient_id": "e26787165ccf2299a37c1135f997f8500eabd3b516706d8e8667303fe478c153",
+        "generation": 7,
+        "sealed": "2225e4503d044611a06b925db3698f05324c253484625ee68776265c85c2f4379dead1659c9895aad5ee999a866891b8f236229898a9b285fe90eeac8557234b8e52ef9d3e1bc1ce24df00d8de16942f7f8e38a34663e2635f2a3c18a8b3c61b514df12fcf6d1f14c4adee42de68c9d4"
+      },
+      "expect": {
+        "error": "wrong_aad"
+      }
+    },
+    {
+      "name": "open_wrong_aad_generation",
+      "comment": "open k-node box with generation 8 instead of 7",
+      "input": {
+        "recipient_sk": "3886102ed0dae2766f6ad13a3f71740cb13938f71e5af1e795fad018ef917c63",
+        "recipient_pk": "10e0f245ace88901036fc7484fc619f650f7fc21d8d135553a5d747e270c691a",
+        "purpose": "k-node",
+        "network_id": "6ee7531658ff3d0231ed541807c0165e1ec20f991e97bea620230e25ce8b99eb",
+        "recipient_id": "e26787165ccf2299a37c1135f997f8500eabd3b516706d8e8667303fe478c153",
+        "generation": 8,
+        "sealed": "2225e4503d044611a06b925db3698f05324c253484625ee68776265c85c2f4379dead1659c9895aad5ee999a866891b8f236229898a9b285fe90eeac8557234b8e52ef9d3e1bc1ce24df00d8de16942f7f8e38a34663e2635f2a3c18a8b3c61b514df12fcf6d1f14c4adee42de68c9d4"
+      },
+      "expect": {
+        "error": "wrong_aad"
+      }
+    },
+    {
+      "name": "open_wrong_aad_recipient_id",
+      "comment": "open k-node box with different recipient_id",
+      "input": {
+        "recipient_sk": "3886102ed0dae2766f6ad13a3f71740cb13938f71e5af1e795fad018ef917c63",
+        "recipient_pk": "10e0f245ace88901036fc7484fc619f650f7fc21d8d135553a5d747e270c691a",
+        "purpose": "k-node",
+        "network_id": "6ee7531658ff3d0231ed541807c0165e1ec20f991e97bea620230e25ce8b99eb",
+        "recipient_id": "e26787165ccf2299a37c1135f997f8500eabd3b516706d8e8667303fe478c152",
+        "generation": 7,
+        "sealed": "2225e4503d044611a06b925db3698f05324c253484625ee68776265c85c2f4379dead1659c9895aad5ee999a866891b8f236229898a9b285fe90eeac8557234b8e52ef9d3e1bc1ce24df00d8de16942f7f8e38a34663e2635f2a3c18a8b3c61b514df12fcf6d1f14c4adee42de68c9d4"
+      },
+      "expect": {
+        "error": "wrong_aad"
+      }
+    },
+    {
+      "name": "open_wrong_aad_network_id",
+      "comment": "open k-node box with different network_id",
+      "input": {
+        "recipient_sk": "3886102ed0dae2766f6ad13a3f71740cb13938f71e5af1e795fad018ef917c63",
+        "recipient_pk": "10e0f245ace88901036fc7484fc619f650f7fc21d8d135553a5d747e270c691a",
+        "purpose": "k-node",
+        "network_id": "6ee7531658ff3d0231ed541807c0165e1ec20f991e97bea620230e25ce8b99ea",
+        "recipient_id": "e26787165ccf2299a37c1135f997f8500eabd3b516706d8e8667303fe478c153",
+        "generation": 7,
+        "sealed": "2225e4503d044611a06b925db3698f05324c253484625ee68776265c85c2f4379dead1659c9895aad5ee999a866891b8f236229898a9b285fe90eeac8557234b8e52ef9d3e1bc1ce24df00d8de16942f7f8e38a34663e2635f2a3c18a8b3c61b514df12fcf6d1f14c4adee42de68c9d4"
+      },
+      "expect": {
+        "error": "wrong_aad"
+      }
+    }
+  ]
+}

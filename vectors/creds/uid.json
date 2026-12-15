@@ -1,0 +1,69 @@
+{
+  "suite": "creds/uid",
+  "version": 1,
+  "spec": "docs/CONTROL_PLANE.md §5.1a",
+  "generator": "spec/vectors/creds/gen_reference.py",
+  "description": "Pseudonym uid_N = HMAC-SHA256(pseudo_secret, msg)[:16]. msg is the exact HMAC input.",
+  "cases": [
+    {
+      "name": "node_a_user_1",
+      "input": {
+        "pseudo_secret": "7d789c6c1c38cdf047c3b25f2e3895312449f2ec3f27e22908de2d184215c311",
+        "node_id": "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f",
+        "user_id": "808182838485868788898a8b8c8d8e8f"
+      },
+      "expect": {
+        "msg": "000e6d65736876706e2f76312f7569640020404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f0010808182838485868788898a8b8c8d8e8f",
+        "uid": "57e480785cc1183334e32dd14f514b68"
+      }
+    },
+    {
+      "name": "node_a_user_2",
+      "input": {
+        "pseudo_secret": "7d789c6c1c38cdf047c3b25f2e3895312449f2ec3f27e22908de2d184215c311",
+        "node_id": "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f",
+        "user_id": "909192939495969798999a9b9c9d9e9f"
+      },
+      "expect": {
+        "msg": "000e6d65736876706e2f76312f7569640020404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f0010909192939495969798999a9b9c9d9e9f",
+        "uid": "3afa1d0aafc3d1e048df3bd3817bd103"
+      }
+    },
+    {
+      "name": "node_b_user_1",
+      "input": {
+        "pseudo_secret": "7d789c6c1c38cdf047c3b25f2e3895312449f2ec3f27e22908de2d184215c311",
+        "node_id": "606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f",
+        "user_id": "808182838485868788898a8b8c8d8e8f"
+      },
+      "expect": {
+        "msg": "000e6d65736876706e2f76312f7569640020606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f0010808182838485868788898a8b8c8d8e8f",
+        "uid": "1c65adbce5be5cce934e92c598d9e546"
+      }
+    },
+    {
+      "name": "user_id_long",
+      "comment": "user_id must be exactly 16 bytes",
+      "input": {
+        "pseudo_secret": "7d789c6c1c38cdf047c3b25f2e3895312449f2ec3f27e22908de2d184215c311",
+        "node_id": "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f",
+        "user_id": "808182838485868788898a8b8c8d8e8f00"
+      },
+      "expect": {
+        "error": "bad_length"
+      }
+    },
+    {
+      "name": "node_id_short",
+      "comment": "node_id must be exactly 32 bytes",
+      "input": {
+        "pseudo_secret": "7d789c6c1c38cdf047c3b25f2e3895312449f2ec3f27e22908de2d184215c311",
+        "node_id": "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e",
+        "user_id": "808182838485868788898a8b8c8d8e8f"
+      },
+      "expect": {
+        "error": "bad_length"
+      }
+    }
+  ]
+}

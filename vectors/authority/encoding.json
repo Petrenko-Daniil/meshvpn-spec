@@ -1,0 +1,956 @@
+{
+  "suite": "authority/encoding",
+  "version": 1,
+  "spec": "spec/proto/authority/README.md; ADR-0016, ADR-0031",
+  "generator": "spec/vectors/authority/gen_reference.py",
+  "description": "Canonical CBOR wire encodings and validation errors for authority/sync v1 endpoints.",
+  "cases": [
+    {
+      "name": "submit-op-req-minimal",
+      "comment": "SubmitOpRequest without accompanying AUMs",
+      "input": {
+        "record": "SubmitOpRequest",
+        "cbor": "a30101025820a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d698677170343a10101"
+      },
+      "expect": {
+        "decoded": {
+          "version": 1,
+          "network_id": "a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d69867717",
+          "op": "a10101"
+        }
+      }
+    },
+    {
+      "name": "submit-op-req-with-aums-unknown",
+      "comment": "SubmitOpRequest with AUMs and unknown field 99 preserved",
+      "input": {
+        "record": "SubmitOpRequest",
+        "cbor": "a50101025820a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d698677170343a10101048243a1010143a101021863656578747261"
+      },
+      "expect": {
+        "decoded": {
+          "version": 1,
+          "network_id": "a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d69867717",
+          "op": "a10101",
+          "aums": [
+            "a10101",
+            "a10102"
+          ],
+          "unknown": {
+            "99": "656578747261"
+          }
+        }
+      }
+    },
+    {
+      "name": "submit-op-resp-accepted",
+      "comment": "SubmitOpResponse accepted (status=1)",
+      "input": {
+        "record": "SubmitOpResponse",
+        "cbor": "a3010102010358209f286938cbf5e8a4737ab202d995e4ac12098770842228ce825379be188cf93a"
+      },
+      "expect": {
+        "decoded": {
+          "version": 1,
+          "status": 1,
+          "op_hash": "9f286938cbf5e8a4737ab202d995e4ac12098770842228ce825379be188cf93a"
+        }
+      }
+    },
+    {
+      "name": "submit-op-resp-duplicate",
+      "comment": "SubmitOpResponse duplicate (status=2)",
+      "input": {
+        "record": "SubmitOpResponse",
+        "cbor": "a3010102020358209f286938cbf5e8a4737ab202d995e4ac12098770842228ce825379be188cf93a"
+      },
+      "expect": {
+        "decoded": {
+          "version": 1,
+          "status": 2,
+          "op_hash": "9f286938cbf5e8a4737ab202d995e4ac12098770842228ce825379be188cf93a"
+        }
+      }
+    },
+    {
+      "name": "submit-op-resp-rejected",
+      "comment": "SubmitOpResponse rejected (status=3) with reason",
+      "input": {
+        "record": "SubmitOpResponse",
+        "cbor": "a4010102030358209f286938cbf5e8a4737ab202d995e4ac12098770842228ce825379be188cf93a046d6261645f7369676e6174757265"
+      },
+      "expect": {
+        "decoded": {
+          "version": 1,
+          "status": 3,
+          "op_hash": "9f286938cbf5e8a4737ab202d995e4ac12098770842228ce825379be188cf93a",
+          "reason": "bad_signature"
+        }
+      }
+    },
+    {
+      "name": "submit-op-resp-stored",
+      "comment": "SubmitOpResponse stored (status=4): passed the storage rule, not valid now; Reason is the current evaluation code",
+      "input": {
+        "record": "SubmitOpResponse",
+        "cbor": "a4010102040358209f286938cbf5e8a4737ab202d995e4ac12098770842228ce825379be188cf93a046c6d697373696e675f64657073"
+      },
+      "expect": {
+        "decoded": {
+          "version": 1,
+          "status": 4,
+          "op_hash": "9f286938cbf5e8a4737ab202d995e4ac12098770842228ce825379be188cf93a",
+          "reason": "missing_deps"
+        }
+      }
+    },
+    {
+      "name": "sync-digest-req-summary",
+      "comment": "SyncDigestRequest mode=1 (summary)",
+      "input": {
+        "record": "SyncDigestRequest",
+        "cbor": "a30101025820a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d698677170301"
+      },
+      "expect": {
+        "decoded": {
+          "version": 1,
+          "network_id": "a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d69867717",
+          "mode": 1
+        }
+      }
+    },
+    {
+      "name": "sync-digest-req-buckets",
+      "comment": "SyncDigestRequest mode=2 (buckets) with prefix and limit",
+      "input": {
+        "record": "SyncDigestRequest",
+        "cbor": "a50101025820a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d6986771703020441ab06190100"
+      },
+      "expect": {
+        "decoded": {
+          "version": 1,
+          "network_id": "a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d69867717",
+          "mode": 2,
+          "prefix": "ab",
+          "limit": 256
+        }
+      }
+    },
+    {
+      "name": "sync-digest-req-hashes",
+      "comment": "SyncDigestRequest mode=3 (hashes) with prefix and cursor",
+      "input": {
+        "record": "SyncDigestRequest",
+        "cbor": "a60101025820a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d6986771703030441ab0558209f286938cbf5e8a4737ab202d995e4ac12098770842228ce825379be188cf93a06190200"
+      },
+      "expect": {
+        "decoded": {
+          "version": 1,
+          "network_id": "a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d69867717",
+          "mode": 3,
+          "prefix": "ab",
+          "cursor": "9f286938cbf5e8a4737ab202d995e4ac12098770842228ce825379be188cf93a",
+          "limit": 512
+        }
+      }
+    },
+    {
+      "name": "sync-digest-req-chain",
+      "comment": "SyncDigestRequest mode=4 (chain)",
+      "input": {
+        "record": "SyncDigestRequest",
+        "cbor": "a30101025820a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d698677170304"
+      },
+      "expect": {
+        "decoded": {
+          "version": 1,
+          "network_id": "a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d69867717",
+          "mode": 4
+        }
+      }
+    },
+    {
+      "name": "sync-digest-resp-summary",
+      "comment": "SyncDigestResponse summary with sorted AuthorFrontiers and state_digest",
+      "input": {
+        "record": "SyncDigestResponse",
+        "cbor": "a80101025820a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d698677170358205d776e65667cd095e84981aaf190fdff03658397f4b8124906d7c32aba89c1060458201426dd5a70683abf82f4aedf144730ca102944485e68073e8d26576d24755fc40558200c64e20bec4c8e2e3c1b4d938dc9072acdaec50583ab8c7c141d8ae022680ef706182a07582063afd3f90e77452b4914d5454bdd3a0b754da16a089ed3f0a162e85ee41c206d0882a6015820328d214d93627f76411d0e7d62297626919a3f52e8918d531e45165ddd90c4ed020103140414051b0193ca79cc0000010658200370ea8e7e17e7180d644886f62b6a0a569fe7970961e011cf2cd5117bf3456fa6015820dc9be916b261a3be425a9e815de45a384f55424df620a6aa376cb510f01eee5f0207030a0416051b0193ca79df880003065820a4495001e0707f94a2afb0667a0262cf15f72314224ae2b5df9f958442439658"
+      },
+      "expect": {
+        "decoded": {
+          "version": 1,
+          "network_id": "a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d69867717",
+          "chain_head": "5d776e65667cd095e84981aaf190fdff03658397f4b8124906d7c32aba89c106",
+          "chain_tree_digest": "1426dd5a70683abf82f4aedf144730ca102944485e68073e8d26576d24755fc4",
+          "ops_digest": "0c64e20bec4c8e2e3c1b4d938dc9072acdaec50583ab8c7c141d8ae022680ef7",
+          "op_count": 42,
+          "state_digest": "63afd3f90e77452b4914d5454bdd3a0b754da16a089ed3f0a162e85ee41c206d",
+          "authors": [
+            {
+              "key": "328d214d93627f76411d0e7d62297626919a3f52e8918d531e45165ddd90c4ed",
+              "incarnation": 1,
+              "contiguous_seq": 20,
+              "max_seq": 20,
+              "max_hlc": 113657040076800001,
+              "frontier_hash": "0370ea8e7e17e7180d644886f62b6a0a569fe7970961e011cf2cd5117bf3456f"
+            },
+            {
+              "key": "dc9be916b261a3be425a9e815de45a384f55424df620a6aa376cb510f01eee5f",
+              "incarnation": 7,
+              "contiguous_seq": 10,
+              "max_seq": 22,
+              "max_hlc": 113657040404480003,
+              "frontier_hash": "a4495001e0707f94a2afb0667a0262cf15f72314224ae2b5df9f958442439658"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "sync-digest-resp-buckets",
+      "comment": "SyncDigestResponse buckets mode with sorted prefixes",
+      "input": {
+        "record": "SyncDigestResponse",
+        "cbor": "a70101025820a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d698677170358205d776e65667cd095e84981aaf190fdff03658397f4b8124906d7c32aba89c1060458201426dd5a70683abf82f4aedf144730ca102944485e68073e8d26576d24755fc40558200c64e20bec4c8e2e3c1b4d938dc9072acdaec50583ab8c7c141d8ae022680ef7060c0982a301410f02050358209f286938cbf5e8a4737ab202d995e4ac12098770842228ce825379be188cf93aa30141f00207035820633802b2e57c7228363758cec46a67ac0de6aaab7aba1aa0f39684e34618af6f"
+      },
+      "expect": {
+        "decoded": {
+          "version": 1,
+          "network_id": "a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d69867717",
+          "chain_head": "5d776e65667cd095e84981aaf190fdff03658397f4b8124906d7c32aba89c106",
+          "chain_tree_digest": "1426dd5a70683abf82f4aedf144730ca102944485e68073e8d26576d24755fc4",
+          "ops_digest": "0c64e20bec4c8e2e3c1b4d938dc9072acdaec50583ab8c7c141d8ae022680ef7",
+          "op_count": 12,
+          "buckets": [
+            {
+              "prefix": "0f",
+              "count": 5,
+              "hash": "9f286938cbf5e8a4737ab202d995e4ac12098770842228ce825379be188cf93a"
+            },
+            {
+              "prefix": "f0",
+              "count": 7,
+              "hash": "633802b2e57c7228363758cec46a67ac0de6aaab7aba1aa0f39684e34618af6f"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "sync-digest-resp-hashes",
+      "comment": "SyncDigestResponse hashes mode with OpDigestEntries (op_hash, copies_hash) sorted by op_hash and next_cursor",
+      "input": {
+        "record": "SyncDigestResponse",
+        "cbor": "a80101025820a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d698677170358205d776e65667cd095e84981aaf190fdff03658397f4b8124906d7c32aba89c1060458201426dd5a70683abf82f4aedf144730ca102944485e68073e8d26576d24755fc40558200c64e20bec4c8e2e3c1b4d938dc9072acdaec50583ab8c7c141d8ae022680ef706030a83a201582017241929915a8c5b65719d41869c2b96ddc996f5c58550fc10ebbf331ec248d20258209a3b8e269d303c83f147e9264f2c9708dbdff1521dac03c9ab273ecf3cd441dfa2015820633802b2e57c7228363758cec46a67ac0de6aaab7aba1aa0f39684e34618af6f0258205128342d523fa0679bdc2d9007d142228fb658b417eeaa07cc83252f0dc64124a20158209f286938cbf5e8a4737ab202d995e4ac12098770842228ce825379be188cf93a025820ab181e070fc6437194c5d3bd147da0f3d04e9aabd41063b964825945d0b0f4f90c58209f286938cbf5e8a4737ab202d995e4ac12098770842228ce825379be188cf93a"
+      },
+      "expect": {
+        "decoded": {
+          "version": 1,
+          "network_id": "a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d69867717",
+          "chain_head": "5d776e65667cd095e84981aaf190fdff03658397f4b8124906d7c32aba89c106",
+          "chain_tree_digest": "1426dd5a70683abf82f4aedf144730ca102944485e68073e8d26576d24755fc4",
+          "ops_digest": "0c64e20bec4c8e2e3c1b4d938dc9072acdaec50583ab8c7c141d8ae022680ef7",
+          "op_count": 3,
+          "hashes": [
+            {
+              "op_hash": "17241929915a8c5b65719d41869c2b96ddc996f5c58550fc10ebbf331ec248d2",
+              "copies_hash": "9a3b8e269d303c83f147e9264f2c9708dbdff1521dac03c9ab273ecf3cd441df"
+            },
+            {
+              "op_hash": "633802b2e57c7228363758cec46a67ac0de6aaab7aba1aa0f39684e34618af6f",
+              "copies_hash": "5128342d523fa0679bdc2d9007d142228fb658b417eeaa07cc83252f0dc64124"
+            },
+            {
+              "op_hash": "9f286938cbf5e8a4737ab202d995e4ac12098770842228ce825379be188cf93a",
+              "copies_hash": "ab181e070fc6437194c5d3bd147da0f3d04e9aabd41063b964825945d0b0f4f9"
+            }
+          ],
+          "next_cursor": "9f286938cbf5e8a4737ab202d995e4ac12098770842228ce825379be188cf93a"
+        }
+      }
+    },
+    {
+      "name": "sync-digest-resp-chain",
+      "comment": "SyncDigestResponse chain mode with sorted ChainDigestEntries",
+      "input": {
+        "record": "SyncDigestResponse",
+        "cbor": "a70101025820a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d698677170358205d776e65667cd095e84981aaf190fdff03658397f4b8124906d7c32aba89c1060458201426dd5a70683abf82f4aedf144730ca102944485e68073e8d26576d24755fc40558200c64e20bec4c8e2e3c1b4d938dc9072acdaec50583ab8c7c141d8ae022680ef706000b82a20158202472287a4af7bfd76fc3236c2c6db19a087abbe68e30102c5cebab4eedefbbc80258200b2ce25205ca886eaeb5cc904529ecd702981b49336f5f7fe395d55b2d4bfdbea201582030310106c33892d2ab3fb9832b46d6eb24329febbdd982dacb4d8d603d0f4ea6025820352d1cf0254aa7d6c9c1b721f69338940620ffb1898d37a33db215cde5bcf0fb"
+      },
+      "expect": {
+        "decoded": {
+          "version": 1,
+          "network_id": "a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d69867717",
+          "chain_head": "5d776e65667cd095e84981aaf190fdff03658397f4b8124906d7c32aba89c106",
+          "chain_tree_digest": "1426dd5a70683abf82f4aedf144730ca102944485e68073e8d26576d24755fc4",
+          "ops_digest": "0c64e20bec4c8e2e3c1b4d938dc9072acdaec50583ab8c7c141d8ae022680ef7",
+          "op_count": 0,
+          "chain_entries": [
+            {
+              "aum_hash": "2472287a4af7bfd76fc3236c2c6db19a087abbe68e30102c5cebab4eedefbbc8",
+              "sigs_hash": "0b2ce25205ca886eaeb5cc904529ecd702981b49336f5f7fe395d55b2d4bfdbe"
+            },
+            {
+              "aum_hash": "30310106c33892d2ab3fb9832b46d6eb24329febbdd982dacb4d8d603d0f4ea6",
+              "sigs_hash": "352d1cf0254aa7d6c9c1b721f69338940620ffb1898d37a33db215cde5bcf0fb"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "sync-ops-req-ids",
+      "comment": "SyncOpsRequest by sorted aum_ids and op_ids",
+      "input": {
+        "record": "SyncOpsRequest",
+        "cbor": "a60101025820a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d69867717038258202472287a4af7bfd76fc3236c2c6db19a087abbe68e30102c5cebab4eedefbbc8582030310106c33892d2ab3fb9832b46d6eb24329febbdd982dacb4d8d603d0f4ea604825820633802b2e57c7228363758cec46a67ac0de6aaab7aba1aa0f39684e34618af6f58209f286938cbf5e8a4737ab202d995e4ac12098770842228ce825379be188cf93a06190100071a00200000"
+      },
+      "expect": {
+        "decoded": {
+          "version": 1,
+          "network_id": "a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d69867717",
+          "aum_ids": [
+            "2472287a4af7bfd76fc3236c2c6db19a087abbe68e30102c5cebab4eedefbbc8",
+            "30310106c33892d2ab3fb9832b46d6eb24329febbdd982dacb4d8d603d0f4ea6"
+          ],
+          "op_ids": [
+            "633802b2e57c7228363758cec46a67ac0de6aaab7aba1aa0f39684e34618af6f",
+            "9f286938cbf5e8a4737ab202d995e4ac12098770842228ce825379be188cf93a"
+          ],
+          "max_ops": 256,
+          "max_bytes": 2097152
+        }
+      }
+    },
+    {
+      "name": "sync-ops-req-ranges",
+      "comment": "SyncOpsRequest by sorted AuthorRanges",
+      "input": {
+        "record": "SyncOpsRequest",
+        "cbor": "a30101025820a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d698677170582a3015820328d214d93627f76411d0e7d62297626919a3f52e8918d531e45165ddd90c4ed02000300a3015820dc9be916b261a3be425a9e815de45a384f55424df620a6aa376cb510f01eee5f0203030f"
+      },
+      "expect": {
+        "decoded": {
+          "version": 1,
+          "network_id": "a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d69867717",
+          "ranges": [
+            {
+              "key": "328d214d93627f76411d0e7d62297626919a3f52e8918d531e45165ddd90c4ed",
+              "incarnation": 0,
+              "after_seq": 0
+            },
+            {
+              "key": "dc9be916b261a3be425a9e815de45a384f55424df620a6aa376cb510f01eee5f",
+              "incarnation": 3,
+              "after_seq": 15
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "sync-ops-req-cursor",
+      "comment": "SyncOpsRequest continuation by cursor only",
+      "input": {
+        "record": "SyncOpsRequest",
+        "cbor": "a30101025820a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d698677170843010203"
+      },
+      "expect": {
+        "decoded": {
+          "version": 1,
+          "network_id": "a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d69867717",
+          "cursor": "010203"
+        }
+      }
+    },
+    {
+      "name": "sync-ops-resp",
+      "comment": "SyncOpsResponse with AUMs, Ops, sorted missing_ids and next_cursor",
+      "input": {
+        "record": "SyncOpsResponse",
+        "cbor": "a60101025820a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d69867717038143a10101048243a1010243a101030582582017241929915a8c5b65719d41869c2b96ddc996f5c58550fc10ebbf331ec248d258209f286938cbf5e8a4737ab202d995e4ac12098770842228ce825379be188cf93a0642090a"
+      },
+      "expect": {
+        "decoded": {
+          "version": 1,
+          "network_id": "a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d69867717",
+          "aums": [
+            "a10101"
+          ],
+          "ops": [
+            "a10102",
+            "a10103"
+          ],
+          "missing_ids": [
+            "17241929915a8c5b65719d41869c2b96ddc996f5c58550fc10ebbf331ec248d2",
+            "9f286938cbf5e8a4737ab202d995e4ac12098770842228ce825379be188cf93a"
+          ],
+          "next_cursor": "090a"
+        }
+      }
+    },
+    {
+      "name": "get-bundle-req-node-initial",
+      "comment": "GetBundleRequest initial fetch for node audience",
+      "input": {
+        "record": "GetBundleRequest",
+        "cbor": "a30101025820a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d6986771703a2010202582006ba3867edb1baad48ff43dc1a28e4463a6110976c3712da508d3bcabb1202e2"
+      },
+      "expect": {
+        "decoded": {
+          "version": 1,
+          "network_id": "a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d69867717",
+          "audience": {
+            "kind": 2,
+            "id": "06ba3867edb1baad48ff43dc1a28e4463a6110976c3712da508d3bcabb1202e2"
+          }
+        }
+      }
+    },
+    {
+      "name": "get-bundle-req-device-conditional",
+      "comment": "GetBundleRequest conditional fetch for device audience",
+      "input": {
+        "record": "GetBundleRequest",
+        "cbor": "a80101025820a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d6986771703a20101024d6465762d6c6170746f702d3031040b055820a5407f69a239dad7afd01ebf7e48cc3997f6cd0c752474c77f3784e2a940c4fd0658205d776e65667cd095e84981aaf190fdff03658397f4b8124906d7c32aba89c1060758200c64e20bec4c8e2e3c1b4d938dc9072acdaec50583ab8c7c141d8ae022680ef708182a"
+      },
+      "expect": {
+        "decoded": {
+          "version": 1,
+          "network_id": "a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d69867717",
+          "audience": {
+            "kind": 1,
+            "id": "6465762d6c6170746f702d3031"
+          },
+          "known_seq": 11,
+          "known_bundle_hash": "a5407f69a239dad7afd01ebf7e48cc3997f6cd0c752474c77f3784e2a940c4fd",
+          "known_chain_head": "5d776e65667cd095e84981aaf190fdff03658397f4b8124906d7c32aba89c106",
+          "known_ops_digest": "0c64e20bec4c8e2e3c1b4d938dc9072acdaec50583ab8c7c141d8ae022680ef7",
+          "known_op_count": 42
+        }
+      }
+    },
+    {
+      "name": "get-bundle-resp-ok",
+      "comment": "GetBundleResponse ok with bundle and seq",
+      "input": {
+        "record": "GetBundleResponse",
+        "cbor": "a6010102010358205d776e65667cd095e84981aaf190fdff03658397f4b8124906d7c32aba89c1060458200c64e20bec4c8e2e3c1b4d938dc9072acdaec50583ab8c7c141d8ae022680ef70543a10101060c"
+      },
+      "expect": {
+        "decoded": {
+          "version": 1,
+          "status": 1,
+          "chain_head": "5d776e65667cd095e84981aaf190fdff03658397f4b8124906d7c32aba89c106",
+          "ops_digest": "0c64e20bec4c8e2e3c1b4d938dc9072acdaec50583ab8c7c141d8ae022680ef7",
+          "bundle": "a10101",
+          "seq": 12
+        }
+      }
+    },
+    {
+      "name": "get-bundle-resp-not-modified",
+      "comment": "GetBundleResponse not_modified without bundle",
+      "input": {
+        "record": "GetBundleResponse",
+        "cbor": "a5010102020358205d776e65667cd095e84981aaf190fdff03658397f4b8124906d7c32aba89c1060458200c64e20bec4c8e2e3c1b4d938dc9072acdaec50583ab8c7c141d8ae022680ef7060b"
+      },
+      "expect": {
+        "decoded": {
+          "version": 1,
+          "status": 2,
+          "chain_head": "5d776e65667cd095e84981aaf190fdff03658397f4b8124906d7c32aba89c106",
+          "ops_digest": "0c64e20bec4c8e2e3c1b4d938dc9072acdaec50583ab8c7c141d8ae022680ef7",
+          "seq": 11
+        }
+      }
+    },
+    {
+      "name": "get-bundle-resp-stale",
+      "comment": "GetBundleResponse stale without bundle",
+      "input": {
+        "record": "GetBundleResponse",
+        "cbor": "a4010102030358205d776e65667cd095e84981aaf190fdff03658397f4b8124906d7c32aba89c1060458200c64e20bec4c8e2e3c1b4d938dc9072acdaec50583ab8c7c141d8ae022680ef7"
+      },
+      "expect": {
+        "decoded": {
+          "version": 1,
+          "status": 3,
+          "chain_head": "5d776e65667cd095e84981aaf190fdff03658397f4b8124906d7c32aba89c106",
+          "ops_digest": "0c64e20bec4c8e2e3c1b4d938dc9072acdaec50583ab8c7c141d8ae022680ef7"
+        }
+      }
+    },
+    {
+      "name": "health-resp-anonymous",
+      "comment": "HealthResponse to an anonymous caller: only Version and OK",
+      "input": {
+        "record": "HealthResponse",
+        "cbor": "a2010102f5"
+      },
+      "expect": {
+        "decoded": {
+          "version": 1,
+          "ok": true
+        }
+      }
+    },
+    {
+      "name": "health-resp",
+      "comment": "HealthResponse to an authenticated (mTLS) caller with state digests and protocol range",
+      "input": {
+        "record": "HealthResponse",
+        "cbor": "a9010102f5035820a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d698677170458206a9bae4b36796fdd87ef3b626ead05cdf9dce88182be20dc2112ecf9baa88a8e051b0193ca79cc0000010658205d776e65667cd095e84981aaf190fdff03658397f4b8124906d7c32aba89c1060758200c64e20bec4c8e2e3c1b4d938dc9072acdaec50583ab8c7c141d8ae022680ef708010901"
+      },
+      "expect": {
+        "decoded": {
+          "version": 1,
+          "ok": true,
+          "network_id": "a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d69867717",
+          "authority_id": "6a9bae4b36796fdd87ef3b626ead05cdf9dce88182be20dc2112ecf9baa88a8e",
+          "time_hlc": 113657040076800001,
+          "chain_head": "5d776e65667cd095e84981aaf190fdff03658397f4b8124906d7c32aba89c106",
+          "ops_digest": "0c64e20bec4c8e2e3c1b4d938dc9072acdaec50583ab8c7c141d8ae022680ef7",
+          "proto_min": 1,
+          "proto_max": 1
+        }
+      }
+    },
+    {
+      "name": "error-resp-minimal",
+      "comment": "ErrorResponse minimal (no message/detail)",
+      "input": {
+        "record": "ErrorResponse",
+        "cbor": "a20101026c756e617574686f72697a6564"
+      },
+      "expect": {
+        "decoded": {
+          "version": 1,
+          "code": "unauthorized"
+        }
+      }
+    },
+    {
+      "name": "error-resp-full",
+      "comment": "ErrorResponse with message and detail",
+      "input": {
+        "record": "ErrorResponse",
+        "cbor": "a4010102686261645f63626f720376696e76616c69642063616e6f6e6963616c2043424f52046b6e6f6e5f6d696e696d616c"
+      },
+      "expect": {
+        "decoded": {
+          "version": 1,
+          "code": "bad_cbor",
+          "message": "invalid canonical CBOR",
+          "detail": "non_minimal"
+        }
+      }
+    },
+    {
+      "name": "err-cbor-non-minimal",
+      "comment": "non-minimal integer encoding in CBOR",
+      "input": {
+        "record": "ErrorResponse",
+        "cbor": "a2011801026161"
+      },
+      "expect": {
+        "error": "non_minimal"
+      }
+    },
+    {
+      "name": "err-cbor-key-order",
+      "comment": "unsorted CBOR map keys",
+      "input": {
+        "record": "ErrorResponse",
+        "cbor": "a20261610101"
+      },
+      "expect": {
+        "error": "key_order"
+      }
+    },
+    {
+      "name": "err-cbor-trailing",
+      "comment": "trailing bytes after CBOR item",
+      "input": {
+        "record": "ErrorResponse",
+        "cbor": "a20101026362616400"
+      },
+      "expect": {
+        "error": "trailing_bytes"
+      }
+    },
+    {
+      "name": "err-cbor-record-key",
+      "comment": "negative map key rejected with record_key",
+      "input": {
+        "record": "ErrorResponse",
+        "cbor": "a301010261782001"
+      },
+      "expect": {
+        "error": "record_key"
+      }
+    },
+    {
+      "name": "err-type-int-field",
+      "comment": "wrong CBOR type for Version",
+      "input": {
+        "record": "ErrorResponse",
+        "cbor": "a20161310263626164"
+      },
+      "expect": {
+        "error": "type"
+      }
+    },
+    {
+      "name": "err-type-u8-overflow",
+      "comment": "integer > 255 for u8 status",
+      "input": {
+        "record": "SubmitOpResponse",
+        "cbor": "a30101021901000358209f286938cbf5e8a4737ab202d995e4ac12098770842228ce825379be188cf93a"
+      },
+      "expect": {
+        "error": "type"
+      }
+    },
+    {
+      "name": "err-missing-field",
+      "comment": "missing required NetworkID",
+      "input": {
+        "record": "SubmitOpRequest",
+        "cbor": "a20101034101"
+      },
+      "expect": {
+        "error": "missing_field"
+      }
+    },
+    {
+      "name": "err-missing-nested-field",
+      "comment": "missing required Audience.ID",
+      "input": {
+        "record": "GetBundleRequest",
+        "cbor": "a30101025820a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d6986771703a10101"
+      },
+      "expect": {
+        "error": "missing_field"
+      }
+    },
+    {
+      "name": "err-null-known-field",
+      "comment": "null in optional known field gives non_canonical_record",
+      "input": {
+        "record": "ErrorResponse",
+        "cbor": "a30101026362616403f6"
+      },
+      "expect": {
+        "error": "non_canonical_record"
+      }
+    },
+    {
+      "name": "err-empty-optional-field",
+      "comment": "empty optional Reason written explicitly",
+      "input": {
+        "record": "SubmitOpResponse",
+        "cbor": "a4010102010358209f286938cbf5e8a4737ab202d995e4ac12098770842228ce825379be188cf93a0460"
+      },
+      "expect": {
+        "error": "non_canonical_record"
+      }
+    },
+    {
+      "name": "err-empty-optional-zero",
+      "comment": "optional KnownSeq written as 0",
+      "input": {
+        "record": "GetBundleRequest",
+        "cbor": "a40101025820a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d6986771703a20101024d6465762d6c6170746f702d30310400"
+      },
+      "expect": {
+        "error": "non_canonical_record"
+      }
+    },
+    {
+      "name": "err-bad-version",
+      "comment": "Version != 1",
+      "input": {
+        "record": "ErrorResponse",
+        "cbor": "a201020263626164"
+      },
+      "expect": {
+        "error": "bad_version"
+      }
+    },
+    {
+      "name": "err-bad-length-network-id",
+      "comment": "31-byte NetworkID",
+      "input": {
+        "record": "SyncDigestRequest",
+        "cbor": "a3010102581fa2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d6986770301"
+      },
+      "expect": {
+        "error": "bad_length"
+      }
+    },
+    {
+      "name": "err-bad-length-audience-id",
+      "comment": "65-byte Audience.ID",
+      "input": {
+        "record": "GetBundleRequest",
+        "cbor": "a30101025820a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d6986771703a201010258416161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161"
+      },
+      "expect": {
+        "error": "bad_length"
+      }
+    },
+    {
+      "name": "err-bad-length-prefix",
+      "comment": "5-byte SyncDigestRequest.Prefix",
+      "input": {
+        "record": "SyncDigestRequest",
+        "cbor": "a40101025820a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d69867717030204453132333435"
+      },
+      "expect": {
+        "error": "bad_length"
+      }
+    },
+    {
+      "name": "err-bad-length-empty-op",
+      "comment": "empty Op in SubmitOpRequest",
+      "input": {
+        "record": "SubmitOpRequest",
+        "cbor": "a30101025820a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d698677170340"
+      },
+      "expect": {
+        "error": "bad_length"
+      }
+    },
+    {
+      "name": "err-bad-length-empty-error-code",
+      "comment": "empty ErrorResponse.Code",
+      "input": {
+        "record": "ErrorResponse",
+        "cbor": "a201010260"
+      },
+      "expect": {
+        "error": "bad_length"
+      }
+    },
+    {
+      "name": "err-bad-value-submit-status",
+      "comment": "SubmitOpResponse.Status = 5",
+      "input": {
+        "record": "SubmitOpResponse",
+        "cbor": "a3010102050358209f286938cbf5e8a4737ab202d995e4ac12098770842228ce825379be188cf93a"
+      },
+      "expect": {
+        "error": "bad_value"
+      }
+    },
+    {
+      "name": "err-bad-value-digest-mode",
+      "comment": "SyncDigestRequest.Mode = 5",
+      "input": {
+        "record": "SyncDigestRequest",
+        "cbor": "a30101025820a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d698677170305"
+      },
+      "expect": {
+        "error": "bad_value"
+      }
+    },
+    {
+      "name": "err-bad-value-max-seq-lt-contig",
+      "comment": "AuthorFrontier.MaxSeq < ContiguousSeq",
+      "input": {
+        "record": "SyncDigestResponse",
+        "cbor": "a70101025820a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d698677170358205d776e65667cd095e84981aaf190fdff03658397f4b8124906d7c32aba89c1060458201426dd5a70683abf82f4aedf144730ca102944485e68073e8d26576d24755fc40558200c64e20bec4c8e2e3c1b4d938dc9072acdaec50583ab8c7c141d8ae022680ef706050881a6015820dc9be916b261a3be425a9e815de45a384f55424df620a6aa376cb510f01eee5f020103050404051b0193ca79cc0000010658200370ea8e7e17e7180d644886f62b6a0a569fe7970961e011cf2cd5117bf3456f"
+      },
+      "expect": {
+        "error": "bad_value"
+      }
+    },
+    {
+      "name": "err-bad-value-after-seq-u63",
+      "comment": "AuthorRange.AfterSeq = 2^63 (integers that are hashed stay < 2^63)",
+      "input": {
+        "record": "SyncOpsRequest",
+        "cbor": "a30101025820a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d698677170581a3015820dc9be916b261a3be425a9e815de45a384f55424df620a6aa376cb510f01eee5f0200031b8000000000000000"
+      },
+      "expect": {
+        "error": "bad_value"
+      }
+    },
+    {
+      "name": "err-bad-value-max-hlc-u63",
+      "comment": "AuthorFrontier.MaxHLC = 2^63",
+      "input": {
+        "record": "SyncDigestResponse",
+        "cbor": "a70101025820a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d698677170358205d776e65667cd095e84981aaf190fdff03658397f4b8124906d7c32aba89c1060458201426dd5a70683abf82f4aedf144730ca102944485e68073e8d26576d24755fc40558200c64e20bec4c8e2e3c1b4d938dc9072acdaec50583ab8c7c141d8ae022680ef706010881a6015820dc9be916b261a3be425a9e815de45a384f55424df620a6aa376cb510f01eee5f020103010401051b80000000000000000658200370ea8e7e17e7180d644886f62b6a0a569fe7970961e011cf2cd5117bf3456f"
+      },
+      "expect": {
+        "error": "bad_value"
+      }
+    },
+    {
+      "name": "err-bad-value-audience-kind",
+      "comment": "Audience.Kind = 3",
+      "input": {
+        "record": "GetBundleRequest",
+        "cbor": "a30101025820a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d6986771703a20103024d6465762d6c6170746f702d3031"
+      },
+      "expect": {
+        "error": "bad_value"
+      }
+    },
+    {
+      "name": "err-bad-value-proto-range",
+      "comment": "HealthResponse.ProtoMax < ProtoMin",
+      "input": {
+        "record": "HealthResponse",
+        "cbor": "a9010102f5035820a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d698677170458206a9bae4b36796fdd87ef3b626ead05cdf9dce88182be20dc2112ecf9baa88a8e051b0193ca79cc0000010658205d776e65667cd095e84981aaf190fdff03658397f4b8124906d7c32aba89c1060758200c64e20bec4c8e2e3c1b4d938dc9072acdaec50583ab8c7c141d8ae022680ef708020901"
+      },
+      "expect": {
+        "error": "bad_value"
+      }
+    },
+    {
+      "name": "err-bad-fields-reason-on-accepted",
+      "comment": "SubmitOpResponse accepted must not carry Reason",
+      "input": {
+        "record": "SubmitOpResponse",
+        "cbor": "a4010102010358209f286938cbf5e8a4737ab202d995e4ac12098770842228ce825379be188cf93a0466756e75736564"
+      },
+      "expect": {
+        "error": "bad_fields"
+      }
+    },
+    {
+      "name": "err-bad-fields-missing-reason-on-rejected",
+      "comment": "SubmitOpResponse rejected must carry Reason",
+      "input": {
+        "record": "SubmitOpResponse",
+        "cbor": "a3010102030358209f286938cbf5e8a4737ab202d995e4ac12098770842228ce825379be188cf93a"
+      },
+      "expect": {
+        "error": "bad_fields"
+      }
+    },
+    {
+      "name": "err-bad-fields-missing-reason-on-stored",
+      "comment": "SubmitOpResponse stored must carry Reason",
+      "input": {
+        "record": "SubmitOpResponse",
+        "cbor": "a3010102040358209f286938cbf5e8a4737ab202d995e4ac12098770842228ce825379be188cf93a"
+      },
+      "expect": {
+        "error": "bad_fields"
+      }
+    },
+    {
+      "name": "err-bad-fields-health-partial",
+      "comment": "HealthResponse carries some but not all of fields 3..9",
+      "input": {
+        "record": "HealthResponse",
+        "cbor": "a4010102f5035820a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d698677170458206a9bae4b36796fdd87ef3b626ead05cdf9dce88182be20dc2112ecf9baa88a8e"
+      },
+      "expect": {
+        "error": "bad_fields"
+      }
+    },
+    {
+      "name": "err-bad-fields-prefix-in-summary",
+      "comment": "SyncDigestRequest prefix disallowed in mode=1",
+      "input": {
+        "record": "SyncDigestRequest",
+        "cbor": "a40101025820a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d6986771703010441aa"
+      },
+      "expect": {
+        "error": "bad_fields"
+      }
+    },
+    {
+      "name": "err-bad-fields-multiple-modes-in-resp",
+      "comment": "SyncDigestResponse cannot carry both Authors and Buckets",
+      "input": {
+        "record": "SyncDigestResponse",
+        "cbor": "a80101025820a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d698677170358205d776e65667cd095e84981aaf190fdff03658397f4b8124906d7c32aba89c1060458201426dd5a70683abf82f4aedf144730ca102944485e68073e8d26576d24755fc40558200c64e20bec4c8e2e3c1b4d938dc9072acdaec50583ab8c7c141d8ae022680ef706010881a6015820dc9be916b261a3be425a9e815de45a384f55424df620a6aa376cb510f01eee5f020103010401051b0193ca79cc0000010658200370ea8e7e17e7180d644886f62b6a0a569fe7970961e011cf2cd5117bf3456f0981a301410102010358209f286938cbf5e8a4737ab202d995e4ac12098770842228ce825379be188cf93a"
+      },
+      "expect": {
+        "error": "bad_fields"
+      }
+    },
+    {
+      "name": "err-bad-fields-empty-sync-ops-req",
+      "comment": "SyncOpsRequest with none of aum_ids/op_ids/ranges/cursor",
+      "input": {
+        "record": "SyncOpsRequest",
+        "cbor": "a20101025820a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d69867717"
+      },
+      "expect": {
+        "error": "bad_fields"
+      }
+    },
+    {
+      "name": "err-bad-fields-ok-without-bundle",
+      "comment": "GetBundleResponse status=1 requires Bundle",
+      "input": {
+        "record": "GetBundleResponse",
+        "cbor": "a4010102010358205d776e65667cd095e84981aaf190fdff03658397f4b8124906d7c32aba89c1060458200c64e20bec4c8e2e3c1b4d938dc9072acdaec50583ab8c7c141d8ae022680ef7"
+      },
+      "expect": {
+        "error": "bad_fields"
+      }
+    },
+    {
+      "name": "err-bad-fields-stale-with-bundle",
+      "comment": "GetBundleResponse status=3 forbids Bundle",
+      "input": {
+        "record": "GetBundleResponse",
+        "cbor": "a5010102030358205d776e65667cd095e84981aaf190fdff03658397f4b8124906d7c32aba89c1060458200c64e20bec4c8e2e3c1b4d938dc9072acdaec50583ab8c7c141d8ae022680ef7054101"
+      },
+      "expect": {
+        "error": "bad_fields"
+      }
+    },
+    {
+      "name": "err-bad-order-hashes",
+      "comment": "SyncDigestResponse.Hashes not strictly ascending",
+      "input": {
+        "record": "SyncDigestResponse",
+        "cbor": "a70101025820a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d698677170358205d776e65667cd095e84981aaf190fdff03658397f4b8124906d7c32aba89c1060458201426dd5a70683abf82f4aedf144730ca102944485e68073e8d26576d24755fc40558200c64e20bec4c8e2e3c1b4d938dc9072acdaec50583ab8c7c141d8ae022680ef706020a82a2015820633802b2e57c7228363758cec46a67ac0de6aaab7aba1aa0f39684e34618af6f0258205128342d523fa0679bdc2d9007d142228fb658b417eeaa07cc83252f0dc64124a201582017241929915a8c5b65719d41869c2b96ddc996f5c58550fc10ebbf331ec248d20258209a3b8e269d303c83f147e9264f2c9708dbdff1521dac03c9ab273ecf3cd441df"
+      },
+      "expect": {
+        "error": "bad_order"
+      }
+    },
+    {
+      "name": "err-bad-length-op-digest-entry",
+      "comment": "OpDigestEntry.CopiesHash of 31 bytes",
+      "input": {
+        "record": "SyncDigestResponse",
+        "cbor": "a70101025820a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d698677170358205d776e65667cd095e84981aaf190fdff03658397f4b8124906d7c32aba89c1060458201426dd5a70683abf82f4aedf144730ca102944485e68073e8d26576d24755fc40558200c64e20bec4c8e2e3c1b4d938dc9072acdaec50583ab8c7c141d8ae022680ef706010a81a20158209f286938cbf5e8a4737ab202d995e4ac12098770842228ce825379be188cf93a02581fab181e070fc6437194c5d3bd147da0f3d04e9aabd41063b964825945d0b0f4"
+      },
+      "expect": {
+        "error": "bad_length"
+      }
+    },
+    {
+      "name": "err-bad-order-op-ids-dup",
+      "comment": "SyncOpsRequest.OpIDs contains duplicate",
+      "input": {
+        "record": "SyncOpsRequest",
+        "cbor": "a30101025820a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d69867717048258209f286938cbf5e8a4737ab202d995e4ac12098770842228ce825379be188cf93a58209f286938cbf5e8a4737ab202d995e4ac12098770842228ce825379be188cf93a"
+      },
+      "expect": {
+        "error": "bad_order"
+      }
+    },
+    {
+      "name": "err-bad-order-ranges",
+      "comment": "SyncOpsRequest.Ranges unsorted",
+      "input": {
+        "record": "SyncOpsRequest",
+        "cbor": "a30101025820a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d698677170582a3015820dc9be916b261a3be425a9e815de45a384f55424df620a6aa376cb510f01eee5f02010300a3015820328d214d93627f76411d0e7d62297626919a3f52e8918d531e45165ddd90c4ed02010300"
+      },
+      "expect": {
+        "error": "bad_order"
+      }
+    }
+  ]
+}

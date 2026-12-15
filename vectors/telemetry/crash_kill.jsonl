@@ -1,0 +1,6 @@
+{"ts":"2026-12-15T10:00:00.000Z","seq":1,"session_id":"10000000000000000000000000000001","proc_id":1001,"kind":"session.up","v":1,"mode":"tun","paths":["p1","p2"]}
+{"ts":"2026-12-15T10:00:00.000Z","seq":2,"session_id":"10000000000000000000000000000001","proc_id":1001,"kind":"net.change","iface":"wlan0","has_default_route":true}
+{"ts":"2026-12-15T10:01:00.000Z","seq":3,"session_id":"10000000000000000000000000000001","proc_id":1001,"kind":"path.snapshot","paths":[{"id":"p1","state":"healthy","rtt_ms":42,"cost_ms":42,"verified":true},{"id":"p2","state":"healthy","rtt_ms":68,"cost_ms":68,"verified":true}]}
+{"ts":"2026-12-15T10:05:00.000Z","seq":1,"session_id":"10000000000000000000000000000002","proc_id":1042,"kind":"session.up","v":1,"mode":"tun","paths":["p1","p2"]}
+{"ts":"2026-12-15T10:06:00.000Z","seq":2,"session_id":"10000000000000000000000000000002","proc_id":1042,"kind":"path.snapshot","paths":[{"id":"p1","state":"healthy","rtt_ms":44,"cost_ms":44,"verified":true},{"id":"p2","state":"healthy","rtt_ms":70,"cost_ms":70,"verified":true}]}
+{"ts":"2026-12-15T10:07:00.000Z","seq":3,"session_id":"10000000000000000000000000000002","proc_id":1042,"kind":"session.down","reason":"signal","detail":"SIGTERM"}

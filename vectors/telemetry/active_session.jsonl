@@ -1,0 +1,2 @@
+{"ts":"2026-12-15T10:00:00.000Z","seq":1,"session_id":"10000000000000000000000000000001","proc_id":7001,"kind":"session.up","v":1,"mode":"tun","paths":["p1"]}
+{"ts":"2026-12-15T10:01:00.000Z","seq":2,"session_id":"10000000000000000000000000000001","proc_id":7001,"kind":"path.snapshot","paths":[{"id":"p1","state":"healthy","rtt_ms":39,"cost_ms":39,"verified":true}]}

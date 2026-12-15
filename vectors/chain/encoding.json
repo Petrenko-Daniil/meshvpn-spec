@@ -1,0 +1,495 @@
+{
+  "suite": "chain/encoding",
+  "version": 1,
+  "spec": "docs/CONTROL_PLANE.md §3.4-3.7; ADR-0016, ADR-0017, ADR-0021",
+  "generator": "spec/vectors/chain/gen_reference.py",
+  "description": "AUM byte layout. input.aum is the record with named fields (binary as hex, enums as numbers, unknown fields as raw CBOR hex by field number); signed = canonical CBOR with field 23, unsigned = without field 23, aum_hash = BLAKE2b-256(unsigned), sig_msg = L(\"aum\") || aum_hash is what Ed25519 signs. key_id cases: key_id = BLAKE2b-256(L(\"key-id\") || u64(type) || lp(public)), preimage given for debugging.",
+  "cases": [
+    {
+      "name": "key-id-root",
+      "comment": "ed25519 key",
+      "input": {
+        "type": 1,
+        "public": "d93fcc676012af4ad0407a58d8cca1f3941b3dc8dbb713d8024dd81656e23138"
+      },
+      "expect": {
+        "key_id": "28877264cb3477051090a4e70f164a25420a922cfb84e8bd6aa2dfe6e6eca7d5",
+        "preimage": "00116d65736876706e2f76312f6b65792d696400000000000000010020d93fcc676012af4ad0407a58d8cca1f3941b3dc8dbb713d8024dd81656e23138"
+      }
+    },
+    {
+      "name": "key-id-admin",
+      "comment": "ed25519 key",
+      "input": {
+        "type": 1,
+        "public": "6584669a17281a3c3dea7a37cf182cf94230f0dc1892a8fab203ff22ed02beba"
+      },
+      "expect": {
+        "key_id": "f58e0975aeb26821bfcb91cbd89486340203e3c93b1dc108a2cde08fce7c4edc",
+        "preimage": "00116d65736876706e2f76312f6b65792d6964000000000000000100206584669a17281a3c3dea7a37cf182cf94230f0dc1892a8fab203ff22ed02beba"
+      }
+    },
+    {
+      "name": "key-id-type-bound",
+      "comment": "same 32 bytes as key-id-root under type 2: a different key_id",
+      "input": {
+        "type": 2,
+        "public": "d93fcc676012af4ad0407a58d8cca1f3941b3dc8dbb713d8024dd81656e23138"
+      },
+      "expect": {
+        "key_id": "bfd0f1953bc3fa5057884a1f6b1876f176bd89789d2069ce9d5faf3d62983d40",
+        "preimage": "00116d65736876706e2f76312f6b65792d696400000000000000020020d93fcc676012af4ad0407a58d8cca1f3941b3dc8dbb713d8024dd81656e23138"
+      }
+    },
+    {
+      "name": "genesis",
+      "comment": "Genesis: root key and params, signed by the root key itself",
+      "input": {
+        "aum": {
+          "version": 1,
+          "kind": 1,
+          "key": {
+            "type": 1,
+            "public": "d93fcc676012af4ad0407a58d8cca1f3941b3dc8dbb713d8024dd81656e23138",
+            "role": 1,
+            "weight": 100,
+            "scopes": [
+              "chain:*"
+            ],
+            "label": "root"
+          },
+          "params": {
+            "network_name": "example-net",
+            "chain_threshold": 100
+          },
+          "created": 65536,
+          "signatures": [
+            {
+              "key_id": "28877264cb3477051090a4e70f164a25420a922cfb84e8bd6aa2dfe6e6eca7d5",
+              "signature": "c4cd56872581177b24dc5a89fd2c26b560ec91cbcdb408cdc30e8be1c9795b6ebd1428c4554fe7e2ff8bba2463a1344b056793eadcdfb60bc449f84a2cb68200"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "signed": "a60101020104a60101025820d93fcc676012af4ad0407a58d8cca1f3941b3dc8dbb713d8024dd81656e231380301041864058167636861696e3a2a0664726f6f7408a2016b6578616d706c652d6e65740218640a1a00010000178182582028877264cb3477051090a4e70f164a25420a922cfb84e8bd6aa2dfe6e6eca7d55840c4cd56872581177b24dc5a89fd2c26b560ec91cbcdb408cdc30e8be1c9795b6ebd1428c4554fe7e2ff8bba2463a1344b056793eadcdfb60bc449f84a2cb68200",
+        "unsigned": "a50101020104a60101025820d93fcc676012af4ad0407a58d8cca1f3941b3dc8dbb713d8024dd81656e231380301041864058167636861696e3a2a0664726f6f7408a2016b6578616d706c652d6e65740218640a1a00010000",
+        "aum_hash": "9f654694fc78efcdee0d0e4acaeec462b40518996fa05dd3c3fd2cc14628aa99",
+        "sig_msg": "000e6d65736876706e2f76312f61756d9f654694fc78efcdee0d0e4acaeec462b40518996fa05dd3c3fd2cc14628aa99"
+      }
+    },
+    {
+      "name": "add-key",
+      "comment": "AddKey recovery key, signed by root",
+      "input": {
+        "aum": {
+          "version": 1,
+          "kind": 2,
+          "prev": "9f654694fc78efcdee0d0e4acaeec462b40518996fa05dd3c3fd2cc14628aa99",
+          "key": {
+            "type": 1,
+            "public": "f5c50401cbcdb5110d76ca102fc712595a538b54b9af1d4d6aa5a5a970cd1698",
+            "role": 2,
+            "weight": 50,
+            "scopes": [
+              "chain:*"
+            ],
+            "label": "recovery 1"
+          },
+          "created": 131072,
+          "signatures": [
+            {
+              "key_id": "28877264cb3477051090a4e70f164a25420a922cfb84e8bd6aa2dfe6e6eca7d5",
+              "signature": "6fee7a409972552182678f235ab9fb675e26024b1bd963a86a2cf87ceef907bfc8c5d113c1d9b89aba3dc19c8d644f3441e8ff8fdb2f0c26f0234d1c4bb2b70c"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "signed": "a6010102020358209f654694fc78efcdee0d0e4acaeec462b40518996fa05dd3c3fd2cc14628aa9904a60101025820f5c50401cbcdb5110d76ca102fc712595a538b54b9af1d4d6aa5a5a970cd16980302041832058167636861696e3a2a066a7265636f7665727920310a1a00020000178182582028877264cb3477051090a4e70f164a25420a922cfb84e8bd6aa2dfe6e6eca7d558406fee7a409972552182678f235ab9fb675e26024b1bd963a86a2cf87ceef907bfc8c5d113c1d9b89aba3dc19c8d644f3441e8ff8fdb2f0c26f0234d1c4bb2b70c",
+        "unsigned": "a5010102020358209f654694fc78efcdee0d0e4acaeec462b40518996fa05dd3c3fd2cc14628aa9904a60101025820f5c50401cbcdb5110d76ca102fc712595a538b54b9af1d4d6aa5a5a970cd16980302041832058167636861696e3a2a066a7265636f7665727920310a1a00020000",
+        "aum_hash": "71eb2b47325ef4450ef771ded651f38b8634980d38cccbb6b8e9fadada6f846c",
+        "sig_msg": "000e6d65736876706e2f76312f61756d71eb2b47325ef4450ef771ded651f38b8634980d38cccbb6b8e9fadada6f846c"
+      }
+    },
+    {
+      "name": "add-key-optional-fields",
+      "comment": "AddKey with label and not_after; scopes sorted bytewise",
+      "input": {
+        "aum": {
+          "version": 1,
+          "kind": 2,
+          "prev": "9f654694fc78efcdee0d0e4acaeec462b40518996fa05dd3c3fd2cc14628aa99",
+          "key": {
+            "type": 1,
+            "public": "6584669a17281a3c3dea7a37cf182cf94230f0dc1892a8fab203ff22ed02beba",
+            "role": 3,
+            "weight": 10,
+            "scopes": [
+              "nodes:write",
+              "users:write"
+            ],
+            "label": "laptop",
+            "not_after": 72057594037927936
+          },
+          "created": 131072,
+          "signatures": [
+            {
+              "key_id": "28877264cb3477051090a4e70f164a25420a922cfb84e8bd6aa2dfe6e6eca7d5",
+              "signature": "1bbd7a32fc362a2557997cef36a9853a5d2d20d81b47e5f56838da0d1e7453264b5cc155d80afcd7b2af54faa512a19dec6f405841d6d504f72a85552f2b3701"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "signed": "a6010102020358209f654694fc78efcdee0d0e4acaeec462b40518996fa05dd3c3fd2cc14628aa9904a701010258206584669a17281a3c3dea7a37cf182cf94230f0dc1892a8fab203ff22ed02beba0303040a05826b6e6f6465733a77726974656b75736572733a777269746506666c6170746f70071b01000000000000000a1a00020000178182582028877264cb3477051090a4e70f164a25420a922cfb84e8bd6aa2dfe6e6eca7d558401bbd7a32fc362a2557997cef36a9853a5d2d20d81b47e5f56838da0d1e7453264b5cc155d80afcd7b2af54faa512a19dec6f405841d6d504f72a85552f2b3701",
+        "unsigned": "a5010102020358209f654694fc78efcdee0d0e4acaeec462b40518996fa05dd3c3fd2cc14628aa9904a701010258206584669a17281a3c3dea7a37cf182cf94230f0dc1892a8fab203ff22ed02beba0303040a05826b6e6f6465733a77726974656b75736572733a777269746506666c6170746f70071b01000000000000000a1a00020000",
+        "aum_hash": "b225fe9dbdc27f62f8a0dfe9fb177eace2ee209d3a6a493e40cd32fe52b26bb5",
+        "sig_msg": "000e6d65736876706e2f76312f61756db225fe9dbdc27f62f8a0dfe9fb177eace2ee209d3a6a493e40cd32fe52b26bb5"
+      }
+    },
+    {
+      "name": "add-key-empty-scopes",
+      "comment": "AddKey without scopes: required field 5 encoded as an empty array (0x80); no label",
+      "input": {
+        "aum": {
+          "version": 1,
+          "kind": 2,
+          "prev": "9f654694fc78efcdee0d0e4acaeec462b40518996fa05dd3c3fd2cc14628aa99",
+          "key": {
+            "type": 1,
+            "public": "c81a78d87231e8f4082305f1c8dcd0d0b102a162a6021eacc3a3a43778fb200c",
+            "role": 4,
+            "weight": 0,
+            "scopes": []
+          },
+          "created": 131072,
+          "signatures": [
+            {
+              "key_id": "28877264cb3477051090a4e70f164a25420a922cfb84e8bd6aa2dfe6e6eca7d5",
+              "signature": "c1ddb1f96a56f963724cc91417dbdc30e30953ecdf1fe5ed63931bfa8ee2f1d809f56b427b53b3397a708f0e24bdb1d7e4749ce563dc2dc5c5e153dc2337bb02"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "signed": "a6010102020358209f654694fc78efcdee0d0e4acaeec462b40518996fa05dd3c3fd2cc14628aa9904a50101025820c81a78d87231e8f4082305f1c8dcd0d0b102a162a6021eacc3a3a43778fb200c0304040005800a1a00020000178182582028877264cb3477051090a4e70f164a25420a922cfb84e8bd6aa2dfe6e6eca7d55840c1ddb1f96a56f963724cc91417dbdc30e30953ecdf1fe5ed63931bfa8ee2f1d809f56b427b53b3397a708f0e24bdb1d7e4749ce563dc2dc5c5e153dc2337bb02",
+        "unsigned": "a5010102020358209f654694fc78efcdee0d0e4acaeec462b40518996fa05dd3c3fd2cc14628aa9904a50101025820c81a78d87231e8f4082305f1c8dcd0d0b102a162a6021eacc3a3a43778fb200c0304040005800a1a00020000",
+        "aum_hash": "23772074f3cc37d0ef3d915c3f99b709908014f8ca9ec3e379ee009c559c3aee",
+        "sig_msg": "000e6d65736876706e2f76312f61756d23772074f3cc37d0ef3d915c3f99b709908014f8ca9ec3e379ee009c559c3aee"
+      }
+    },
+    {
+      "name": "remove-key-forward",
+      "comment": "RemoveKey, mode forward (1)",
+      "input": {
+        "aum": {
+          "version": 1,
+          "kind": 3,
+          "prev": "9f654694fc78efcdee0d0e4acaeec462b40518996fa05dd3c3fd2cc14628aa99",
+          "key_id": "f58e0975aeb26821bfcb91cbd89486340203e3c93b1dc108a2cde08fce7c4edc",
+          "revoke": {
+            "mode": 1
+          },
+          "created": 196608,
+          "signatures": [
+            {
+              "key_id": "28877264cb3477051090a4e70f164a25420a922cfb84e8bd6aa2dfe6e6eca7d5",
+              "signature": "06baf57988088fda6fd91568e12d268578ddc69a5d78c5c4bccaa17099c0ec77061193466e667226e3625f592616d89734abf034b68197b095854d93af53d106"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "signed": "a7010102030358209f654694fc78efcdee0d0e4acaeec462b40518996fa05dd3c3fd2cc14628aa99055820f58e0975aeb26821bfcb91cbd89486340203e3c93b1dc108a2cde08fce7c4edc07a101010a1a00030000178182582028877264cb3477051090a4e70f164a25420a922cfb84e8bd6aa2dfe6e6eca7d5584006baf57988088fda6fd91568e12d268578ddc69a5d78c5c4bccaa17099c0ec77061193466e667226e3625f592616d89734abf034b68197b095854d93af53d106",
+        "unsigned": "a6010102030358209f654694fc78efcdee0d0e4acaeec462b40518996fa05dd3c3fd2cc14628aa99055820f58e0975aeb26821bfcb91cbd89486340203e3c93b1dc108a2cde08fce7c4edc07a101010a1a00030000",
+        "aum_hash": "96a9b42322eca6730d891112612bb0052246de85cfedc0c303d2df6581d428d2",
+        "sig_msg": "000e6d65736876706e2f76312f61756d96a9b42322eca6730d891112612bb0052246de85cfedc0c303d2df6581d428d2"
+      }
+    },
+    {
+      "name": "remove-key-full",
+      "comment": "RemoveKey, mode full (2)",
+      "input": {
+        "aum": {
+          "version": 1,
+          "kind": 3,
+          "prev": "9f654694fc78efcdee0d0e4acaeec462b40518996fa05dd3c3fd2cc14628aa99",
+          "key_id": "f58e0975aeb26821bfcb91cbd89486340203e3c93b1dc108a2cde08fce7c4edc",
+          "revoke": {
+            "mode": 2
+          },
+          "created": 196608,
+          "signatures": [
+            {
+              "key_id": "28877264cb3477051090a4e70f164a25420a922cfb84e8bd6aa2dfe6e6eca7d5",
+              "signature": "25e8ef1193e1f2a0198ca21b4dd1e1223ab57fdfecbea6673b00519b7384b360ba072d19d154dd42d41cae2ee645993df2fdd37311fb179bd8c6ca619c44870f"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "signed": "a7010102030358209f654694fc78efcdee0d0e4acaeec462b40518996fa05dd3c3fd2cc14628aa99055820f58e0975aeb26821bfcb91cbd89486340203e3c93b1dc108a2cde08fce7c4edc07a101020a1a00030000178182582028877264cb3477051090a4e70f164a25420a922cfb84e8bd6aa2dfe6e6eca7d5584025e8ef1193e1f2a0198ca21b4dd1e1223ab57fdfecbea6673b00519b7384b360ba072d19d154dd42d41cae2ee645993df2fdd37311fb179bd8c6ca619c44870f",
+        "unsigned": "a6010102030358209f654694fc78efcdee0d0e4acaeec462b40518996fa05dd3c3fd2cc14628aa99055820f58e0975aeb26821bfcb91cbd89486340203e3c93b1dc108a2cde08fce7c4edc07a101020a1a00030000",
+        "aum_hash": "6cb7356f702d74f57165835342e72a73008961d9ff5e6981cec67486cf00f763",
+        "sig_msg": "000e6d65736876706e2f76312f61756d6cb7356f702d74f57165835342e72a73008961d9ff5e6981cec67486cf00f763"
+      }
+    },
+    {
+      "name": "update-key",
+      "comment": "UpdateKey: weight and scopes replaced as a whole",
+      "input": {
+        "aum": {
+          "version": 1,
+          "kind": 4,
+          "prev": "9f654694fc78efcdee0d0e4acaeec462b40518996fa05dd3c3fd2cc14628aa99",
+          "key_id": "28877264cb3477051090a4e70f164a25420a922cfb84e8bd6aa2dfe6e6eca7d5",
+          "update": {
+            "weight": 120,
+            "scopes": [
+              "chain:*",
+              "log:checkpoint"
+            ]
+          },
+          "created": 262144,
+          "signatures": [
+            {
+              "key_id": "28877264cb3477051090a4e70f164a25420a922cfb84e8bd6aa2dfe6e6eca7d5",
+              "signature": "f6f3f873b6abe3dc5113b723afaf08d3f545225b3fc6cfd75280fdd875bd2739d13e320f792b2843d904fde5ee29b431f5ab6ef27e722d4450d3d125ddc3ba0c"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "signed": "a7010102040358209f654694fc78efcdee0d0e4acaeec462b40518996fa05dd3c3fd2cc14628aa9905582028877264cb3477051090a4e70f164a25420a922cfb84e8bd6aa2dfe6e6eca7d506a2011878028267636861696e3a2a6e6c6f673a636865636b706f696e740a1a00040000178182582028877264cb3477051090a4e70f164a25420a922cfb84e8bd6aa2dfe6e6eca7d55840f6f3f873b6abe3dc5113b723afaf08d3f545225b3fc6cfd75280fdd875bd2739d13e320f792b2843d904fde5ee29b431f5ab6ef27e722d4450d3d125ddc3ba0c",
+        "unsigned": "a6010102040358209f654694fc78efcdee0d0e4acaeec462b40518996fa05dd3c3fd2cc14628aa9905582028877264cb3477051090a4e70f164a25420a922cfb84e8bd6aa2dfe6e6eca7d506a2011878028267636861696e3a2a6e6c6f673a636865636b706f696e740a1a00040000",
+        "aum_hash": "6ecb97fb75963ca35c953c448d052c7e0649cbaf283f85c25b8bea2db9934563",
+        "sig_msg": "000e6d65736876706e2f76312f61756d6ecb97fb75963ca35c953c448d052c7e0649cbaf283f85c25b8bea2db9934563"
+      }
+    },
+    {
+      "name": "update-key-zero",
+      "comment": "UpdateKey to weight 0 and no scopes: both required fields present",
+      "input": {
+        "aum": {
+          "version": 1,
+          "kind": 4,
+          "prev": "9f654694fc78efcdee0d0e4acaeec462b40518996fa05dd3c3fd2cc14628aa99",
+          "key_id": "f58e0975aeb26821bfcb91cbd89486340203e3c93b1dc108a2cde08fce7c4edc",
+          "update": {
+            "weight": 0,
+            "scopes": []
+          },
+          "created": 262144,
+          "signatures": [
+            {
+              "key_id": "28877264cb3477051090a4e70f164a25420a922cfb84e8bd6aa2dfe6e6eca7d5",
+              "signature": "52624554e43f838d25b8f2cb897deb02752a705c0a71ba4d394aeabdd43013e0b5ff8b50909cd76291ad5bc2a374cd1b35b5dc19df4d95a133273ebf2ce2ea08"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "signed": "a7010102040358209f654694fc78efcdee0d0e4acaeec462b40518996fa05dd3c3fd2cc14628aa99055820f58e0975aeb26821bfcb91cbd89486340203e3c93b1dc108a2cde08fce7c4edc06a2010002800a1a00040000178182582028877264cb3477051090a4e70f164a25420a922cfb84e8bd6aa2dfe6e6eca7d5584052624554e43f838d25b8f2cb897deb02752a705c0a71ba4d394aeabdd43013e0b5ff8b50909cd76291ad5bc2a374cd1b35b5dc19df4d95a133273ebf2ce2ea08",
+        "unsigned": "a6010102040358209f654694fc78efcdee0d0e4acaeec462b40518996fa05dd3c3fd2cc14628aa99055820f58e0975aeb26821bfcb91cbd89486340203e3c93b1dc108a2cde08fce7c4edc06a2010002800a1a00040000",
+        "aum_hash": "0fd382ec89d960b9fea74917d9bf0eb6bd8d5a74eb92706266c5acc03a5b1224",
+        "sig_msg": "000e6d65736876706e2f76312f61756d0fd382ec89d960b9fea74917d9bf0eb6bd8d5a74eb92706266c5acc03a5b1224"
+      }
+    },
+    {
+      "name": "update-params",
+      "comment": "UpdateParams, empty network name kept as required text \"\"",
+      "input": {
+        "aum": {
+          "version": 1,
+          "kind": 5,
+          "prev": "9f654694fc78efcdee0d0e4acaeec462b40518996fa05dd3c3fd2cc14628aa99",
+          "params": {
+            "network_name": "",
+            "chain_threshold": 150
+          },
+          "created": 327680,
+          "signatures": [
+            {
+              "key_id": "28877264cb3477051090a4e70f164a25420a922cfb84e8bd6aa2dfe6e6eca7d5",
+              "signature": "767bc44d8800efa188922b361f32ded3b4c703a6b91cbf34d7c6599c09834ca1a0b4978da2d451ff009851713ffa4ae34609d6843e5d1b81bdd405be2c7ce20b"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "signed": "a6010102050358209f654694fc78efcdee0d0e4acaeec462b40518996fa05dd3c3fd2cc14628aa9908a201600218960a1a00050000178182582028877264cb3477051090a4e70f164a25420a922cfb84e8bd6aa2dfe6e6eca7d55840767bc44d8800efa188922b361f32ded3b4c703a6b91cbf34d7c6599c09834ca1a0b4978da2d451ff009851713ffa4ae34609d6843e5d1b81bdd405be2c7ce20b",
+        "unsigned": "a5010102050358209f654694fc78efcdee0d0e4acaeec462b40518996fa05dd3c3fd2cc14628aa9908a201600218960a1a00050000",
+        "aum_hash": "95542d2492a20e37d66f185e0be924d319edc111407d5ee92040f347057307e8",
+        "sig_msg": "000e6d65736876706e2f76312f61756d95542d2492a20e37d66f185e0be924d319edc111407d5ee92040f347057307e8"
+      }
+    },
+    {
+      "name": "checkpoint",
+      "comment": "Checkpoint carrying ChainState of the state after genesis",
+      "input": {
+        "aum": {
+          "version": 1,
+          "kind": 6,
+          "prev": "9f654694fc78efcdee0d0e4acaeec462b40518996fa05dd3c3fd2cc14628aa99",
+          "checkpoint": {
+            "params": {
+              "network_name": "example-net",
+              "chain_threshold": 100
+            },
+            "keys": [
+              {
+                "type": 1,
+                "public": "d93fcc676012af4ad0407a58d8cca1f3941b3dc8dbb713d8024dd81656e23138",
+                "role": 1,
+                "weight": 100,
+                "scopes": [
+                  "chain:*"
+                ],
+                "label": "root"
+              }
+            ]
+          },
+          "created": 393216,
+          "signatures": [
+            {
+              "key_id": "28877264cb3477051090a4e70f164a25420a922cfb84e8bd6aa2dfe6e6eca7d5",
+              "signature": "e869ad67d1e7824d941f85dbd0c1fd91a1b6d0630c9ae0f38da55c92d857356b59f4542e3aa25f7e540267669eae990d9f39b4cbb8d55d64aa9a9af587ddaa08"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "signed": "a6010102060358209f654694fc78efcdee0d0e4acaeec462b40518996fa05dd3c3fd2cc14628aa9909a201a2016b6578616d706c652d6e65740218640281a60101025820d93fcc676012af4ad0407a58d8cca1f3941b3dc8dbb713d8024dd81656e231380301041864058167636861696e3a2a0664726f6f740a1a00060000178182582028877264cb3477051090a4e70f164a25420a922cfb84e8bd6aa2dfe6e6eca7d55840e869ad67d1e7824d941f85dbd0c1fd91a1b6d0630c9ae0f38da55c92d857356b59f4542e3aa25f7e540267669eae990d9f39b4cbb8d55d64aa9a9af587ddaa08",
+        "unsigned": "a5010102060358209f654694fc78efcdee0d0e4acaeec462b40518996fa05dd3c3fd2cc14628aa9909a201a2016b6578616d706c652d6e65740218640281a60101025820d93fcc676012af4ad0407a58d8cca1f3941b3dc8dbb713d8024dd81656e231380301041864058167636861696e3a2a0664726f6f740a1a00060000",
+        "aum_hash": "9ed093645823ea783573610cc0c5d5bb0fecc7892a1b4ea53798cc9612d9a7c9",
+        "sig_msg": "000e6d65736876706e2f76312f61756d9ed093645823ea783573610cc0c5d5bb0fecc7892a1b4ea53798cc9612d9a7c9"
+      }
+    },
+    {
+      "name": "anchor-log",
+      "comment": "AnchorLog with an op-log checkpoint anchor",
+      "input": {
+        "aum": {
+          "version": 1,
+          "kind": 7,
+          "prev": "9f654694fc78efcdee0d0e4acaeec462b40518996fa05dd3c3fd2cc14628aa99",
+          "created": 458752,
+          "log_anchor": {
+            "checkpoint_op": "cf4521b784e2aa9045557f6c1a06f975b6ca3b9122c48e76902c545de7936136",
+            "state_digest": "16f6a6734830e94113216c7a2445a681c2a8e7d78e5fb5588c0a6674daf07598"
+          },
+          "signatures": [
+            {
+              "key_id": "28877264cb3477051090a4e70f164a25420a922cfb84e8bd6aa2dfe6e6eca7d5",
+              "signature": "25729ef1a0fe65f890c4af5d5ac1c5838731efd93228968e803752221bbaf4ff7224a57035a71ff9cdda2fa21eda458f0be9f2a5279573739ab8d60637f78e0d"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "signed": "a6010102070358209f654694fc78efcdee0d0e4acaeec462b40518996fa05dd3c3fd2cc14628aa990a1a000700000ba2015820cf4521b784e2aa9045557f6c1a06f975b6ca3b9122c48e76902c545de793613602582016f6a6734830e94113216c7a2445a681c2a8e7d78e5fb5588c0a6674daf07598178182582028877264cb3477051090a4e70f164a25420a922cfb84e8bd6aa2dfe6e6eca7d5584025729ef1a0fe65f890c4af5d5ac1c5838731efd93228968e803752221bbaf4ff7224a57035a71ff9cdda2fa21eda458f0be9f2a5279573739ab8d60637f78e0d",
+        "unsigned": "a5010102070358209f654694fc78efcdee0d0e4acaeec462b40518996fa05dd3c3fd2cc14628aa990a1a000700000ba2015820cf4521b784e2aa9045557f6c1a06f975b6ca3b9122c48e76902c545de793613602582016f6a6734830e94113216c7a2445a681c2a8e7d78e5fb5588c0a6674daf07598",
+        "aum_hash": "8b1057234672ef7c233c274d672c82fbbdebc4a8beae8b7d8f97637dfc90768a",
+        "sig_msg": "000e6d65736876706e2f76312f61756d8b1057234672ef7c233c274d672c82fbbdebc4a8beae8b7d8f97637dfc90768a"
+      }
+    },
+    {
+      "name": "noop",
+      "comment": "NoOp: no payload fields",
+      "input": {
+        "aum": {
+          "version": 1,
+          "kind": 8,
+          "prev": "9f654694fc78efcdee0d0e4acaeec462b40518996fa05dd3c3fd2cc14628aa99",
+          "created": 524288,
+          "signatures": [
+            {
+              "key_id": "28877264cb3477051090a4e70f164a25420a922cfb84e8bd6aa2dfe6e6eca7d5",
+              "signature": "1bb3aa232c7a5a8e95b56a1d296c8405dfdd0fcee115c79f7b77372da27c4f5320f3b5205b01d080b6b52c907cac14f6c1d01ffff04a2375fe7b514c9d6a980b"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "signed": "a5010102080358209f654694fc78efcdee0d0e4acaeec462b40518996fa05dd3c3fd2cc14628aa990a1a00080000178182582028877264cb3477051090a4e70f164a25420a922cfb84e8bd6aa2dfe6e6eca7d558401bb3aa232c7a5a8e95b56a1d296c8405dfdd0fcee115c79f7b77372da27c4f5320f3b5205b01d080b6b52c907cac14f6c1d01ffff04a2375fe7b514c9d6a980b",
+        "unsigned": "a4010102080358209f654694fc78efcdee0d0e4acaeec462b40518996fa05dd3c3fd2cc14628aa990a1a00080000",
+        "aum_hash": "de3b46f4dd23a43d513ec9f75269960f898a49e84856a2bf689a56a80a7cb41b",
+        "sig_msg": "000e6d65736876706e2f76312f61756dde3b46f4dd23a43d513ec9f75269960f898a49e84856a2bf689a56a80a7cb41b"
+      }
+    },
+    {
+      "name": "multi-signed",
+      "comment": "two signatures, sorted by key_id",
+      "input": {
+        "aum": {
+          "version": 1,
+          "kind": 8,
+          "prev": "9f654694fc78efcdee0d0e4acaeec462b40518996fa05dd3c3fd2cc14628aa99",
+          "created": 589824,
+          "signatures": [
+            {
+              "key_id": "28877264cb3477051090a4e70f164a25420a922cfb84e8bd6aa2dfe6e6eca7d5",
+              "signature": "93e4b193bd106e49509a1f5e13ce0b025eac6069738adac98b456b8cbdc612e6205c441675e49f4571fa7100b5335ec8eb4c7e938d461074db9395fdccad9808"
+            },
+            {
+              "key_id": "40d9d4cfec88db4739c17b893d5d14149a2538744a71b2aef0ba8114e6a5ae2b",
+              "signature": "dcda87c095991d9a5ec4817db5d0df762a2004d8d1020c3340a16b7a22b2933e3e80b33202af3a49417b0cc3a2bfb2348bbaa47a2df6c7c87685d651a506d600"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "signed": "a5010102080358209f654694fc78efcdee0d0e4acaeec462b40518996fa05dd3c3fd2cc14628aa990a1a00090000178282582028877264cb3477051090a4e70f164a25420a922cfb84e8bd6aa2dfe6e6eca7d5584093e4b193bd106e49509a1f5e13ce0b025eac6069738adac98b456b8cbdc612e6205c441675e49f4571fa7100b5335ec8eb4c7e938d461074db9395fdccad980882582040d9d4cfec88db4739c17b893d5d14149a2538744a71b2aef0ba8114e6a5ae2b5840dcda87c095991d9a5ec4817db5d0df762a2004d8d1020c3340a16b7a22b2933e3e80b33202af3a49417b0cc3a2bfb2348bbaa47a2df6c7c87685d651a506d600",
+        "unsigned": "a4010102080358209f654694fc78efcdee0d0e4acaeec462b40518996fa05dd3c3fd2cc14628aa990a1a00090000",
+        "aum_hash": "015d0dcb83fc421c0facb5257b495db8df3acd29d4a5a4050cea3cc4a17ac1a1",
+        "sig_msg": "000e6d65736876706e2f76312f61756d015d0dcb83fc421c0facb5257b495db8df3acd29d4a5a4050cea3cc4a17ac1a1"
+      }
+    },
+    {
+      "name": "unsigned",
+      "comment": "no signatures: field 23 omitted, signed and unsigned bytes are equal",
+      "input": {
+        "aum": {
+          "version": 1,
+          "kind": 8,
+          "prev": "9f654694fc78efcdee0d0e4acaeec462b40518996fa05dd3c3fd2cc14628aa99",
+          "created": 655360
+        }
+      },
+      "expect": {
+        "signed": "a4010102080358209f654694fc78efcdee0d0e4acaeec462b40518996fa05dd3c3fd2cc14628aa990a1a000a0000",
+        "unsigned": "a4010102080358209f654694fc78efcdee0d0e4acaeec462b40518996fa05dd3c3fd2cc14628aa990a1a000a0000",
+        "aum_hash": "098bf9cff4e19ce2d8e0e6a32420d1cee883627873890d13264a06edbe2bb4fa",
+        "sig_msg": "000e6d65736876706e2f76312f61756d098bf9cff4e19ce2d8e0e6a32420d1cee883627873890d13264a06edbe2bb4fa"
+      }
+    },
+    {
+      "name": "unknown-field",
+      "comment": "unknown field 12 (map) is kept and is part of aum_hash",
+      "input": {
+        "aum": {
+          "version": 1,
+          "kind": 8,
+          "prev": "9f654694fc78efcdee0d0e4acaeec462b40518996fa05dd3c3fd2cc14628aa99",
+          "created": 720896,
+          "signatures": [
+            {
+              "key_id": "28877264cb3477051090a4e70f164a25420a922cfb84e8bd6aa2dfe6e6eca7d5",
+              "signature": "b88e19424c4233ec1c9a18fbd99d970574b75ba4f716500e10ce47beecba32f668a93e8b4a4dbd9c7a69ff2c4d4610a4d15267717bf1033500a3633029ff6907"
+            }
+          ],
+          "unknown": {
+            "12": "a10166667574757265"
+          }
+        }
+      },
+      "expect": {
+        "signed": "a6010102080358209f654694fc78efcdee0d0e4acaeec462b40518996fa05dd3c3fd2cc14628aa990a1a000b00000ca10166667574757265178182582028877264cb3477051090a4e70f164a25420a922cfb84e8bd6aa2dfe6e6eca7d55840b88e19424c4233ec1c9a18fbd99d970574b75ba4f716500e10ce47beecba32f668a93e8b4a4dbd9c7a69ff2c4d4610a4d15267717bf1033500a3633029ff6907",
+        "unsigned": "a5010102080358209f654694fc78efcdee0d0e4acaeec462b40518996fa05dd3c3fd2cc14628aa990a1a000b00000ca10166667574757265",
+        "aum_hash": "25ce44fea5122789dc8663fd6c1775eacaaaab19904be9ff57459be5112b90b6",
+        "sig_msg": "000e6d65736876706e2f76312f61756d25ce44fea5122789dc8663fd6c1775eacaaaab19904be9ff57459be5112b90b6"
+      }
+    }
+  ]
+}

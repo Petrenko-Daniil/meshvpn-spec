@@ -1,0 +1,1239 @@
+{
+  "suite": "creds/window",
+  "version": 1,
+  "spec": "docs/CONTROL_PLANE.md §5.1a",
+  "generator": "spec/vectors/creds/gen_reference.py",
+  "description": "Acceptance of a (g, c, c_d, s) tuple by a node for one device slot (CONTROL_PLANE §5.1a, ADR-0030). Times and intervals are Unix seconds. reason is one of ok, secret_gen, cred_gen, slot_gen, slot (first failing check in that order).",
+  "cases": [
+    {
+      "name": "event__g1_c2_cd3_s0",
+      "comment": "no timer: only s=0; current g, c and c_d",
+      "input": {
+        "state": {
+          "interval": 0,
+          "soft_expiry": 259200,
+          "g": 1,
+          "g_rotated_at": 0,
+          "g_grace": 0,
+          "c": 2,
+          "c_changed_at": 0,
+          "c_grace": 0,
+          "c_d": 3,
+          "c_d_changed_at": 0,
+          "c_d_grace": 0,
+          "now": 1765411200
+        },
+        "tuple": {
+          "g": 1,
+          "c": 2,
+          "c_d": 3,
+          "s": 0
+        }
+      },
+      "expect": {
+        "accept": true,
+        "reason": "ok"
+      }
+    },
+    {
+      "name": "event__g1_c2_cd3_s1",
+      "comment": "no timer: only s=0; current g, c and c_d",
+      "input": {
+        "state": {
+          "interval": 0,
+          "soft_expiry": 259200,
+          "g": 1,
+          "g_rotated_at": 0,
+          "g_grace": 0,
+          "c": 2,
+          "c_changed_at": 0,
+          "c_grace": 0,
+          "c_d": 3,
+          "c_d_changed_at": 0,
+          "c_d_grace": 0,
+          "now": 1765411200
+        },
+        "tuple": {
+          "g": 1,
+          "c": 2,
+          "c_d": 3,
+          "s": 1
+        }
+      },
+      "expect": {
+        "accept": false,
+        "reason": "slot"
+      }
+    },
+    {
+      "name": "event__g0_c2_cd3_s0",
+      "comment": "no timer: only s=0; current g, c and c_d",
+      "input": {
+        "state": {
+          "interval": 0,
+          "soft_expiry": 259200,
+          "g": 1,
+          "g_rotated_at": 0,
+          "g_grace": 0,
+          "c": 2,
+          "c_changed_at": 0,
+          "c_grace": 0,
+          "c_d": 3,
+          "c_d_changed_at": 0,
+          "c_d_grace": 0,
+          "now": 1765411200
+        },
+        "tuple": {
+          "g": 0,
+          "c": 2,
+          "c_d": 3,
+          "s": 0
+        }
+      },
+      "expect": {
+        "accept": false,
+        "reason": "secret_gen"
+      }
+    },
+    {
+      "name": "event__g2_c2_cd3_s0",
+      "comment": "no timer: only s=0; current g, c and c_d",
+      "input": {
+        "state": {
+          "interval": 0,
+          "soft_expiry": 259200,
+          "g": 1,
+          "g_rotated_at": 0,
+          "g_grace": 0,
+          "c": 2,
+          "c_changed_at": 0,
+          "c_grace": 0,
+          "c_d": 3,
+          "c_d_changed_at": 0,
+          "c_d_grace": 0,
+          "now": 1765411200
+        },
+        "tuple": {
+          "g": 2,
+          "c": 2,
+          "c_d": 3,
+          "s": 0
+        }
+      },
+      "expect": {
+        "accept": false,
+        "reason": "secret_gen"
+      }
+    },
+    {
+      "name": "event__g1_c1_cd3_s0",
+      "comment": "no timer: only s=0; current g, c and c_d",
+      "input": {
+        "state": {
+          "interval": 0,
+          "soft_expiry": 259200,
+          "g": 1,
+          "g_rotated_at": 0,
+          "g_grace": 0,
+          "c": 2,
+          "c_changed_at": 0,
+          "c_grace": 0,
+          "c_d": 3,
+          "c_d_changed_at": 0,
+          "c_d_grace": 0,
+          "now": 1765411200
+        },
+        "tuple": {
+          "g": 1,
+          "c": 1,
+          "c_d": 3,
+          "s": 0
+        }
+      },
+      "expect": {
+        "accept": false,
+        "reason": "cred_gen"
+      }
+    },
+    {
+      "name": "event__g1_c3_cd3_s0",
+      "comment": "no timer: only s=0; current g, c and c_d",
+      "input": {
+        "state": {
+          "interval": 0,
+          "soft_expiry": 259200,
+          "g": 1,
+          "g_rotated_at": 0,
+          "g_grace": 0,
+          "c": 2,
+          "c_changed_at": 0,
+          "c_grace": 0,
+          "c_d": 3,
+          "c_d_changed_at": 0,
+          "c_d_grace": 0,
+          "now": 1765411200
+        },
+        "tuple": {
+          "g": 1,
+          "c": 3,
+          "c_d": 3,
+          "s": 0
+        }
+      },
+      "expect": {
+        "accept": false,
+        "reason": "cred_gen"
+      }
+    },
+    {
+      "name": "event__g1_c2_cd2_s0",
+      "comment": "no timer: only s=0; current g, c and c_d",
+      "input": {
+        "state": {
+          "interval": 0,
+          "soft_expiry": 259200,
+          "g": 1,
+          "g_rotated_at": 0,
+          "g_grace": 0,
+          "c": 2,
+          "c_changed_at": 0,
+          "c_grace": 0,
+          "c_d": 3,
+          "c_d_changed_at": 0,
+          "c_d_grace": 0,
+          "now": 1765411200
+        },
+        "tuple": {
+          "g": 1,
+          "c": 2,
+          "c_d": 2,
+          "s": 0
+        }
+      },
+      "expect": {
+        "accept": false,
+        "reason": "slot_gen"
+      }
+    },
+    {
+      "name": "event__g1_c2_cd4_s0",
+      "comment": "no timer: only s=0; current g, c and c_d",
+      "input": {
+        "state": {
+          "interval": 0,
+          "soft_expiry": 259200,
+          "g": 1,
+          "g_rotated_at": 0,
+          "g_grace": 0,
+          "c": 2,
+          "c_changed_at": 0,
+          "c_grace": 0,
+          "c_d": 3,
+          "c_d_changed_at": 0,
+          "c_d_grace": 0,
+          "now": 1765411200
+        },
+        "tuple": {
+          "g": 1,
+          "c": 2,
+          "c_d": 4,
+          "s": 0
+        }
+      },
+      "expect": {
+        "accept": false,
+        "reason": "slot_gen"
+      }
+    },
+    {
+      "name": "c_grace_open__g1_c1_cd3_s0",
+      "comment": "c-1 accepted while now < c_changed_at + c_grace",
+      "input": {
+        "state": {
+          "interval": 0,
+          "soft_expiry": 259200,
+          "g": 1,
+          "g_rotated_at": 0,
+          "g_grace": 0,
+          "c": 2,
+          "c_changed_at": 1765324801,
+          "c_grace": 86400,
+          "c_d": 3,
+          "c_d_changed_at": 0,
+          "c_d_grace": 0,
+          "now": 1765411200
+        },
+        "tuple": {
+          "g": 1,
+          "c": 1,
+          "c_d": 3,
+          "s": 0
+        }
+      },
+      "expect": {
+        "accept": true,
+        "reason": "ok"
+      }
+    },
+    {
+      "name": "c_grace_open__g1_c0_cd3_s0",
+      "comment": "c-1 accepted while now < c_changed_at + c_grace",
+      "input": {
+        "state": {
+          "interval": 0,
+          "soft_expiry": 259200,
+          "g": 1,
+          "g_rotated_at": 0,
+          "g_grace": 0,
+          "c": 2,
+          "c_changed_at": 1765324801,
+          "c_grace": 86400,
+          "c_d": 3,
+          "c_d_changed_at": 0,
+          "c_d_grace": 0,
+          "now": 1765411200
+        },
+        "tuple": {
+          "g": 1,
+          "c": 0,
+          "c_d": 3,
+          "s": 0
+        }
+      },
+      "expect": {
+        "accept": false,
+        "reason": "cred_gen"
+      }
+    },
+    {
+      "name": "c_grace_end__g1_c1_cd3_s0",
+      "comment": "upper bound is exclusive: now == c_changed_at + c_grace rejects c-1",
+      "input": {
+        "state": {
+          "interval": 0,
+          "soft_expiry": 259200,
+          "g": 1,
+          "g_rotated_at": 0,
+          "g_grace": 0,
+          "c": 2,
+          "c_changed_at": 1765324800,
+          "c_grace": 86400,
+          "c_d": 3,
+          "c_d_changed_at": 0,
+          "c_d_grace": 0,
+          "now": 1765411200
+        },
+        "tuple": {
+          "g": 1,
+          "c": 1,
+          "c_d": 3,
+          "s": 0
+        }
+      },
+      "expect": {
+        "accept": false,
+        "reason": "cred_gen"
+      }
+    },
+    {
+      "name": "c_grace_end__g1_c2_cd3_s0",
+      "comment": "upper bound is exclusive: now == c_changed_at + c_grace rejects c-1",
+      "input": {
+        "state": {
+          "interval": 0,
+          "soft_expiry": 259200,
+          "g": 1,
+          "g_rotated_at": 0,
+          "g_grace": 0,
+          "c": 2,
+          "c_changed_at": 1765324800,
+          "c_grace": 86400,
+          "c_d": 3,
+          "c_d_changed_at": 0,
+          "c_d_grace": 0,
+          "now": 1765411200
+        },
+        "tuple": {
+          "g": 1,
+          "c": 2,
+          "c_d": 3,
+          "s": 0
+        }
+      },
+      "expect": {
+        "accept": true,
+        "reason": "ok"
+      }
+    },
+    {
+      "name": "c_grace_zero__g1_c1_cd3_s0",
+      "comment": "grace 0 (leak): c-1 rejected immediately",
+      "input": {
+        "state": {
+          "interval": 0,
+          "soft_expiry": 259200,
+          "g": 1,
+          "g_rotated_at": 0,
+          "g_grace": 0,
+          "c": 2,
+          "c_changed_at": 1765411200,
+          "c_grace": 0,
+          "c_d": 3,
+          "c_d_changed_at": 0,
+          "c_d_grace": 0,
+          "now": 1765411200
+        },
+        "tuple": {
+          "g": 1,
+          "c": 1,
+          "c_d": 3,
+          "s": 0
+        }
+      },
+      "expect": {
+        "accept": false,
+        "reason": "cred_gen"
+      }
+    },
+    {
+      "name": "cd_grace_open__g1_c2_cd2_s0",
+      "comment": "c_d-1 accepted while now < c_d_changed_at + c_d_grace",
+      "input": {
+        "state": {
+          "interval": 0,
+          "soft_expiry": 259200,
+          "g": 1,
+          "g_rotated_at": 0,
+          "g_grace": 0,
+          "c": 2,
+          "c_changed_at": 0,
+          "c_grace": 0,
+          "c_d": 3,
+          "c_d_changed_at": 1765324801,
+          "c_d_grace": 86400,
+          "now": 1765411200
+        },
+        "tuple": {
+          "g": 1,
+          "c": 2,
+          "c_d": 2,
+          "s": 0
+        }
+      },
+      "expect": {
+        "accept": true,
+        "reason": "ok"
+      }
+    },
+    {
+      "name": "cd_grace_open__g1_c2_cd1_s0",
+      "comment": "c_d-1 accepted while now < c_d_changed_at + c_d_grace",
+      "input": {
+        "state": {
+          "interval": 0,
+          "soft_expiry": 259200,
+          "g": 1,
+          "g_rotated_at": 0,
+          "g_grace": 0,
+          "c": 2,
+          "c_changed_at": 0,
+          "c_grace": 0,
+          "c_d": 3,
+          "c_d_changed_at": 1765324801,
+          "c_d_grace": 86400,
+          "now": 1765411200
+        },
+        "tuple": {
+          "g": 1,
+          "c": 2,
+          "c_d": 1,
+          "s": 0
+        }
+      },
+      "expect": {
+        "accept": false,
+        "reason": "slot_gen"
+      }
+    },
+    {
+      "name": "cd_grace_end__g1_c2_cd2_s0",
+      "comment": "exclusive upper bound for c_d-1",
+      "input": {
+        "state": {
+          "interval": 0,
+          "soft_expiry": 259200,
+          "g": 1,
+          "g_rotated_at": 0,
+          "g_grace": 0,
+          "c": 2,
+          "c_changed_at": 0,
+          "c_grace": 0,
+          "c_d": 3,
+          "c_d_changed_at": 1765324800,
+          "c_d_grace": 86400,
+          "now": 1765411200
+        },
+        "tuple": {
+          "g": 1,
+          "c": 2,
+          "c_d": 2,
+          "s": 0
+        }
+      },
+      "expect": {
+        "accept": false,
+        "reason": "slot_gen"
+      }
+    },
+    {
+      "name": "cd_grace_end__g1_c2_cd3_s0",
+      "comment": "exclusive upper bound for c_d-1",
+      "input": {
+        "state": {
+          "interval": 0,
+          "soft_expiry": 259200,
+          "g": 1,
+          "g_rotated_at": 0,
+          "g_grace": 0,
+          "c": 2,
+          "c_changed_at": 0,
+          "c_grace": 0,
+          "c_d": 3,
+          "c_d_changed_at": 1765324800,
+          "c_d_grace": 86400,
+          "now": 1765411200
+        },
+        "tuple": {
+          "g": 1,
+          "c": 2,
+          "c_d": 3,
+          "s": 0
+        }
+      },
+      "expect": {
+        "accept": true,
+        "reason": "ok"
+      }
+    },
+    {
+      "name": "cd_grace_zero__g1_c2_cd2_s0",
+      "comment": "c_d_grace 0 (slot revoke/leak): c_d-1 rejected immediately",
+      "input": {
+        "state": {
+          "interval": 0,
+          "soft_expiry": 259200,
+          "g": 1,
+          "g_rotated_at": 0,
+          "g_grace": 0,
+          "c": 2,
+          "c_changed_at": 0,
+          "c_grace": 0,
+          "c_d": 3,
+          "c_d_changed_at": 1765411200,
+          "c_d_grace": 0,
+          "now": 1765411200
+        },
+        "tuple": {
+          "g": 1,
+          "c": 2,
+          "c_d": 2,
+          "s": 0
+        }
+      },
+      "expect": {
+        "accept": false,
+        "reason": "slot_gen"
+      }
+    },
+    {
+      "name": "g_grace_open__g0_c2_cd3_s0",
+      "comment": "g-1 accepted during grace, g-2 never",
+      "input": {
+        "state": {
+          "interval": 0,
+          "soft_expiry": 259200,
+          "g": 1,
+          "g_rotated_at": 1765407600,
+          "g_grace": 3601,
+          "c": 2,
+          "c_changed_at": 0,
+          "c_grace": 0,
+          "c_d": 3,
+          "c_d_changed_at": 0,
+          "c_d_grace": 0,
+          "now": 1765411200
+        },
+        "tuple": {
+          "g": 0,
+          "c": 2,
+          "c_d": 3,
+          "s": 0
+        }
+      },
+      "expect": {
+        "accept": true,
+        "reason": "ok"
+      }
+    },
+    {
+      "name": "g_grace_end__g0_c2_cd3_s0",
+      "comment": "exclusive upper bound for g-1",
+      "input": {
+        "state": {
+          "interval": 0,
+          "soft_expiry": 259200,
+          "g": 1,
+          "g_rotated_at": 1765407600,
+          "g_grace": 3600,
+          "c": 2,
+          "c_changed_at": 0,
+          "c_grace": 0,
+          "c_d": 3,
+          "c_d_changed_at": 0,
+          "c_d_grace": 0,
+          "now": 1765411200
+        },
+        "tuple": {
+          "g": 0,
+          "c": 2,
+          "c_d": 3,
+          "s": 0
+        }
+      },
+      "expect": {
+        "accept": false,
+        "reason": "secret_gen"
+      }
+    },
+    {
+      "name": "triple_grace_overlap__g0_c1_cd2_s0",
+      "comment": "g-1, c-1 and c_d-1 together while all three graces are open",
+      "input": {
+        "state": {
+          "interval": 0,
+          "soft_expiry": 259200,
+          "g": 1,
+          "g_rotated_at": 1765407600,
+          "g_grace": 86400,
+          "c": 2,
+          "c_changed_at": 1765407600,
+          "c_grace": 86400,
+          "c_d": 3,
+          "c_d_changed_at": 1765407600,
+          "c_d_grace": 86400,
+          "now": 1765411200
+        },
+        "tuple": {
+          "g": 0,
+          "c": 1,
+          "c_d": 2,
+          "s": 0
+        }
+      },
+      "expect": {
+        "accept": true,
+        "reason": "ok"
+      }
+    },
+    {
+      "name": "triple_grace_overlap__g0_c1_cd1_s0",
+      "comment": "g-1, c-1 and c_d-1 together while all three graces are open",
+      "input": {
+        "state": {
+          "interval": 0,
+          "soft_expiry": 259200,
+          "g": 1,
+          "g_rotated_at": 1765407600,
+          "g_grace": 86400,
+          "c": 2,
+          "c_changed_at": 1765407600,
+          "c_grace": 86400,
+          "c_d": 3,
+          "c_d_changed_at": 1765407600,
+          "c_d_grace": 86400,
+          "now": 1765411200
+        },
+        "tuple": {
+          "g": 0,
+          "c": 1,
+          "c_d": 1,
+          "s": 0
+        }
+      },
+      "expect": {
+        "accept": false,
+        "reason": "slot_gen"
+      }
+    },
+    {
+      "name": "timer_daily_72h__g1_c2_cd3_s20429",
+      "comment": "W = max(2, ceil(72h/24h)) = 3; accept [now_slot-3, now_slot+1]",
+      "input": {
+        "state": {
+          "interval": 86400,
+          "soft_expiry": 259200,
+          "g": 1,
+          "g_rotated_at": 0,
+          "g_grace": 0,
+          "c": 2,
+          "c_changed_at": 0,
+          "c_grace": 0,
+          "c_d": 3,
+          "c_d_changed_at": 0,
+          "c_d_grace": 0,
+          "now": 1765454400
+        },
+        "tuple": {
+          "g": 1,
+          "c": 2,
+          "c_d": 3,
+          "s": 20429
+        }
+      },
+      "expect": {
+        "accept": false,
+        "reason": "slot"
+      }
+    },
+    {
+      "name": "timer_daily_72h__g1_c2_cd3_s20430",
+      "comment": "W = max(2, ceil(72h/24h)) = 3; accept [now_slot-3, now_slot+1]",
+      "input": {
+        "state": {
+          "interval": 86400,
+          "soft_expiry": 259200,
+          "g": 1,
+          "g_rotated_at": 0,
+          "g_grace": 0,
+          "c": 2,
+          "c_changed_at": 0,
+          "c_grace": 0,
+          "c_d": 3,
+          "c_d_changed_at": 0,
+          "c_d_grace": 0,
+          "now": 1765454400
+        },
+        "tuple": {
+          "g": 1,
+          "c": 2,
+          "c_d": 3,
+          "s": 20430
+        }
+      },
+      "expect": {
+        "accept": true,
+        "reason": "ok"
+      }
+    },
+    {
+      "name": "timer_daily_72h__g1_c2_cd3_s20433",
+      "comment": "W = max(2, ceil(72h/24h)) = 3; accept [now_slot-3, now_slot+1]",
+      "input": {
+        "state": {
+          "interval": 86400,
+          "soft_expiry": 259200,
+          "g": 1,
+          "g_rotated_at": 0,
+          "g_grace": 0,
+          "c": 2,
+          "c_changed_at": 0,
+          "c_grace": 0,
+          "c_d": 3,
+          "c_d_changed_at": 0,
+          "c_d_grace": 0,
+          "now": 1765454400
+        },
+        "tuple": {
+          "g": 1,
+          "c": 2,
+          "c_d": 3,
+          "s": 20433
+        }
+      },
+      "expect": {
+        "accept": true,
+        "reason": "ok"
+      }
+    },
+    {
+      "name": "timer_daily_72h__g1_c2_cd3_s20434",
+      "comment": "W = max(2, ceil(72h/24h)) = 3; accept [now_slot-3, now_slot+1]",
+      "input": {
+        "state": {
+          "interval": 86400,
+          "soft_expiry": 259200,
+          "g": 1,
+          "g_rotated_at": 0,
+          "g_grace": 0,
+          "c": 2,
+          "c_changed_at": 0,
+          "c_grace": 0,
+          "c_d": 3,
+          "c_d_changed_at": 0,
+          "c_d_grace": 0,
+          "now": 1765454400
+        },
+        "tuple": {
+          "g": 1,
+          "c": 2,
+          "c_d": 3,
+          "s": 20434
+        }
+      },
+      "expect": {
+        "accept": true,
+        "reason": "ok"
+      }
+    },
+    {
+      "name": "timer_daily_72h__g1_c2_cd3_s20435",
+      "comment": "W = max(2, ceil(72h/24h)) = 3; accept [now_slot-3, now_slot+1]",
+      "input": {
+        "state": {
+          "interval": 86400,
+          "soft_expiry": 259200,
+          "g": 1,
+          "g_rotated_at": 0,
+          "g_grace": 0,
+          "c": 2,
+          "c_changed_at": 0,
+          "c_grace": 0,
+          "c_d": 3,
+          "c_d_changed_at": 0,
+          "c_d_grace": 0,
+          "now": 1765454400
+        },
+        "tuple": {
+          "g": 1,
+          "c": 2,
+          "c_d": 3,
+          "s": 20435
+        }
+      },
+      "expect": {
+        "accept": false,
+        "reason": "slot"
+      }
+    },
+    {
+      "name": "timer_daily_72h__g1_c2_cd3_s0",
+      "comment": "W = max(2, ceil(72h/24h)) = 3; accept [now_slot-3, now_slot+1]",
+      "input": {
+        "state": {
+          "interval": 86400,
+          "soft_expiry": 259200,
+          "g": 1,
+          "g_rotated_at": 0,
+          "g_grace": 0,
+          "c": 2,
+          "c_changed_at": 0,
+          "c_grace": 0,
+          "c_d": 3,
+          "c_d_changed_at": 0,
+          "c_d_grace": 0,
+          "now": 1765454400
+        },
+        "tuple": {
+          "g": 1,
+          "c": 2,
+          "c_d": 3,
+          "s": 0
+        }
+      },
+      "expect": {
+        "accept": false,
+        "reason": "slot"
+      }
+    },
+    {
+      "name": "timer_slot_edge__g1_c2_cd3_s20430",
+      "comment": "now exactly at slot start: now_slot = now // interval",
+      "input": {
+        "state": {
+          "interval": 86400,
+          "soft_expiry": 259200,
+          "g": 1,
+          "g_rotated_at": 0,
+          "g_grace": 0,
+          "c": 2,
+          "c_changed_at": 0,
+          "c_grace": 0,
+          "c_d": 3,
+          "c_d_changed_at": 0,
+          "c_d_grace": 0,
+          "now": 1765411200
+        },
+        "tuple": {
+          "g": 1,
+          "c": 2,
+          "c_d": 3,
+          "s": 20430
+        }
+      },
+      "expect": {
+        "accept": true,
+        "reason": "ok"
+      }
+    },
+    {
+      "name": "timer_slot_edge__g1_c2_cd3_s20434",
+      "comment": "now exactly at slot start: now_slot = now // interval",
+      "input": {
+        "state": {
+          "interval": 86400,
+          "soft_expiry": 259200,
+          "g": 1,
+          "g_rotated_at": 0,
+          "g_grace": 0,
+          "c": 2,
+          "c_changed_at": 0,
+          "c_grace": 0,
+          "c_d": 3,
+          "c_d_changed_at": 0,
+          "c_d_grace": 0,
+          "now": 1765411200
+        },
+        "tuple": {
+          "g": 1,
+          "c": 2,
+          "c_d": 3,
+          "s": 20434
+        }
+      },
+      "expect": {
+        "accept": true,
+        "reason": "ok"
+      }
+    },
+    {
+      "name": "timer_slot_edge__g1_c2_cd3_s20429",
+      "comment": "now exactly at slot start: now_slot = now // interval",
+      "input": {
+        "state": {
+          "interval": 86400,
+          "soft_expiry": 259200,
+          "g": 1,
+          "g_rotated_at": 0,
+          "g_grace": 0,
+          "c": 2,
+          "c_changed_at": 0,
+          "c_grace": 0,
+          "c_d": 3,
+          "c_d_changed_at": 0,
+          "c_d_grace": 0,
+          "now": 1765411200
+        },
+        "tuple": {
+          "g": 1,
+          "c": 2,
+          "c_d": 3,
+          "s": 20429
+        }
+      },
+      "expect": {
+        "accept": false,
+        "reason": "slot"
+      }
+    },
+    {
+      "name": "timer_w_min_2__g1_c2_cd3_s20431",
+      "comment": "soft_expiry smaller than interval: W = 2",
+      "input": {
+        "state": {
+          "interval": 86400,
+          "soft_expiry": 3600,
+          "g": 1,
+          "g_rotated_at": 0,
+          "g_grace": 0,
+          "c": 2,
+          "c_changed_at": 0,
+          "c_grace": 0,
+          "c_d": 3,
+          "c_d_changed_at": 0,
+          "c_d_grace": 0,
+          "now": 1765411200
+        },
+        "tuple": {
+          "g": 1,
+          "c": 2,
+          "c_d": 3,
+          "s": 20431
+        }
+      },
+      "expect": {
+        "accept": true,
+        "reason": "ok"
+      }
+    },
+    {
+      "name": "timer_w_min_2__g1_c2_cd3_s20430",
+      "comment": "soft_expiry smaller than interval: W = 2",
+      "input": {
+        "state": {
+          "interval": 86400,
+          "soft_expiry": 3600,
+          "g": 1,
+          "g_rotated_at": 0,
+          "g_grace": 0,
+          "c": 2,
+          "c_changed_at": 0,
+          "c_grace": 0,
+          "c_d": 3,
+          "c_d_changed_at": 0,
+          "c_d_grace": 0,
+          "now": 1765411200
+        },
+        "tuple": {
+          "g": 1,
+          "c": 2,
+          "c_d": 3,
+          "s": 20430
+        }
+      },
+      "expect": {
+        "accept": false,
+        "reason": "slot"
+      }
+    },
+    {
+      "name": "timer_w_ceil__g1_c2_cd3_s20429",
+      "comment": "soft_expiry 73h, interval 24h: W = ceil(73/24) = 4",
+      "input": {
+        "state": {
+          "interval": 86400,
+          "soft_expiry": 262800,
+          "g": 1,
+          "g_rotated_at": 0,
+          "g_grace": 0,
+          "c": 2,
+          "c_changed_at": 0,
+          "c_grace": 0,
+          "c_d": 3,
+          "c_d_changed_at": 0,
+          "c_d_grace": 0,
+          "now": 1765411200
+        },
+        "tuple": {
+          "g": 1,
+          "c": 2,
+          "c_d": 3,
+          "s": 20429
+        }
+      },
+      "expect": {
+        "accept": true,
+        "reason": "ok"
+      }
+    },
+    {
+      "name": "timer_w_ceil__g1_c2_cd3_s20428",
+      "comment": "soft_expiry 73h, interval 24h: W = ceil(73/24) = 4",
+      "input": {
+        "state": {
+          "interval": 86400,
+          "soft_expiry": 262800,
+          "g": 1,
+          "g_rotated_at": 0,
+          "g_grace": 0,
+          "c": 2,
+          "c_changed_at": 0,
+          "c_grace": 0,
+          "c_d": 3,
+          "c_d_changed_at": 0,
+          "c_d_grace": 0,
+          "now": 1765411200
+        },
+        "tuple": {
+          "g": 1,
+          "c": 2,
+          "c_d": 3,
+          "s": 20428
+        }
+      },
+      "expect": {
+        "accept": false,
+        "reason": "slot"
+      }
+    },
+    {
+      "name": "timer_early_epoch__g1_c2_cd3_s0",
+      "comment": "lower bound clamps at slot 0",
+      "input": {
+        "state": {
+          "interval": 86400,
+          "soft_expiry": 259200,
+          "g": 1,
+          "g_rotated_at": 0,
+          "g_grace": 0,
+          "c": 2,
+          "c_changed_at": 0,
+          "c_grace": 0,
+          "c_d": 3,
+          "c_d_changed_at": 0,
+          "c_d_grace": 0,
+          "now": 86405
+        },
+        "tuple": {
+          "g": 1,
+          "c": 2,
+          "c_d": 3,
+          "s": 0
+        }
+      },
+      "expect": {
+        "accept": true,
+        "reason": "ok"
+      }
+    },
+    {
+      "name": "timer_early_epoch__g1_c2_cd3_s2",
+      "comment": "lower bound clamps at slot 0",
+      "input": {
+        "state": {
+          "interval": 86400,
+          "soft_expiry": 259200,
+          "g": 1,
+          "g_rotated_at": 0,
+          "g_grace": 0,
+          "c": 2,
+          "c_changed_at": 0,
+          "c_grace": 0,
+          "c_d": 3,
+          "c_d_changed_at": 0,
+          "c_d_grace": 0,
+          "now": 86405
+        },
+        "tuple": {
+          "g": 1,
+          "c": 2,
+          "c_d": 3,
+          "s": 2
+        }
+      },
+      "expect": {
+        "accept": true,
+        "reason": "ok"
+      }
+    },
+    {
+      "name": "timer_early_epoch__g1_c2_cd3_s3",
+      "comment": "lower bound clamps at slot 0",
+      "input": {
+        "state": {
+          "interval": 86400,
+          "soft_expiry": 259200,
+          "g": 1,
+          "g_rotated_at": 0,
+          "g_grace": 0,
+          "c": 2,
+          "c_changed_at": 0,
+          "c_grace": 0,
+          "c_d": 3,
+          "c_d_changed_at": 0,
+          "c_d_grace": 0,
+          "now": 86405
+        },
+        "tuple": {
+          "g": 1,
+          "c": 2,
+          "c_d": 3,
+          "s": 3
+        }
+      },
+      "expect": {
+        "accept": false,
+        "reason": "slot"
+      }
+    },
+    {
+      "name": "order_secret_first__g5_c7_cd9_s1",
+      "comment": "several mismatches: reason reports the first check (g, c, c_d, s)",
+      "input": {
+        "state": {
+          "interval": 86400,
+          "soft_expiry": 259200,
+          "g": 1,
+          "g_rotated_at": 0,
+          "g_grace": 0,
+          "c": 2,
+          "c_changed_at": 0,
+          "c_grace": 0,
+          "c_d": 3,
+          "c_d_changed_at": 0,
+          "c_d_grace": 0,
+          "now": 1765411200
+        },
+        "tuple": {
+          "g": 5,
+          "c": 7,
+          "c_d": 9,
+          "s": 1
+        }
+      },
+      "expect": {
+        "accept": false,
+        "reason": "secret_gen"
+      }
+    },
+    {
+      "name": "order_cred_before_slot_gen__g1_c7_cd9_s1",
+      "comment": "c, c_d and s all wrong",
+      "input": {
+        "state": {
+          "interval": 86400,
+          "soft_expiry": 259200,
+          "g": 1,
+          "g_rotated_at": 0,
+          "g_grace": 0,
+          "c": 2,
+          "c_changed_at": 0,
+          "c_grace": 0,
+          "c_d": 3,
+          "c_d_changed_at": 0,
+          "c_d_grace": 0,
+          "now": 1765411200
+        },
+        "tuple": {
+          "g": 1,
+          "c": 7,
+          "c_d": 9,
+          "s": 1
+        }
+      },
+      "expect": {
+        "accept": false,
+        "reason": "cred_gen"
+      }
+    },
+    {
+      "name": "order_slot_gen_before_slot__g1_c2_cd9_s1",
+      "comment": "c_d and s both wrong",
+      "input": {
+        "state": {
+          "interval": 86400,
+          "soft_expiry": 259200,
+          "g": 1,
+          "g_rotated_at": 0,
+          "g_grace": 0,
+          "c": 2,
+          "c_changed_at": 0,
+          "c_grace": 0,
+          "c_d": 3,
+          "c_d_changed_at": 0,
+          "c_d_grace": 0,
+          "now": 1765411200
+        },
+        "tuple": {
+          "g": 1,
+          "c": 2,
+          "c_d": 9,
+          "s": 1
+        }
+      },
+      "expect": {
+        "accept": false,
+        "reason": "slot_gen"
+      }
+    }
+  ]
+}

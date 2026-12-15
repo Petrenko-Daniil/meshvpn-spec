@@ -1,0 +1,234 @@
+{
+  "suite": "creds/awg_address",
+  "version": 1,
+  "spec": "docs/CONTROL_PLANE.md §5.1a",
+  "generator": "spec/vectors/creds/gen_reference.py",
+  "description": "AWG address allocation by the author of a grant (ADR-0018, ADR-0030): candidate k from SHA-256(lp(label)||lp(uid)||u64(d)||u64(c_d)||u64(k)); IPv4 takes the first k that is neither reserved nor in taken_ipv4 (the author's own view), and is then pinned in the log as AwgLease. IPv6 stays computed: first k with a non-reserved iid, no collision check.",
+  "cases": [
+    {
+      "name": "single_peer",
+      "comment": "empty pool: k = 0",
+      "input": {
+        "ipv4_prefix": "10.77.0.0/16",
+        "ipv6_prefix": "fd6d:6573:6876::/64",
+        "taken_ipv4": [],
+        "peer": {
+          "uid": "57e480785cc1183334e32dd14f514b68",
+          "d": 0,
+          "c_d": 0
+        }
+      },
+      "expect": {
+        "ipv4": "10.77.58.80",
+        "ipv4_counter": 0,
+        "ipv6": "fd6d:6573:6876:0:7824:760:3a78:5158",
+        "ipv6_counter": 0
+      }
+    },
+    {
+      "name": "grace_new_peer",
+      "comment": "c_d+1 for the same (uid, d) while c_d still holds its address",
+      "input": {
+        "ipv4_prefix": "10.77.0.0/16",
+        "ipv6_prefix": "fd6d:6573:6876::/64",
+        "taken_ipv4": [
+          "10.77.58.80"
+        ],
+        "peer": {
+          "uid": "57e480785cc1183334e32dd14f514b68",
+          "d": 0,
+          "c_d": 1
+        }
+      },
+      "expect": {
+        "ipv4": "10.77.89.193",
+        "ipv4_counter": 0,
+        "ipv6": "fd6d:6573:6876:0:3f1b:5899:ef6d:499f",
+        "ipv6_counter": 0
+      }
+    },
+    {
+      "name": "second_slot_same_user",
+      "comment": "slot d=1 of the same uid while d=0 holds its address",
+      "input": {
+        "ipv4_prefix": "10.77.0.0/16",
+        "ipv6_prefix": "fd6d:6573:6876::/64",
+        "taken_ipv4": [
+          "10.77.58.80"
+        ],
+        "peer": {
+          "uid": "57e480785cc1183334e32dd14f514b68",
+          "d": 1,
+          "c_d": 0
+        }
+      },
+      "expect": {
+        "ipv4": "10.77.69.59",
+        "ipv4_counter": 0,
+        "ipv6": "fd6d:6573:6876:0:d989:4d3e:46c2:e613",
+        "ipv6_counter": 0
+      }
+    },
+    {
+      "name": "slot_collision_same_user",
+      "comment": "two slots of the same uid collide at k=0; second takes k=1",
+      "input": {
+        "ipv4_prefix": "10.77.0.0/16",
+        "ipv6_prefix": "fd6d:6573:6876::/64",
+        "taken_ipv4": [
+          "10.77.45.110"
+        ],
+        "peer": {
+          "uid": "57e480785cc1183334e32dd14f514b68",
+          "d": 579,
+          "c_d": 0
+        }
+      },
+      "expect": {
+        "ipv4": "10.77.48.15",
+        "ipv4_counter": 1,
+        "ipv6": "fd6d:6573:6876:0:6892:626f:bb5e:b989",
+        "ipv6_counter": 0
+      }
+    },
+    {
+      "name": "collision_late_smaller_uid",
+      "comment": "both uids hash to the same IPv4 at k=0; the larger uid came first and keeps it, the smaller one takes the next free k (the pre-ADR-0018 rule displaced the earlier peer)",
+      "input": {
+        "ipv4_prefix": "10.77.0.0/16",
+        "ipv6_prefix": "fd6d:6573:6876::/64",
+        "taken_ipv4": [
+          "10.77.131.70"
+        ],
+        "peer": {
+          "uid": "a0a1000000000000000000000000011f",
+          "d": 0,
+          "c_d": 0
+        }
+      },
+      "expect": {
+        "ipv4": "10.77.173.142",
+        "ipv4_counter": 1,
+        "ipv6": "fd6d:6573:6876:0:7780:83ca:73b8:e9fa",
+        "ipv6_counter": 0
+      }
+    },
+    {
+      "name": "collision_late_larger_uid",
+      "comment": "same pair, the smaller uid came first",
+      "input": {
+        "ipv4_prefix": "10.77.0.0/16",
+        "ipv6_prefix": "fd6d:6573:6876::/64",
+        "taken_ipv4": [
+          "10.77.131.70"
+        ],
+        "peer": {
+          "uid": "a0a10000000000000000000000000244",
+          "d": 0,
+          "c_d": 0
+        }
+      },
+      "expect": {
+        "ipv4": "10.77.44.233",
+        "ipv4_counter": 1,
+        "ipv6": "fd6d:6573:6876:0:5de5:c5bb:fef5:9b9c",
+        "ipv6_counter": 0
+      }
+    },
+    {
+      "name": "reserved_host_v4",
+      "comment": "k=0 lands on a reserved host (.0.0, .0.1 or .255.255), retry",
+      "input": {
+        "ipv4_prefix": "10.77.0.0/16",
+        "ipv6_prefix": "fd6d:6573:6876::/64",
+        "taken_ipv4": [],
+        "peer": {
+          "uid": "a0a100000000000000000000000061ec",
+          "d": 0,
+          "c_d": 0
+        }
+      },
+      "expect": {
+        "ipv4": "10.77.130.5",
+        "ipv4_counter": 1,
+        "ipv6": "fd6d:6573:6876:0:3e7b:45fd:e2e2:22e2",
+        "ipv6_counter": 0
+      }
+    },
+    {
+      "name": "no_cascade",
+      "comment": "A and C hold their k=0 addresses; B's k=0 is A's and k=1 is C's, so B takes k=2; nobody else moves (the old rule cascaded C)",
+      "input": {
+        "ipv4_prefix": "10.77.0.0/16",
+        "ipv6_prefix": "fd6d:6573:6876::/64",
+        "taken_ipv4": [
+          "10.77.0.54",
+          "10.77.196.27"
+        ],
+        "peer": {
+          "uid": "a0a100000000000000000000000026eb",
+          "d": 0,
+          "c_d": 0
+        }
+      },
+      "expect": {
+        "ipv4": "10.77.133.210",
+        "ipv4_counter": 2,
+        "ipv6": "fd6d:6573:6876:0:9709:92c8:a22c:f862",
+        "ipv6_counter": 0
+      }
+    },
+    {
+      "name": "ipv4_prefix_not_16",
+      "input": {
+        "ipv4_prefix": "10.77.0.0/24",
+        "ipv6_prefix": "fd6d:6573:6876::/64",
+        "taken_ipv4": [],
+        "peer": {
+          "uid": "57e480785cc1183334e32dd14f514b68",
+          "d": 0,
+          "c_d": 0
+        }
+      },
+      "expect": {
+        "error": "bad_prefix"
+      }
+    },
+    {
+      "name": "taken_outside_pool",
+      "comment": "taken addresses must lie in the pool",
+      "input": {
+        "ipv4_prefix": "10.77.0.0/16",
+        "ipv6_prefix": "fd6d:6573:6876::/64",
+        "taken_ipv4": [
+          "10.78.0.5"
+        ],
+        "peer": {
+          "uid": "57e480785cc1183334e32dd14f514b68",
+          "d": 0,
+          "c_d": 0
+        }
+      },
+      "expect": {
+        "error": "bad_addr"
+      }
+    },
+    {
+      "name": "slot_overflow",
+      "comment": "slot index d > 2^63-1 is rejected",
+      "input": {
+        "ipv4_prefix": "10.77.0.0/16",
+        "ipv6_prefix": "fd6d:6573:6876::/64",
+        "taken_ipv4": [],
+        "peer": {
+          "uid": "57e480785cc1183334e32dd14f514b68",
+          "d": 9223372036854775808,
+          "c_d": 0
+        }
+      },
+      "expect": {
+        "error": "bad_integer"
+      }
+    }
+  ]
+}

@@ -1,0 +1,4 @@
+{"ts":"2026-12-15T10:00:00.000Z","seq":1,"session_id":"10000000000000000000000000000001","proc_id":2101,"kind":"session.up","v":1,"mode":"tun","paths":["p1"]}
+{"ts":"2026-12-15T10:01:00.000Z","seq":2,"session_id":"10000000000000000000000000000001","proc_id":2101,"kind":"session.down","reason":"signal","detail":"SIGTERM"}
+{"ts":"2026-12-15T10:11:00.000Z","seq":1,"session_id":"10000000000000000000000000000002","proc_id":2102,"kind":"session.up","v":1,"mode":"tun","paths":["p1"]}
+{"ts":"2026-12-15T10:12:00.000Z","seq":2,"session_id":"10000000000000000000000000000002","proc_id":2102,"kind":"session.down","reason":"signal","detail":"SIGTERM"}

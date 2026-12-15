@@ -1,0 +1,6 @@
+{"ts":"2026-12-15T10:00:00.000Z","seq":1,"session_id":"10000000000000000000000000000001","proc_id":2001,"kind":"session.up","v":1,"mode":"tun","paths":["p1","p2"]}
+{"ts":"2026-12-15T10:01:00.000Z","seq":2,"session_id":"10000000000000000000000000000001","proc_id":2001,"kind":"path.snapshot","paths":[{"id":"p1","state":"healthy","rtt_ms":38,"cost_ms":38,"verified":true},{"id":"p2","state":"healthy","rtt_ms":62,"cost_ms":62,"verified":true}]}
+{"ts":"2026-12-15T10:02:00.000Z","seq":3,"session_id":"10000000000000000000000000000001","proc_id":2010,"kind":"session.down","reason":"user"}
+{"ts":"2026-12-15T10:30:00.000Z","seq":1,"session_id":"10000000000000000000000000000002","proc_id":2050,"kind":"session.up","v":1,"mode":"tun","paths":["p1","p2"]}
+{"ts":"2026-12-15T10:31:00.000Z","seq":2,"session_id":"10000000000000000000000000000002","proc_id":2050,"kind":"path.snapshot","paths":[{"id":"p1","state":"healthy","rtt_ms":40,"cost_ms":40,"verified":true},{"id":"p2","state":"healthy","rtt_ms":64,"cost_ms":64,"verified":true}]}
+{"ts":"2026-12-15T10:32:00.000Z","seq":3,"session_id":"10000000000000000000000000000002","proc_id":2050,"kind":"session.down","reason":"signal","detail":"SIGTERM"}

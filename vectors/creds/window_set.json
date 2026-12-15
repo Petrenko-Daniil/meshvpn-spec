@@ -1,0 +1,1298 @@
+{
+  "suite": "creds/window_set",
+  "version": 1,
+  "spec": "docs/CONTROL_PLANE.md §5.1a",
+  "generator": "spec/vectors/creds/gen_reference.py",
+  "description": "installed_set(state, now, protocol): sorted (g, c, c_d, s) tuples the node pre-installs into the engine for one device slot, and next_change_at, the earliest time > now at which the set changes without new ops (null: never). For awg the timer slot is not used (s = 0) and g_grace / c_grace are not honoured (G = {g}, C = {c}): only c_d_grace adds a second peer, because the AWG address depends on (uid_N, d, c_d) only. For other protocols membership equals the window.json predicate.",
+  "cases": [
+    {
+      "name": "event_vless",
+      "comment": "no timer, no grace: one entry",
+      "input": {
+        "state": {
+          "interval": 0,
+          "soft_expiry": 259200,
+          "g": 1,
+          "g_rotated_at": 0,
+          "g_grace": 0,
+          "c": 2,
+          "c_changed_at": 0,
+          "c_grace": 0,
+          "c_d": 3,
+          "c_d_changed_at": 0,
+          "c_d_grace": 0,
+          "now": 1765411200
+        },
+        "protocol": "vless"
+      },
+      "expect": {
+        "tuples": [
+          [
+            1,
+            2,
+            3,
+            0
+          ]
+        ],
+        "count": 1,
+        "next_change_at": null
+      }
+    },
+    {
+      "name": "timer_daily_vless",
+      "comment": "W = 3: slots now_slot-3 .. now_slot+1 (W+2 = 5 entries); next change at the next slot boundary",
+      "input": {
+        "state": {
+          "interval": 86400,
+          "soft_expiry": 259200,
+          "g": 1,
+          "g_rotated_at": 0,
+          "g_grace": 0,
+          "c": 2,
+          "c_changed_at": 0,
+          "c_grace": 0,
+          "c_d": 3,
+          "c_d_changed_at": 0,
+          "c_d_grace": 0,
+          "now": 1765454400
+        },
+        "protocol": "vless"
+      },
+      "expect": {
+        "tuples": [
+          [
+            1,
+            2,
+            3,
+            20430
+          ],
+          [
+            1,
+            2,
+            3,
+            20431
+          ],
+          [
+            1,
+            2,
+            3,
+            20432
+          ],
+          [
+            1,
+            2,
+            3,
+            20433
+          ],
+          [
+            1,
+            2,
+            3,
+            20434
+          ]
+        ],
+        "count": 5,
+        "next_change_at": 1765497600
+      }
+    },
+    {
+      "name": "timer_daily_ss2022",
+      "comment": "same window for every Xray/meshbox protocol",
+      "input": {
+        "state": {
+          "interval": 86400,
+          "soft_expiry": 259200,
+          "g": 1,
+          "g_rotated_at": 0,
+          "g_grace": 0,
+          "c": 2,
+          "c_changed_at": 0,
+          "c_grace": 0,
+          "c_d": 3,
+          "c_d_changed_at": 0,
+          "c_d_grace": 0,
+          "now": 1765454400
+        },
+        "protocol": "ss2022"
+      },
+      "expect": {
+        "tuples": [
+          [
+            1,
+            2,
+            3,
+            20430
+          ],
+          [
+            1,
+            2,
+            3,
+            20431
+          ],
+          [
+            1,
+            2,
+            3,
+            20432
+          ],
+          [
+            1,
+            2,
+            3,
+            20433
+          ],
+          [
+            1,
+            2,
+            3,
+            20434
+          ]
+        ],
+        "count": 5,
+        "next_change_at": 1765497600
+      }
+    },
+    {
+      "name": "timer_daily_awg",
+      "comment": "timer tariff: AWG ignores the timer slot, s = 0 only, never changes on slot boundaries",
+      "input": {
+        "state": {
+          "interval": 86400,
+          "soft_expiry": 259200,
+          "g": 1,
+          "g_rotated_at": 0,
+          "g_grace": 0,
+          "c": 2,
+          "c_changed_at": 0,
+          "c_grace": 0,
+          "c_d": 3,
+          "c_d_changed_at": 0,
+          "c_d_grace": 0,
+          "now": 1765454400
+        },
+        "protocol": "awg"
+      },
+      "expect": {
+        "tuples": [
+          [
+            1,
+            2,
+            3,
+            0
+          ]
+        ],
+        "count": 1,
+        "next_change_at": null
+      }
+    },
+    {
+      "name": "timer_awg_cd_grace",
+      "comment": "AWG with a timer tariff during c_d_grace: two peers (c_d-1, c_d), s = 0; next change when c_d_grace ends",
+      "input": {
+        "state": {
+          "interval": 86400,
+          "soft_expiry": 259200,
+          "g": 1,
+          "g_rotated_at": 0,
+          "g_grace": 0,
+          "c": 2,
+          "c_changed_at": 0,
+          "c_grace": 0,
+          "c_d": 3,
+          "c_d_changed_at": 1765411200,
+          "c_d_grace": 64800,
+          "now": 1765454400
+        },
+        "protocol": "awg"
+      },
+      "expect": {
+        "tuples": [
+          [
+            1,
+            2,
+            2,
+            0
+          ],
+          [
+            1,
+            2,
+            3,
+            0
+          ]
+        ],
+        "count": 2,
+        "next_change_at": 1765476000
+      }
+    },
+    {
+      "name": "cd_grace_vless",
+      "comment": "per-slot grace without timer: two tuples (c_d-1, c_d)",
+      "input": {
+        "state": {
+          "interval": 0,
+          "soft_expiry": 259200,
+          "g": 1,
+          "g_rotated_at": 0,
+          "g_grace": 0,
+          "c": 2,
+          "c_changed_at": 0,
+          "c_grace": 0,
+          "c_d": 3,
+          "c_d_changed_at": 1765411200,
+          "c_d_grace": 64800,
+          "now": 1765454400
+        },
+        "protocol": "vless"
+      },
+      "expect": {
+        "tuples": [
+          [
+            1,
+            2,
+            2,
+            0
+          ],
+          [
+            1,
+            2,
+            3,
+            0
+          ]
+        ],
+        "count": 2,
+        "next_change_at": 1765476000
+      }
+    },
+    {
+      "name": "overlap_g_c_grace_vless",
+      "comment": "g_grace and c_grace overlap with a daily timer: 2 x 2 x 1 x (W+2) = 20 entries; next change when c_grace ends (before the slot boundary)",
+      "input": {
+        "state": {
+          "interval": 86400,
+          "soft_expiry": 259200,
+          "g": 1,
+          "g_rotated_at": 1765411200,
+          "g_grace": 172800,
+          "c": 2,
+          "c_changed_at": 1765414800,
+          "c_grace": 46800,
+          "c_d": 3,
+          "c_d_changed_at": 0,
+          "c_d_grace": 0,
+          "now": 1765454400
+        },
+        "protocol": "vless"
+      },
+      "expect": {
+        "tuples": [
+          [
+            0,
+            1,
+            3,
+            20430
+          ],
+          [
+            0,
+            1,
+            3,
+            20431
+          ],
+          [
+            0,
+            1,
+            3,
+            20432
+          ],
+          [
+            0,
+            1,
+            3,
+            20433
+          ],
+          [
+            0,
+            1,
+            3,
+            20434
+          ],
+          [
+            0,
+            2,
+            3,
+            20430
+          ],
+          [
+            0,
+            2,
+            3,
+            20431
+          ],
+          [
+            0,
+            2,
+            3,
+            20432
+          ],
+          [
+            0,
+            2,
+            3,
+            20433
+          ],
+          [
+            0,
+            2,
+            3,
+            20434
+          ],
+          [
+            1,
+            1,
+            3,
+            20430
+          ],
+          [
+            1,
+            1,
+            3,
+            20431
+          ],
+          [
+            1,
+            1,
+            3,
+            20432
+          ],
+          [
+            1,
+            1,
+            3,
+            20433
+          ],
+          [
+            1,
+            1,
+            3,
+            20434
+          ],
+          [
+            1,
+            2,
+            3,
+            20430
+          ],
+          [
+            1,
+            2,
+            3,
+            20431
+          ],
+          [
+            1,
+            2,
+            3,
+            20432
+          ],
+          [
+            1,
+            2,
+            3,
+            20433
+          ],
+          [
+            1,
+            2,
+            3,
+            20434
+          ]
+        ],
+        "count": 20,
+        "next_change_at": 1765461600
+      }
+    },
+    {
+      "name": "overlap_triple_grace_vless",
+      "comment": "g_grace, c_grace and c_d_grace all overlap with a daily timer: 2 x 2 x 2 x (W+2) = 40 entries; next change when c_d_grace ends",
+      "input": {
+        "state": {
+          "interval": 86400,
+          "soft_expiry": 259200,
+          "g": 1,
+          "g_rotated_at": 1765411200,
+          "g_grace": 172800,
+          "c": 2,
+          "c_changed_at": 1765414800,
+          "c_grace": 46800,
+          "c_d": 3,
+          "c_d_changed_at": 1765418400,
+          "c_d_grace": 39600,
+          "now": 1765454400
+        },
+        "protocol": "vless"
+      },
+      "expect": {
+        "tuples": [
+          [
+            0,
+            1,
+            2,
+            20430
+          ],
+          [
+            0,
+            1,
+            2,
+            20431
+          ],
+          [
+            0,
+            1,
+            2,
+            20432
+          ],
+          [
+            0,
+            1,
+            2,
+            20433
+          ],
+          [
+            0,
+            1,
+            2,
+            20434
+          ],
+          [
+            0,
+            1,
+            3,
+            20430
+          ],
+          [
+            0,
+            1,
+            3,
+            20431
+          ],
+          [
+            0,
+            1,
+            3,
+            20432
+          ],
+          [
+            0,
+            1,
+            3,
+            20433
+          ],
+          [
+            0,
+            1,
+            3,
+            20434
+          ],
+          [
+            0,
+            2,
+            2,
+            20430
+          ],
+          [
+            0,
+            2,
+            2,
+            20431
+          ],
+          [
+            0,
+            2,
+            2,
+            20432
+          ],
+          [
+            0,
+            2,
+            2,
+            20433
+          ],
+          [
+            0,
+            2,
+            2,
+            20434
+          ],
+          [
+            0,
+            2,
+            3,
+            20430
+          ],
+          [
+            0,
+            2,
+            3,
+            20431
+          ],
+          [
+            0,
+            2,
+            3,
+            20432
+          ],
+          [
+            0,
+            2,
+            3,
+            20433
+          ],
+          [
+            0,
+            2,
+            3,
+            20434
+          ],
+          [
+            1,
+            1,
+            2,
+            20430
+          ],
+          [
+            1,
+            1,
+            2,
+            20431
+          ],
+          [
+            1,
+            1,
+            2,
+            20432
+          ],
+          [
+            1,
+            1,
+            2,
+            20433
+          ],
+          [
+            1,
+            1,
+            2,
+            20434
+          ],
+          [
+            1,
+            1,
+            3,
+            20430
+          ],
+          [
+            1,
+            1,
+            3,
+            20431
+          ],
+          [
+            1,
+            1,
+            3,
+            20432
+          ],
+          [
+            1,
+            1,
+            3,
+            20433
+          ],
+          [
+            1,
+            1,
+            3,
+            20434
+          ],
+          [
+            1,
+            2,
+            2,
+            20430
+          ],
+          [
+            1,
+            2,
+            2,
+            20431
+          ],
+          [
+            1,
+            2,
+            2,
+            20432
+          ],
+          [
+            1,
+            2,
+            2,
+            20433
+          ],
+          [
+            1,
+            2,
+            2,
+            20434
+          ],
+          [
+            1,
+            2,
+            3,
+            20430
+          ],
+          [
+            1,
+            2,
+            3,
+            20431
+          ],
+          [
+            1,
+            2,
+            3,
+            20432
+          ],
+          [
+            1,
+            2,
+            3,
+            20433
+          ],
+          [
+            1,
+            2,
+            3,
+            20434
+          ]
+        ],
+        "count": 40,
+        "next_change_at": 1765458000
+      }
+    },
+    {
+      "name": "overlap_triple_grace_awg",
+      "comment": "same triple overlap for AWG: g_grace and c_grace are not honoured (G = {g}, C = {c}), only c_d_grace: 1 x 1 x 2 x 1 = 2 entries; next change when c_d_grace ends",
+      "input": {
+        "state": {
+          "interval": 86400,
+          "soft_expiry": 259200,
+          "g": 1,
+          "g_rotated_at": 1765411200,
+          "g_grace": 172800,
+          "c": 2,
+          "c_changed_at": 1765414800,
+          "c_grace": 46800,
+          "c_d": 3,
+          "c_d_changed_at": 1765418400,
+          "c_d_grace": 39600,
+          "now": 1765454400
+        },
+        "protocol": "awg"
+      },
+      "expect": {
+        "tuples": [
+          [
+            1,
+            2,
+            2,
+            0
+          ],
+          [
+            1,
+            2,
+            3,
+            0
+          ]
+        ],
+        "count": 2,
+        "next_change_at": 1765458000
+      }
+    },
+    {
+      "name": "g_grace_vless",
+      "comment": "g_grace without timer: two tuples (g-1, g); next change when g_grace ends",
+      "input": {
+        "state": {
+          "interval": 0,
+          "soft_expiry": 259200,
+          "g": 1,
+          "g_rotated_at": 1765411200,
+          "g_grace": 172800,
+          "c": 2,
+          "c_changed_at": 0,
+          "c_grace": 0,
+          "c_d": 3,
+          "c_d_changed_at": 0,
+          "c_d_grace": 0,
+          "now": 1765454400
+        },
+        "protocol": "vless"
+      },
+      "expect": {
+        "tuples": [
+          [
+            0,
+            2,
+            3,
+            0
+          ],
+          [
+            1,
+            2,
+            3,
+            0
+          ]
+        ],
+        "count": 2,
+        "next_change_at": 1765584000
+      }
+    },
+    {
+      "name": "g_grace_awg",
+      "comment": "AWG during g_grace: only the current g is installed (the g-1 peer would share the tunnel address); the set never changes without new ops",
+      "input": {
+        "state": {
+          "interval": 0,
+          "soft_expiry": 259200,
+          "g": 1,
+          "g_rotated_at": 1765411200,
+          "g_grace": 172800,
+          "c": 2,
+          "c_changed_at": 0,
+          "c_grace": 0,
+          "c_d": 3,
+          "c_d_changed_at": 0,
+          "c_d_grace": 0,
+          "now": 1765454400
+        },
+        "protocol": "awg"
+      },
+      "expect": {
+        "tuples": [
+          [
+            1,
+            2,
+            3,
+            0
+          ]
+        ],
+        "count": 1,
+        "next_change_at": null
+      }
+    },
+    {
+      "name": "g_grace_awg_timer",
+      "comment": "AWG during g_grace with a daily timer: still one entry (g, c, c_d, 0)",
+      "input": {
+        "state": {
+          "interval": 86400,
+          "soft_expiry": 259200,
+          "g": 1,
+          "g_rotated_at": 1765411200,
+          "g_grace": 172800,
+          "c": 2,
+          "c_changed_at": 0,
+          "c_grace": 0,
+          "c_d": 3,
+          "c_d_changed_at": 0,
+          "c_d_grace": 0,
+          "now": 1765454400
+        },
+        "protocol": "awg"
+      },
+      "expect": {
+        "tuples": [
+          [
+            1,
+            2,
+            3,
+            0
+          ]
+        ],
+        "count": 1,
+        "next_change_at": null
+      }
+    },
+    {
+      "name": "c_grace_awg",
+      "comment": "AWG during c_grace: only the current c is installed",
+      "input": {
+        "state": {
+          "interval": 0,
+          "soft_expiry": 259200,
+          "g": 1,
+          "g_rotated_at": 0,
+          "g_grace": 0,
+          "c": 2,
+          "c_changed_at": 1765411200,
+          "c_grace": 86400,
+          "c_d": 3,
+          "c_d_changed_at": 0,
+          "c_d_grace": 0,
+          "now": 1765454400
+        },
+        "protocol": "awg"
+      },
+      "expect": {
+        "tuples": [
+          [
+            1,
+            2,
+            3,
+            0
+          ]
+        ],
+        "count": 1,
+        "next_change_at": null
+      }
+    },
+    {
+      "name": "g_c_grace_awg_cd_grace",
+      "comment": "AWG with g_grace, c_grace and c_d_grace open: two peers (c_d-1, c_d) of the current g and c; next change when c_d_grace ends",
+      "input": {
+        "state": {
+          "interval": 86400,
+          "soft_expiry": 259200,
+          "g": 1,
+          "g_rotated_at": 1765411200,
+          "g_grace": 172800,
+          "c": 2,
+          "c_changed_at": 1765414800,
+          "c_grace": 46800,
+          "c_d": 3,
+          "c_d_changed_at": 1765418400,
+          "c_d_grace": 259200,
+          "now": 1765454400
+        },
+        "protocol": "awg"
+      },
+      "expect": {
+        "tuples": [
+          [
+            1,
+            2,
+            2,
+            0
+          ],
+          [
+            1,
+            2,
+            3,
+            0
+          ]
+        ],
+        "count": 2,
+        "next_change_at": 1765677600
+      }
+    },
+    {
+      "name": "overlap_g_c_grace_vless_later",
+      "comment": "after c_grace ended: 2 x 1 x 1 x 5 entries; next change at the slot boundary",
+      "input": {
+        "state": {
+          "interval": 86400,
+          "soft_expiry": 259200,
+          "g": 1,
+          "g_rotated_at": 1765411200,
+          "g_grace": 172800,
+          "c": 2,
+          "c_changed_at": 1765414800,
+          "c_grace": 46800,
+          "c_d": 3,
+          "c_d_changed_at": 0,
+          "c_d_grace": 0,
+          "now": 1765461600
+        },
+        "protocol": "vless"
+      },
+      "expect": {
+        "tuples": [
+          [
+            0,
+            2,
+            3,
+            20430
+          ],
+          [
+            0,
+            2,
+            3,
+            20431
+          ],
+          [
+            0,
+            2,
+            3,
+            20432
+          ],
+          [
+            0,
+            2,
+            3,
+            20433
+          ],
+          [
+            0,
+            2,
+            3,
+            20434
+          ],
+          [
+            1,
+            2,
+            3,
+            20430
+          ],
+          [
+            1,
+            2,
+            3,
+            20431
+          ],
+          [
+            1,
+            2,
+            3,
+            20432
+          ],
+          [
+            1,
+            2,
+            3,
+            20433
+          ],
+          [
+            1,
+            2,
+            3,
+            20434
+          ]
+        ],
+        "count": 10,
+        "next_change_at": 1765497600
+      }
+    },
+    {
+      "name": "g_grace_end_exclusive",
+      "comment": "now == g_rotated_at + g_grace: g-1 is already removed",
+      "input": {
+        "state": {
+          "interval": 0,
+          "soft_expiry": 259200,
+          "g": 1,
+          "g_rotated_at": 1765407600,
+          "g_grace": 3600,
+          "c": 2,
+          "c_changed_at": 0,
+          "c_grace": 0,
+          "c_d": 3,
+          "c_d_changed_at": 0,
+          "c_d_grace": 0,
+          "now": 1765411200
+        },
+        "protocol": "trojan"
+      },
+      "expect": {
+        "tuples": [
+          [
+            1,
+            2,
+            3,
+            0
+          ]
+        ],
+        "count": 1,
+        "next_change_at": null
+      }
+    },
+    {
+      "name": "g_zero_no_previous",
+      "comment": "g = 0 has no g-1 even with an open grace",
+      "input": {
+        "state": {
+          "interval": 0,
+          "soft_expiry": 259200,
+          "g": 0,
+          "g_rotated_at": 1765411200,
+          "g_grace": 86400,
+          "c": 2,
+          "c_changed_at": 0,
+          "c_grace": 0,
+          "c_d": 3,
+          "c_d_changed_at": 0,
+          "c_d_grace": 0,
+          "now": 1765411200
+        },
+        "protocol": "vless"
+      },
+      "expect": {
+        "tuples": [
+          [
+            0,
+            2,
+            3,
+            0
+          ]
+        ],
+        "count": 1,
+        "next_change_at": null
+      }
+    },
+    {
+      "name": "cd_zero_no_previous",
+      "comment": "c_d = 0 has no c_d-1 even with an open grace",
+      "input": {
+        "state": {
+          "interval": 0,
+          "soft_expiry": 259200,
+          "g": 1,
+          "g_rotated_at": 0,
+          "g_grace": 0,
+          "c": 2,
+          "c_changed_at": 0,
+          "c_grace": 0,
+          "c_d": 0,
+          "c_d_changed_at": 1765411200,
+          "c_d_grace": 86400,
+          "now": 1765411200
+        },
+        "protocol": "vless"
+      },
+      "expect": {
+        "tuples": [
+          [
+            1,
+            2,
+            0,
+            0
+          ]
+        ],
+        "count": 1,
+        "next_change_at": null
+      }
+    },
+    {
+      "name": "c_grace_zero_leak",
+      "comment": "grace 0 (leak): c-1 never installed",
+      "input": {
+        "state": {
+          "interval": 0,
+          "soft_expiry": 259200,
+          "g": 1,
+          "g_rotated_at": 0,
+          "g_grace": 0,
+          "c": 2,
+          "c_changed_at": 1765411200,
+          "c_grace": 0,
+          "c_d": 3,
+          "c_d_changed_at": 0,
+          "c_d_grace": 0,
+          "now": 1765411200
+        },
+        "protocol": "vless"
+      },
+      "expect": {
+        "tuples": [
+          [
+            1,
+            2,
+            3,
+            0
+          ]
+        ],
+        "count": 1,
+        "next_change_at": null
+      }
+    },
+    {
+      "name": "timer_w_ceil",
+      "comment": "soft_expiry 73h, interval 24h: W = 4, 6 entries",
+      "input": {
+        "state": {
+          "interval": 86400,
+          "soft_expiry": 262800,
+          "g": 1,
+          "g_rotated_at": 0,
+          "g_grace": 0,
+          "c": 2,
+          "c_changed_at": 0,
+          "c_grace": 0,
+          "c_d": 3,
+          "c_d_changed_at": 0,
+          "c_d_grace": 0,
+          "now": 1765411200
+        },
+        "protocol": "hysteria2"
+      },
+      "expect": {
+        "tuples": [
+          [
+            1,
+            2,
+            3,
+            20429
+          ],
+          [
+            1,
+            2,
+            3,
+            20430
+          ],
+          [
+            1,
+            2,
+            3,
+            20431
+          ],
+          [
+            1,
+            2,
+            3,
+            20432
+          ],
+          [
+            1,
+            2,
+            3,
+            20433
+          ],
+          [
+            1,
+            2,
+            3,
+            20434
+          ]
+        ],
+        "count": 6,
+        "next_change_at": 1765497600
+      }
+    },
+    {
+      "name": "timer_w_min_2",
+      "comment": "soft_expiry below interval: W = 2, 4 entries",
+      "input": {
+        "state": {
+          "interval": 86400,
+          "soft_expiry": 3600,
+          "g": 1,
+          "g_rotated_at": 0,
+          "g_grace": 0,
+          "c": 2,
+          "c_changed_at": 0,
+          "c_grace": 0,
+          "c_d": 3,
+          "c_d_changed_at": 0,
+          "c_d_grace": 0,
+          "now": 1765411200
+        },
+        "protocol": "naive"
+      },
+      "expect": {
+        "tuples": [
+          [
+            1,
+            2,
+            3,
+            20431
+          ],
+          [
+            1,
+            2,
+            3,
+            20432
+          ],
+          [
+            1,
+            2,
+            3,
+            20433
+          ],
+          [
+            1,
+            2,
+            3,
+            20434
+          ]
+        ],
+        "count": 4,
+        "next_change_at": 1765497600
+      }
+    },
+    {
+      "name": "timer_early_epoch",
+      "comment": "lower bound clamps at slot 0: slots 0..2",
+      "input": {
+        "state": {
+          "interval": 86400,
+          "soft_expiry": 259200,
+          "g": 1,
+          "g_rotated_at": 0,
+          "g_grace": 0,
+          "c": 2,
+          "c_changed_at": 0,
+          "c_grace": 0,
+          "c_d": 3,
+          "c_d_changed_at": 0,
+          "c_d_grace": 0,
+          "now": 86405
+        },
+        "protocol": "vmess"
+      },
+      "expect": {
+        "tuples": [
+          [
+            1,
+            2,
+            3,
+            0
+          ],
+          [
+            1,
+            2,
+            3,
+            1
+          ],
+          [
+            1,
+            2,
+            3,
+            2
+          ]
+        ],
+        "count": 3,
+        "next_change_at": 172800
+      }
+    },
+    {
+      "name": "unknown_protocol",
+      "input": {
+        "state": {
+          "interval": 0,
+          "soft_expiry": 259200,
+          "g": 1,
+          "g_rotated_at": 0,
+          "g_grace": 0,
+          "c": 2,
+          "c_changed_at": 0,
+          "c_grace": 0,
+          "c_d": 3,
+          "c_d_changed_at": 0,
+          "c_d_grace": 0,
+          "now": 1765411200
+        },
+        "protocol": "wireguard"
+      },
+      "expect": {
+        "error": "unknown_protocol"
+      }
+    }
+  ]
+}

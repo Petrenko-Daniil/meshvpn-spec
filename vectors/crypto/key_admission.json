@@ -1,0 +1,269 @@
+{
+  "suite": "crypto/key_admission",
+  "version": 1,
+  "spec": "docs/CONTROL_PLANE.md \u00a73.5 rule 6; ADR-0017",
+  "generator": "spec/vectors/crypto/gen_key_admission.py",
+  "description": "Admission of a declared Ed25519 public key (AddKey, node certificate, any certified role). Checks in order: length (bad_length), decodes to a curve point with lax ZIP 215 decoding (not_on_curve), re-encoding equals input (non_canonical), [8]P != identity (small_order). The first failing check gives the error code.",
+  "cases": [
+    {
+      "name": "small-order-0",
+      "comment": "canonical encoding of a point of order 4",
+      "input": {
+        "public_key": "0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "error": "small_order"
+      }
+    },
+    {
+      "name": "small-order-1",
+      "comment": "canonical encoding of a point of order 4",
+      "input": {
+        "public_key": "0000000000000000000000000000000000000000000000000000000000000080"
+      },
+      "expect": {
+        "error": "small_order"
+      }
+    },
+    {
+      "name": "small-order-2",
+      "comment": "canonical encoding of a point of order 1",
+      "input": {
+        "public_key": "0100000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "error": "small_order"
+      }
+    },
+    {
+      "name": "small-order-3",
+      "comment": "canonical encoding of a point of order 8",
+      "input": {
+        "public_key": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc05"
+      },
+      "expect": {
+        "error": "small_order"
+      }
+    },
+    {
+      "name": "small-order-4",
+      "comment": "canonical encoding of a point of order 8",
+      "input": {
+        "public_key": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc85"
+      },
+      "expect": {
+        "error": "small_order"
+      }
+    },
+    {
+      "name": "small-order-5",
+      "comment": "canonical encoding of a point of order 8",
+      "input": {
+        "public_key": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a"
+      },
+      "expect": {
+        "error": "small_order"
+      }
+    },
+    {
+      "name": "small-order-6",
+      "comment": "canonical encoding of a point of order 8",
+      "input": {
+        "public_key": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac03fa"
+      },
+      "expect": {
+        "error": "small_order"
+      }
+    },
+    {
+      "name": "small-order-7",
+      "comment": "canonical encoding of a point of order 2",
+      "input": {
+        "public_key": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f"
+      },
+      "expect": {
+        "error": "small_order"
+      }
+    },
+    {
+      "name": "non-canonical-y-eq-p",
+      "comment": "y = p, i.e. y = 0 unreduced (point of order 4)",
+      "input": {
+        "public_key": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f"
+      },
+      "expect": {
+        "error": "non_canonical"
+      }
+    },
+    {
+      "name": "non-canonical-y-eq-p-plus-1",
+      "comment": "y = p + 1, i.e. the identity with unreduced y",
+      "input": {
+        "public_key": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f"
+      },
+      "expect": {
+        "error": "non_canonical"
+      }
+    },
+    {
+      "name": "non-canonical-identity-neg-zero",
+      "comment": "identity (x = 0, y = 1) with the sign bit set (\"-0\")",
+      "input": {
+        "public_key": "0100000000000000000000000000000000000000000000000000000000000080"
+      },
+      "expect": {
+        "error": "non_canonical"
+      }
+    },
+    {
+      "name": "non-canonical-order2-neg-zero",
+      "comment": "(0, -1) with the sign bit set (\"-0\")",
+      "input": {
+        "public_key": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+      },
+      "expect": {
+        "error": "non_canonical"
+      }
+    },
+    {
+      "name": "non-canonical-y-eq-p-plus-3",
+      "comment": "y = p + 3 unreduced; the point is not of small order, so only canonicality rejects it",
+      "input": {
+        "public_key": "f0ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f"
+      },
+      "expect": {
+        "error": "non_canonical"
+      }
+    },
+    {
+      "name": "non-canonical-y-eq-p-plus-3-sign",
+      "comment": "y = p + 3 unreduced; the point is not of small order, so only canonicality rejects it",
+      "input": {
+        "public_key": "f0ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+      },
+      "expect": {
+        "error": "non_canonical"
+      }
+    },
+    {
+      "name": "non-canonical-y-eq-p-plus-4",
+      "comment": "y = p + 4 unreduced; the point is not of small order, so only canonicality rejects it",
+      "input": {
+        "public_key": "f1ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f"
+      },
+      "expect": {
+        "error": "non_canonical"
+      }
+    },
+    {
+      "name": "non-canonical-y-eq-p-plus-4-sign",
+      "comment": "y = p + 4 unreduced; the point is not of small order, so only canonicality rejects it",
+      "input": {
+        "public_key": "f1ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+      },
+      "expect": {
+        "error": "non_canonical"
+      }
+    },
+    {
+      "name": "not-on-curve-y-2",
+      "comment": "(y^2 - 1) / (d y^2 + 1) is not a square mod p",
+      "input": {
+        "public_key": "0200000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "error": "not_on_curve"
+      }
+    },
+    {
+      "name": "not-on-curve-y-7",
+      "comment": "(y^2 - 1) / (d y^2 + 1) is not a square mod p",
+      "input": {
+        "public_key": "0700000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "error": "not_on_curve"
+      }
+    },
+    {
+      "name": "not-on-curve-y-near-p",
+      "comment": "y = p - 2 with sign bit; not on the curve",
+      "input": {
+        "public_key": "ebffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+      },
+      "expect": {
+        "error": "not_on_curve"
+      }
+    },
+    {
+      "name": "rfc8032-test1",
+      "comment": "RFC 8032 section 7.1 public key",
+      "input": {
+        "public_key": "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a"
+      },
+      "expect": {
+        "admissible": true
+      }
+    },
+    {
+      "name": "rfc8032-test2",
+      "comment": "RFC 8032 section 7.1 public key",
+      "input": {
+        "public_key": "3d4017c3e843895a92b70aa74d1b7ebc9c982ccf2ec4968cc0cd55f12af4660c"
+      },
+      "expect": {
+        "admissible": true
+      }
+    },
+    {
+      "name": "rfc8032-test3",
+      "comment": "RFC 8032 section 7.1 public key",
+      "input": {
+        "public_key": "fc51cd8e6218a1a38da47ed00230f0580816ed13ba3303ac5deb911548908025"
+      },
+      "expect": {
+        "admissible": true
+      }
+    },
+    {
+      "name": "basepoint",
+      "comment": "the RFC 8032 base point B",
+      "input": {
+        "public_key": "5866666666666666666666666666666666666666666666666666666666666666"
+      },
+      "expect": {
+        "admissible": true
+      }
+    },
+    {
+      "name": "mixed-order",
+      "comment": "B + T8 (T8 of order 8): mixed order, [8]P != identity, admitted (ADR-0017: only small order is rejected)",
+      "input": {
+        "public_key": "98519eadf35b995233b51b5cd23e9cc5a28b639b5a4af0ec903cb960d81b7819"
+      },
+      "expect": {
+        "admissible": true
+      }
+    },
+    {
+      "name": "rfc8032-test1-plus-torsion",
+      "comment": "RFC 8032 test 1 key plus the order-2 point (0, -1): mixed order, admitted",
+      "input": {
+        "public_key": "16a567fe7d4ef5482ab4012c369bf8c5f11e8d0c2559dcda50fde59708f8aee5"
+      },
+      "expect": {
+        "admissible": true
+      }
+    },
+    {
+      "name": "too-short",
+      "comment": "31 bytes",
+      "input": {
+        "public_key": "00000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {
+        "error": "bad_length"
+      }
+    }
+  ]
+}

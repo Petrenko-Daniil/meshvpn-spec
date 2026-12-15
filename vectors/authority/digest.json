@@ -1,0 +1,478 @@
+{
+  "suite": "authority/digest",
+  "version": 1,
+  "spec": "spec/proto/authority/README.md; ADR-0016, ADR-0031",
+  "generator": "spec/vectors/authority/gen_reference.py",
+  "description": "Sync digest hashes (chain_tree_digest, copies_hash, ops_digest, bucket_hash, frontier_hash) and sub_secret[g] tokens. ops_digest/bucket_hash inputs list stored op copies as (op_hash, author signatures); copies of one op_hash merge, at most 4 smallest kept.",
+  "cases": [
+    {
+      "name": "chain-tree-single",
+      "comment": "chain_tree_digest for a single AUM",
+      "input": {
+        "kind": "chain_tree_digest",
+        "entries": [
+          {
+            "aum_hash": "30310106c33892d2ab3fb9832b46d6eb24329febbdd982dacb4d8d603d0f4ea6",
+            "sigs_hash": "0b2ce25205ca886eaeb5cc904529ecd702981b49336f5f7fe395d55b2d4bfdbe"
+          }
+        ]
+      },
+      "expect": {
+        "digest": "9195f255b007bae795dd0354475b1318e7aa0bc73d0e473d24caf2db12fb3eb6"
+      }
+    },
+    {
+      "name": "chain-tree-multi-order-independent",
+      "comment": "input order does not affect chain_tree_digest; normalized_sigs changes alter digest",
+      "input": {
+        "kind": "chain_tree_digest",
+        "entries": [
+          {
+            "aum_hash": "2472287a4af7bfd76fc3236c2c6db19a087abbe68e30102c5cebab4eedefbbc8",
+            "sigs_hash": "352d1cf0254aa7d6c9c1b721f69338940620ffb1898d37a33db215cde5bcf0fb"
+          },
+          {
+            "aum_hash": "30310106c33892d2ab3fb9832b46d6eb24329febbdd982dacb4d8d603d0f4ea6",
+            "sigs_hash": "0b2ce25205ca886eaeb5cc904529ecd702981b49336f5f7fe395d55b2d4bfdbe"
+          }
+        ]
+      },
+      "expect": {
+        "digest": "ded39e8e82fd47e70c52657e0d51cefc9f9f65291699a87b7bdd22b4a95591c0"
+      }
+    },
+    {
+      "name": "chain-tree-sig-merged",
+      "comment": "adding a recovery signature to an existing AUM changes sigs_hash and chain_tree_digest",
+      "input": {
+        "kind": "chain_tree_digest",
+        "entries": [
+          {
+            "aum_hash": "30310106c33892d2ab3fb9832b46d6eb24329febbdd982dacb4d8d603d0f4ea6",
+            "sigs_hash": "0b2ce25205ca886eaeb5cc904529ecd702981b49336f5f7fe395d55b2d4bfdbe"
+          },
+          {
+            "aum_hash": "2472287a4af7bfd76fc3236c2c6db19a087abbe68e30102c5cebab4eedefbbc8",
+            "sigs_hash": "7dcdfae2593bd96b5f1a6085e195b78bab24bf0ef08b6501ab8955ec190b4f26"
+          }
+        ]
+      },
+      "expect": {
+        "digest": "dd2f0ea1eefaff607b8c52a0d157f081c8ef7497090a04e9334ceb4bf0ad93ca"
+      }
+    },
+    {
+      "name": "copies-hash-single",
+      "comment": "copies_hash of an op with one stored copy (one author signature)",
+      "input": {
+        "kind": "copies_hash",
+        "sigs": [
+          "adf2058bc3bca500ca3587b4555e68dd6b8618eb1a6a7ec60a05d31c3b17be28ed07ee65939952a90f3e9ec4ae0bce104460f01c3c724bc99aa0bf883bbe3dbf"
+        ]
+      },
+      "expect": {
+        "digest": "02e997a7764d113a45673987d5d83a2af686715b4d0ddcfb361fd729461850ef"
+      }
+    },
+    {
+      "name": "copies-hash-two-copies",
+      "comment": "two copies with different author signatures; order-independent",
+      "input": {
+        "kind": "copies_hash",
+        "sigs": [
+          "2d0ae5908f3d1a529894b71353c97380e2a4658e059a3dd6661d06f44ecafd98c1db4ef2fdc46aa65fc503ed4b7a1d13ca3ce4a1b6cba213c60ad48a1f09bf23",
+          "adf2058bc3bca500ca3587b4555e68dd6b8618eb1a6a7ec60a05d31c3b17be28ed07ee65939952a90f3e9ec4ae0bce104460f01c3c724bc99aa0bf883bbe3dbf"
+        ]
+      },
+      "expect": {
+        "digest": "56d9bb73e388f7f39cd0a8671aa3de43e7950e5c09a60b778398210ea8199001"
+      }
+    },
+    {
+      "name": "ops-digest-copies-capped",
+      "comment": "six distinct copies of one op: only the 4 bytewise smallest signatures are stored and digested",
+      "input": {
+        "kind": "ops_digest",
+        "ops": [
+          {
+            "op_hash": "9f286938cbf5e8a4737ab202d995e4ac12098770842228ce825379be188cf93a",
+            "sigs": [
+              "951938f15d29fc988149d56e7028a18781c5e7d811f1eefcc1a70f700b95848dce065a794ecca5dcb3603d42a816093a6edc7eb9a0cfbf50c81284829fdd0cf5",
+              "120346cd0ec19bd1046b60dc4e729eaa89c80a24bda98404b5743c75bc47c1baff288a0e24c12c7763fcc356e2359fdb964724e13947c31e5d0f64c26b3d27ca",
+              "6488f62a625d15ade8864f1bde55780685aa37e3cda39e6d4b2f4c8f063886d38042a716128c4b550578a7c22d4d9e17bde3cb40551ba47bca68477854a83991",
+              "0f4e79f8ea3e15315faa1d43865ae4bab36a128330ae2c4d245c7b7e63dc91eef2d6b0fdf313255508e28f7d94d2dcf2c855112a8c73ccd671bed82bb66266bf",
+              "bfb21e9628f8046f0b17bd193ef071dd3355ff75d301634b96943c2a03e2767361aadb3309205c87b1772d16de1319931f9f4787d10474d7cce4bbf838c173ed",
+              "9b04e4ec418cff754c12bc234763bfc35e518eda7fb4a6d85765c2d4b32adc6f1cf8d1beecbd04fdcf305d934bd8a5b6b9bf1335541229b938667ceef1015c5d"
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "digest": "9b3bc243692626f9762df1c468242010af27595fe76c81da3ecf1b99d223f268",
+        "copies_hashes": {
+          "9f286938cbf5e8a4737ab202d995e4ac12098770842228ce825379be188cf93a": "36bc27f8abce95da417602ccf2a02c13d298e75dca697aae1e01e8e5e49cee6e"
+        }
+      }
+    },
+    {
+      "name": "ops-digest-empty",
+      "comment": "ops_digest for empty set (n = 0)",
+      "input": {
+        "kind": "ops_digest",
+        "ops": []
+      },
+      "expect": {
+        "digest": "1502bef51971bac3cb69d2314b8431585d2063615f21ab8549a2c997da0afa74",
+        "copies_hashes": {}
+      }
+    },
+    {
+      "name": "ops-digest-dedup-and-sort",
+      "comment": "ops_digest deduplicates copies, sorts by op_hash and hashes (op_hash, copies_hash)",
+      "input": {
+        "kind": "ops_digest",
+        "ops": [
+          {
+            "op_hash": "17241929915a8c5b65719d41869c2b96ddc996f5c58550fc10ebbf331ec248d2",
+            "sigs": [
+              "b7d2339a3ade11eea2f3cdd97036a83b2eb31c0f116eac52bac5515b72f6826cfdb124d36ce02fbc54c153c1ba2fdac39d16c13f41d85091e5ed77266960b2f5"
+            ]
+          },
+          {
+            "op_hash": "9f286938cbf5e8a4737ab202d995e4ac12098770842228ce825379be188cf93a",
+            "sigs": [
+              "adf2058bc3bca500ca3587b4555e68dd6b8618eb1a6a7ec60a05d31c3b17be28ed07ee65939952a90f3e9ec4ae0bce104460f01c3c724bc99aa0bf883bbe3dbf"
+            ]
+          },
+          {
+            "op_hash": "633802b2e57c7228363758cec46a67ac0de6aaab7aba1aa0f39684e34618af6f",
+            "sigs": [
+              "457b1ddceb0a1ffcbcbed51b89bf32ffb8e0da70b44b0b236524890b01072922ecf397a05d48e5e41dcd6fde18ab0f25bd239cbc5c96f48d5c5b57c8f04013c2"
+            ]
+          },
+          {
+            "op_hash": "9f286938cbf5e8a4737ab202d995e4ac12098770842228ce825379be188cf93a",
+            "sigs": [
+              "adf2058bc3bca500ca3587b4555e68dd6b8618eb1a6a7ec60a05d31c3b17be28ed07ee65939952a90f3e9ec4ae0bce104460f01c3c724bc99aa0bf883bbe3dbf"
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "digest": "befb12b11d9a684f1c8579246ebf0852d162193725e4b93d286f8f6aadd1ace2",
+        "copies_hashes": {
+          "17241929915a8c5b65719d41869c2b96ddc996f5c58550fc10ebbf331ec248d2": "1cb11827657061ffdb33b46a833dab162c6ce5067074d2fe98c178ae214ce655",
+          "633802b2e57c7228363758cec46a67ac0de6aaab7aba1aa0f39684e34618af6f": "a9424cf3d4256e104eb415249b98f5bb8f3965b9d4ef62b8669cc5f9f6d9a783",
+          "9f286938cbf5e8a4737ab202d995e4ac12098770842228ce825379be188cf93a": "02e997a7764d113a45673987d5d83a2af686715b4d0ddcfb361fd729461850ef"
+        }
+      }
+    },
+    {
+      "name": "ops-digest-second-copy",
+      "comment": "same op_hash set, but one replica also holds a second signature copy of op 1: ops_digest differs, so sync transfers the copy",
+      "input": {
+        "kind": "ops_digest",
+        "ops": [
+          {
+            "op_hash": "17241929915a8c5b65719d41869c2b96ddc996f5c58550fc10ebbf331ec248d2",
+            "sigs": [
+              "b7d2339a3ade11eea2f3cdd97036a83b2eb31c0f116eac52bac5515b72f6826cfdb124d36ce02fbc54c153c1ba2fdac39d16c13f41d85091e5ed77266960b2f5"
+            ]
+          },
+          {
+            "op_hash": "9f286938cbf5e8a4737ab202d995e4ac12098770842228ce825379be188cf93a",
+            "sigs": [
+              "adf2058bc3bca500ca3587b4555e68dd6b8618eb1a6a7ec60a05d31c3b17be28ed07ee65939952a90f3e9ec4ae0bce104460f01c3c724bc99aa0bf883bbe3dbf"
+            ]
+          },
+          {
+            "op_hash": "633802b2e57c7228363758cec46a67ac0de6aaab7aba1aa0f39684e34618af6f",
+            "sigs": [
+              "457b1ddceb0a1ffcbcbed51b89bf32ffb8e0da70b44b0b236524890b01072922ecf397a05d48e5e41dcd6fde18ab0f25bd239cbc5c96f48d5c5b57c8f04013c2"
+            ]
+          },
+          {
+            "op_hash": "9f286938cbf5e8a4737ab202d995e4ac12098770842228ce825379be188cf93a",
+            "sigs": [
+              "adf2058bc3bca500ca3587b4555e68dd6b8618eb1a6a7ec60a05d31c3b17be28ed07ee65939952a90f3e9ec4ae0bce104460f01c3c724bc99aa0bf883bbe3dbf"
+            ]
+          },
+          {
+            "op_hash": "9f286938cbf5e8a4737ab202d995e4ac12098770842228ce825379be188cf93a",
+            "sigs": [
+              "2d0ae5908f3d1a529894b71353c97380e2a4658e059a3dd6661d06f44ecafd98c1db4ef2fdc46aa65fc503ed4b7a1d13ca3ce4a1b6cba213c60ad48a1f09bf23"
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "digest": "f32d6384efcd13db2361f9de873cdfa003bd4c6038947ff4d19442ba08029d2b",
+        "copies_hashes": {
+          "17241929915a8c5b65719d41869c2b96ddc996f5c58550fc10ebbf331ec248d2": "1cb11827657061ffdb33b46a833dab162c6ce5067074d2fe98c178ae214ce655",
+          "633802b2e57c7228363758cec46a67ac0de6aaab7aba1aa0f39684e34618af6f": "a9424cf3d4256e104eb415249b98f5bb8f3965b9d4ef62b8669cc5f9f6d9a783",
+          "9f286938cbf5e8a4737ab202d995e4ac12098770842228ce825379be188cf93a": "56d9bb73e388f7f39cd0a8671aa3de43e7950e5c09a60b778398210ea8199001"
+        }
+      }
+    },
+    {
+      "name": "bucket-hash-1byte",
+      "comment": "1-byte prefix bucket filters matching ops and hashes (op_hash, copies_hash) sorted by op_hash",
+      "input": {
+        "kind": "bucket_hash",
+        "prefix": "0a",
+        "ops": [
+          {
+            "op_hash": "f1005c0720d20b79b6531a5ca77cc40205283f1928e6236824deb466080c7b09",
+            "sigs": [
+              "b7d2339a3ade11eea2f3cdd97036a83b2eb31c0f116eac52bac5515b72f6826cfdb124d36ce02fbc54c153c1ba2fdac39d16c13f41d85091e5ed77266960b2f5"
+            ]
+          },
+          {
+            "op_hash": "0a22874cdc419931eb013e3dcb153be65e14e9b1761c8ff5e0464389ca606098",
+            "sigs": [
+              "457b1ddceb0a1ffcbcbed51b89bf32ffb8e0da70b44b0b236524890b01072922ecf397a05d48e5e41dcd6fde18ab0f25bd239cbc5c96f48d5c5b57c8f04013c2"
+            ]
+          },
+          {
+            "op_hash": "0a111ce3789cbe52cba18c9edd56ac0896e52b6288ee065fcac19696bfb48a96",
+            "sigs": [
+              "adf2058bc3bca500ca3587b4555e68dd6b8618eb1a6a7ec60a05d31c3b17be28ed07ee65939952a90f3e9ec4ae0bce104460f01c3c724bc99aa0bf883bbe3dbf",
+              "2d0ae5908f3d1a529894b71353c97380e2a4658e059a3dd6661d06f44ecafd98c1db4ef2fdc46aa65fc503ed4b7a1d13ca3ce4a1b6cba213c60ad48a1f09bf23"
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "count": 2,
+        "digest": "0e0f6d07cb358d49dcb2308ca6f65ce96a489d7e8b71a1ea6186c835ca2b4fa1"
+      }
+    },
+    {
+      "name": "bucket-hash-2byte",
+      "comment": "2-byte recursive sub-bucket prefix",
+      "input": {
+        "kind": "bucket_hash",
+        "prefix": "0a11",
+        "ops": [
+          {
+            "op_hash": "f1005c0720d20b79b6531a5ca77cc40205283f1928e6236824deb466080c7b09",
+            "sigs": [
+              "b7d2339a3ade11eea2f3cdd97036a83b2eb31c0f116eac52bac5515b72f6826cfdb124d36ce02fbc54c153c1ba2fdac39d16c13f41d85091e5ed77266960b2f5"
+            ]
+          },
+          {
+            "op_hash": "0a22874cdc419931eb013e3dcb153be65e14e9b1761c8ff5e0464389ca606098",
+            "sigs": [
+              "457b1ddceb0a1ffcbcbed51b89bf32ffb8e0da70b44b0b236524890b01072922ecf397a05d48e5e41dcd6fde18ab0f25bd239cbc5c96f48d5c5b57c8f04013c2"
+            ]
+          },
+          {
+            "op_hash": "0a111ce3789cbe52cba18c9edd56ac0896e52b6288ee065fcac19696bfb48a96",
+            "sigs": [
+              "adf2058bc3bca500ca3587b4555e68dd6b8618eb1a6a7ec60a05d31c3b17be28ed07ee65939952a90f3e9ec4ae0bce104460f01c3c724bc99aa0bf883bbe3dbf",
+              "2d0ae5908f3d1a529894b71353c97380e2a4658e059a3dd6661d06f44ecafd98c1db4ef2fdc46aa65fc503ed4b7a1d13ca3ce4a1b6cba213c60ad48a1f09bf23"
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "count": 1,
+        "digest": "15bb37cee175d1a1fffc1ee785a6dc30ba6ed3a1340bae9bb4ed48e68532a965"
+      }
+    },
+    {
+      "name": "frontier-contiguous",
+      "comment": "contiguous author chain seq 1..2",
+      "input": {
+        "kind": "frontier_hash",
+        "key": "dc9be916b261a3be425a9e815de45a384f55424df620a6aa376cb510f01eee5f",
+        "incarnation": 1,
+        "ops": [
+          {
+            "seq": 2,
+            "op_hash": "633802b2e57c7228363758cec46a67ac0de6aaab7aba1aa0f39684e34618af6f",
+            "hlc": 113657040404480003
+          },
+          {
+            "seq": 1,
+            "op_hash": "9f286938cbf5e8a4737ab202d995e4ac12098770842228ce825379be188cf93a",
+            "hlc": 113657040076800001
+          }
+        ]
+      },
+      "expect": {
+        "contiguous_seq": 2,
+        "max_seq": 2,
+        "max_hlc": 113657040404480003,
+        "digest": "1f5b16b5e0fd8011b01cb95bc754205f8f01d9491a64e3357c52cf6d35ecb6dd"
+      }
+    },
+    {
+      "name": "frontier-gap-at-2",
+      "comment": "missing seq=2 keeps contiguous_seq at 1 while max_seq is 3",
+      "input": {
+        "kind": "frontier_hash",
+        "key": "dc9be916b261a3be425a9e815de45a384f55424df620a6aa376cb510f01eee5f",
+        "incarnation": 1,
+        "ops": [
+          {
+            "seq": 1,
+            "op_hash": "9f286938cbf5e8a4737ab202d995e4ac12098770842228ce825379be188cf93a",
+            "hlc": 113657040076800001
+          },
+          {
+            "seq": 3,
+            "op_hash": "17241929915a8c5b65719d41869c2b96ddc996f5c58550fc10ebbf331ec248d2",
+            "hlc": 113657040404480003
+          }
+        ]
+      },
+      "expect": {
+        "contiguous_seq": 1,
+        "max_seq": 3,
+        "max_hlc": 113657040404480003,
+        "digest": "c67f5d4dc65d76a5cf647d5a93db4700663086bb3692f491330e850fa220d0a5"
+      }
+    },
+    {
+      "name": "frontier-gap-at-1",
+      "comment": "missing seq=1 yields contiguous_seq = 0",
+      "input": {
+        "kind": "frontier_hash",
+        "key": "dc9be916b261a3be425a9e815de45a384f55424df620a6aa376cb510f01eee5f",
+        "incarnation": 1,
+        "ops": [
+          {
+            "seq": 2,
+            "op_hash": "633802b2e57c7228363758cec46a67ac0de6aaab7aba1aa0f39684e34618af6f",
+            "hlc": 113657040076800001
+          },
+          {
+            "seq": 3,
+            "op_hash": "17241929915a8c5b65719d41869c2b96ddc996f5c58550fc10ebbf331ec248d2",
+            "hlc": 113657040404480003
+          }
+        ]
+      },
+      "expect": {
+        "contiguous_seq": 0,
+        "max_seq": 3,
+        "max_hlc": 113657040404480003,
+        "digest": "b9c7d6b5b4ffec15d1ff4872558a3e3c6c59ca7a5f05dbdbab1f90e7a4b7baa5"
+      }
+    },
+    {
+      "name": "frontier-equivocation",
+      "comment": "two distinct ops at seq=2 produce a distinct frontier_hash even with identical max_seq",
+      "input": {
+        "kind": "frontier_hash",
+        "key": "dc9be916b261a3be425a9e815de45a384f55424df620a6aa376cb510f01eee5f",
+        "incarnation": 1,
+        "ops": [
+          {
+            "seq": 1,
+            "op_hash": "9f286938cbf5e8a4737ab202d995e4ac12098770842228ce825379be188cf93a",
+            "hlc": 113657040076800001
+          },
+          {
+            "seq": 2,
+            "op_hash": "633802b2e57c7228363758cec46a67ac0de6aaab7aba1aa0f39684e34618af6f",
+            "hlc": 113657040404480003
+          },
+          {
+            "seq": 2,
+            "op_hash": "17241929915a8c5b65719d41869c2b96ddc996f5c58550fc10ebbf331ec248d2",
+            "hlc": 113657040404480003
+          }
+        ]
+      },
+      "expect": {
+        "contiguous_seq": 2,
+        "max_seq": 2,
+        "max_hlc": 113657040404480003,
+        "digest": "c50ed052c723e4aeff9afdfe840a5fd2bfa14861cd85ee2aac5c334cbaef6ca7"
+      }
+    },
+    {
+      "name": "bundle-token-device",
+      "comment": "device bundle_token derived from sub_secret[g] with L(\"bundle-token\")",
+      "input": {
+        "kind": "bundle_token",
+        "sub_secret": "d619b41d76fab5f5a73aed15cfa88c196b28c535ed8735f90e088d4c0098a99f",
+        "user_id": "00112233445566778899aabbccddeeff",
+        "device_id": "6465762d6c6170746f702d3031"
+      },
+      "expect": {
+        "raw": "a8b533f5d67661fe21a2ad1d32e9641985ba2d294b2ad5f6",
+        "token": "qLUz9dZ2Yf4hoq0dMulkGYW6LSlLKtX2"
+      }
+    },
+    {
+      "name": "sub-token-device",
+      "comment": "device-scoped sub_token differs from bundle_token via domain label",
+      "input": {
+        "kind": "sub_token",
+        "sub_secret": "d619b41d76fab5f5a73aed15cfa88c196b28c535ed8735f90e088d4c0098a99f",
+        "user_id": "00112233445566778899aabbccddeeff",
+        "device_id": "6465762d6c6170746f702d3031"
+      },
+      "expect": {
+        "raw": "0e424f84d10291dd8cacff1f69702cb207d32908116df3b6",
+        "token": "DkJPhNECkd2MrP8faXAssgfTKQgRbfO2"
+      }
+    },
+    {
+      "name": "sub-token-user",
+      "comment": "user-scoped sub_token with empty device_id",
+      "input": {
+        "kind": "sub_token",
+        "sub_secret": "d619b41d76fab5f5a73aed15cfa88c196b28c535ed8735f90e088d4c0098a99f",
+        "user_id": "00112233445566778899aabbccddeeff",
+        "device_id": ""
+      },
+      "expect": {
+        "raw": "d01ee4189644856cb14b622bc61e25ba092e6ece33c3d1bd",
+        "token": "0B7kGJZEhWyxS2Irxh4lugkubs4zw9G9"
+      }
+    },
+    {
+      "name": "token-err-bad-secret-len",
+      "comment": "sub_secret must be 32 bytes",
+      "input": {
+        "kind": "sub_token",
+        "sub_secret": "d619b41d76fab5f5a73aed15cfa88c196b28c535ed8735f90e088d4c0098a9",
+        "user_id": "00112233445566778899aabbccddeeff",
+        "device_id": "6465762d6c6170746f702d3031"
+      },
+      "expect": {
+        "error": "bad_length"
+      }
+    },
+    {
+      "name": "token-err-user-id-len",
+      "comment": "user_id must be exactly 16 bytes (CONTROL_PLANE §5.1a)",
+      "input": {
+        "kind": "sub_token",
+        "sub_secret": "d619b41d76fab5f5a73aed15cfa88c196b28c535ed8735f90e088d4c0098a99f",
+        "user_id": "00112233445566778899aabbccddee",
+        "device_id": "6465762d6c6170746f702d3031"
+      },
+      "expect": {
+        "error": "bad_length"
+      }
+    },
+    {
+      "name": "bundle-token-err-empty-device",
+      "comment": "bundle_token requires non-empty device_id (1..32 bytes)",
+      "input": {
+        "kind": "bundle_token",
+        "sub_secret": "d619b41d76fab5f5a73aed15cfa88c196b28c535ed8735f90e088d4c0098a99f",
+        "user_id": "00112233445566778899aabbccddeeff",
+        "device_id": ""
+      },
+      "expect": {
+        "error": "bad_length"
+      }
+    }
+  ]
+}
