@@ -19,6 +19,22 @@ Entry format:
 
 ## Unreleased (v0-draft)
 
+### ClientView transport params, device invite v1, AwgLease lower-bound vectors, and check-order clarifications
+- Suites: `authority/invite` (new); `creds/awg_pinned`, `creds/window`, `creds/window_set`.
+- Compatibility: **additive** (new `authority/invite` suite and new `anchored` field / lower-bound,
+  peer tie-break, and negative-window-time test cases; existing encodings unchanged):
+  - normative `ClientView` `Transport.Params` table (`v0-draft`) for Reality/Vision, XHTTP,
+    Hysteria2 (with `obfs_password` placed per-entry in the device-audience view), AWG (including
+    `dns` tunnel resolver), and Trojan;
+  - v1 device enrollment invite format (`invite.json` and `meshvpn-invite:<base64url>` URI) and
+    deterministic validation order;
+  - `AwgLease` HLC lower-bound (`anchored`) and `(uid_N, d, c_d)` peer tie-break vectors in
+    `creds/awg_pinned`;
+  - `WindowState` non-negativity (`0 <= v <= 2^63-1`, `bad_integer`) and exact check orders across
+    `spec/creds`, `spec/bundle`, `spec/oplog`, and `spec/proto/authority`.
+- Defined by: `spec/bundle/README.md` §4.2.2, §4.5, §6; `spec/proto/authority/README.md` §3, §5.6;
+  `spec/oplog/README.md` §2, §5.1, §6; `spec/creds/README.md`.
+
 ### Authority sync and bundle refinements (AWG window, NodeSlots, copies in ops_digest, storage rule, issuer keys)
 - Suites: `creds/window_set`; `authority/encoding`, `authority/digest`; `bundle/encoding`,
   `bundle/verify`; `oplog/encoding`, `oplog/validate`.
