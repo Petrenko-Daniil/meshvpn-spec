@@ -415,8 +415,9 @@ def allocate(v4_prefix, v6_prefix, taken, uid_n, d, c_d):
 
 def resolve(v4_prefix, v6_prefix, ops):
     """Node view of pinned leases. ops: dicts with op_hash, hlc, author (bytes/int),
-    uid, d, c_d, and ipv4 or tombstone. Per peer (uid, d, c_d): LWW by max (hlc, author, op_hash).
-    Per address: the lease whose winning op has min (hlc, op_hash, peer) keeps it."""
+    uid, d, c_d, ipv4 or tombstone, and optional anchored (bool).
+    Per peer (uid, d, c_d): LWW by max (hlc, author, op_hash).
+    Per address: the lease whose winning op has min (not anchored, hlc, op_hash, peer) keeps it."""
     p4, p6 = pools(v4_prefix, v6_prefix)
     best = {}
     for op in ops:
@@ -435,14 +436,14 @@ def resolve(v4_prefix, v6_prefix, ops):
     by_addr = {}
     for peer, (_, op) in best.items():
         if not op.get("tombstone"):
-            by_addr.setdefault(op["ipv4"], []).append((op["hlc"], op["op_hash"], peer))
+            by_addr.setdefault(op["ipv4"], []).append((not op.get("anchored", False), op["hlc"], op["op_hash"], peer))
     installed, conflicts = [], []
     for addr, holders in by_addr.items():
         holders.sort()
-        win = holders[0][2]
+        win = holders[0][3]
         v6, _ = v6_address(p6, *win)
         installed.append({"uid": win[0].hex(), "d": win[1], "c_d": win[2], "ipv4": addr, "ipv6": v6})
-        for _, _, peer in holders[1:]:
+        for _, _, _, peer in holders[1:]:
             conflicts.append({"uid": peer[0].hex(), "d": peer[1], "c_d": peer[2], "ipv4": addr,
                               "lost_to": {"uid": win[0].hex(), "d": win[1], "c_d": win[2]}})
     key = lambda e: (bytes.fromhex(e["uid"]), e["d"], e["c_d"])
@@ -453,8 +454,16 @@ def resolve(v4_prefix, v6_prefix, ops):
 # Acceptance window (§5.2, §5.1a, ADR-0030)
 
 
+def check_window_state(st):
+    for k in ("now", "interval", "soft_expiry", "g_rotated_at", "g_grace",
+              "c_changed_at", "c_grace", "c_d_changed_at", "c_d_grace", "g", "c", "c_d"):
+        u64(st[k])
+
+
 def accepts(st, g, c, c_d, s):
-    """Return (accept, reason). Checks in order: secret_gen, cred_gen, slot_gen, slot."""
+    """Return (accept, reason). Validates WindowState first, then checks in order:
+    secret_gen, cred_gen, slot_gen, slot."""
+    check_window_state(st)
     now = st["now"]
     ok_g = g == st["g"] or (
         st["g"] >= 1 and g == st["g"] - 1 and now < st["g_rotated_at"] + st["g_grace"]
@@ -904,12 +913,15 @@ def fake_op_hash(i):
     return hashlib.sha256(b"meshvpn-test/fake-op/" + str(i).encode()).digest()
 
 
-def lease(i, hlc, author, uid_n, d, c_d, ipv4=None):
-    op = {"op_hash": fake_op_hash(i), "hlc": hlc, "author": author, "uid": uid_n, "d": d, "c_d": c_d}
+def lease(i, hlc, author, uid_n, d, c_d, ipv4=None, anchored=None, op_hash=None):
+    op = {"op_hash": fake_op_hash(i) if op_hash is None else op_hash,
+          "hlc": hlc, "author": author, "uid": uid_n, "d": d, "c_d": c_d}
     if ipv4 is None:
         op["tombstone"] = True
     else:
         op["ipv4"] = ipv4
+    if anchored is not None:
+        op["anchored"] = anchored
     return op
 
 
@@ -920,6 +932,8 @@ def op_json(op):
         out["tombstone"] = True
     else:
         out["ipv4"] = op["ipv4"]
+    if "anchored" in op:
+        out["anchored"] = op["anchored"]
     return out
 
 
@@ -986,6 +1000,44 @@ def gen_awg_pinned():
         base + [lease(401, t1, AUTHOR_1, x, 0, 0, free), lease(402, t1 + 1, AUTHOR_1, x, 0, 0, move)])
     add("same_peer_equal_hlc_author", "same peer, same HLC: the larger author wins (§4.5 order)",
         base + [lease(501, t1, AUTHOR_2, x, 0, 0, free), lease(502, t1, AUTHOR_1, x, 0, 0, move)])
+    # HLC lower bound (spec/oplog/README.md §5.1) and peer tie-break (spec/creds/README.md §3).
+    _, conf = add("lower_bound_anchored_beats_low_hlc",
+                  "unanchored lease with artificially low HLC loses to anchored lease with higher HLC",
+                  base + [lease(701, 1, AUTHOR_1, x, 0, 0, free, anchored=False),
+                          lease(702, t1, AUTHOR_2, y, 0, 0, free, anchored=True)])
+    assert conf[0]["uid"] == x.hex() and conf[0]["lost_to"]["uid"] == y.hex()
+    _, conf = add("lower_bound_both_anchored_smaller_hlc_wins",
+                  "when both colliding leases are anchored, smaller HLC still wins",
+                  base + [lease(703, t1, AUTHOR_1, x, 0, 0, free, anchored=True),
+                          lease(704, t1 + 5, AUTHOR_2, y, 0, 0, free, anchored=True)])
+    assert conf[0]["uid"] == y.hex() and conf[0]["lost_to"]["uid"] == x.hex()
+    _, conf = add("lower_bound_same_peer_lww_unanchored_to_anchored",
+                  "per-peer LWW advances x from unanchored free to anchored move; y keeps free",
+                  base + [lease(705, t1, AUTHOR_1, x, 0, 0, free, anchored=False),
+                          lease(706, t1 + 5, AUTHOR_2, y, 0, 0, free, anchored=True),
+                          lease(707, t1 + 10, AUTHOR_1, x, 0, 0, move, anchored=True)])
+    assert not conf
+    _, conf = add("lower_bound_same_peer_lww_not_overridden_by_anchored",
+                  "per-peer LWW uses (HLC, author, op_hash) without anchored: x's later unanchored "
+                  "lease on move replaces x's earlier anchored lease on free, then loses the conflict "
+                  "on move to y's anchored lease",
+                  base + [lease(708, t1, AUTHOR_1, x, 0, 0, free, anchored=True),
+                          lease(709, t1 + 5, AUTHOR_2, y, 0, 0, move, anchored=True),
+                          lease(710, t1 + 10, AUTHOR_1, x, 0, 0, move, anchored=False)])
+    assert conf[0]["uid"] == x.hex() and conf[0]["lost_to"]["uid"] == y.hex()
+    _, conf = add("lower_bound_tombstone_removes_anchored",
+                  "anchored Put tombstoned by a later op frees the IPv4 for a remaining unanchored Put",
+                  base + [lease(711, t1, AUTHOR_1, x, 0, 0, free, anchored=True),
+                          lease(712, t1 + 10, AUTHOR_1, x, 0, 0, ipv4=None),
+                          lease(713, t1 + 20, AUTHOR_2, y, 0, 0, free, anchored=False)])
+    assert not conf
+    shared_hash = fake_op_hash(800)
+    lo_xy, hi_xy = sorted([x, y])
+    _, conf = add("equal_hlc_hash_tiebreak_by_peer",
+                  "synthetic tie on (anchored, HLC, op_hash): smaller peer (uid, d, c_d) keeps the IPv4",
+                  base + [lease(801, t1, AUTHOR_2, hi_xy, 0, 0, free, op_hash=shared_hash),
+                          lease(802, t1, AUTHOR_1, lo_xy, 0, 0, free, op_hash=shared_hash)])
+    assert conf[0]["uid"] == hi_xy.hex() and conf[0]["lost_to"]["uid"] == lo_xy.hex()
     host1 = str(ipaddress.IPv4Network(V4P).network_address + 1)
     bad = [lease(601, t1, AUTHOR_1, x, 0, 0, host1)]
     cases.append(err_case("lease_reserved_addr", "awg_addr .0.1 is the node itself",
@@ -1001,10 +1053,11 @@ def gen_awg_pinned():
     return suite("awg_pinned", "Node view of AWG addresses pinned in the log (ADR-0018, ADR-0030). Each "
                  "op pins ipv4 for one peer (uid, d, c_d) on this node, or tombstones the "
                  "lease. Per peer: LWW, larger (hlc, author, op_hash) wins. Per address: the "
-                 "peer whose winning op has the smaller (hlc, op_hash, peer) is installed, the others "
-                 "are listed in conflicts. hlc is the 64-bit HLC (48-bit ms << 16 | counter); "
-                 "op_hash and author are fake 32-byte values. IPv6 is computed. Sorted by "
-                 "(uid bytes, d, c_d).", cases)
+                 "peer whose winning op has the smaller (not anchored, hlc, op_hash, peer) is installed, "
+                 "so an anchored Put (HLC lower bound satisfied, spec/oplog §5.1) beats any unanchored "
+                 "Put regardless of HLC; the others are listed in conflicts. hlc is the 64-bit HLC "
+                 "(48-bit ms << 16 | counter); op_hash and author are fake 32-byte values. IPv6 is "
+                 "computed. Sorted by (uid bytes, d, c_d).", cases)
 
 
 DAY = 86400
@@ -1077,6 +1130,18 @@ def gen_window():
         [(1, 7, 9, 1)])
     add("order_slot_gen_before_slot", "c_d and s both wrong", {"now": t0, "interval": DAY},
         [(1, 2, 9, 1)])
+    rows.append(err_case("now_negative", "negative now is rejected before tuple checks",
+                         {"state": dict(base, now=-1), "tuple": {"g": 1, "c": 2, "c_d": 3, "s": 0}},
+                         lambda: accepts(dict(base, now=-1), 1, 2, 3, 0)))
+    rows.append(err_case("interval_negative", "negative interval is rejected",
+                         {"state": dict(base, now=t0, interval=-1),
+                          "tuple": {"g": 1, "c": 2, "c_d": 3, "s": 0}},
+                         lambda: accepts(dict(base, now=t0, interval=-1), 1, 2, 3, 0)))
+    rows.append(err_case("g_overflow", "generation > 2^63-1 is rejected",
+                         {"state": dict(base, now=t0, g=U64_MAX_ALLOWED + 1),
+                          "tuple": {"g": U64_MAX_ALLOWED + 1, "c": 2, "c_d": 3, "s": 0}},
+                         lambda: accepts(dict(base, now=t0, g=U64_MAX_ALLOWED + 1),
+                                         U64_MAX_ALLOWED + 1, 2, 3, 0)))
     return suite("window", "Acceptance of a (g, c, c_d, s) tuple by a node for one device slot "
                  "(CONTROL_PLANE §5.1a, ADR-0030). Times and intervals are Unix seconds. reason "
                  "is one of ok, secret_gen, cred_gen, slot_gen, slot (first failing check in "
@@ -1091,6 +1156,7 @@ def installed_set(st, protocol):
     next moment the set changes without new ops (None if never)."""
     if protocol not in WINDOW_PROTOCOLS:
         raise SpecError("unknown_protocol")
+    check_window_state(st)
     now = st["now"]
     changes = []
     # AWG: the tunnel address depends only on (uid_N, d, c_d), so
@@ -1201,6 +1267,16 @@ def gen_window_set():
     cases.append(err_case("unknown_protocol", None,
                           {"state": dict(base, now=t0), "protocol": "wireguard"},
                           lambda: installed_set(dict(base, now=t0), "wireguard")))
+    cases.append(err_case("now_negative", "negative now is rejected with bad_integer",
+                          {"state": dict(base, now=-1), "protocol": "vless"},
+                          lambda: installed_set(dict(base, now=-1), "vless")))
+    cases.append(err_case("c_grace_negative", "negative grace duration is rejected with bad_integer",
+                          {"state": dict(base, now=t0, c_grace=-1), "protocol": "vless"},
+                          lambda: installed_set(dict(base, now=t0, c_grace=-1), "vless")))
+    cases.append(err_case("unknown_protocol_before_negative_now",
+                          "unknown_protocol is checked before WindowState range checks",
+                          {"state": dict(base, now=-1), "protocol": "wireguard"},
+                          lambda: installed_set(dict(base, now=-1), "wireguard")))
     for c in cases:
         if c.get("comment") is None:
             c.pop("comment", None)

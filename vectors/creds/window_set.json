@@ -1293,6 +1293,78 @@
       "expect": {
         "error": "unknown_protocol"
       }
+    },
+    {
+      "name": "now_negative",
+      "comment": "negative now is rejected with bad_integer",
+      "input": {
+        "state": {
+          "interval": 0,
+          "soft_expiry": 259200,
+          "g": 1,
+          "g_rotated_at": 0,
+          "g_grace": 0,
+          "c": 2,
+          "c_changed_at": 0,
+          "c_grace": 0,
+          "c_d": 3,
+          "c_d_changed_at": 0,
+          "c_d_grace": 0,
+          "now": -1
+        },
+        "protocol": "vless"
+      },
+      "expect": {
+        "error": "bad_integer"
+      }
+    },
+    {
+      "name": "c_grace_negative",
+      "comment": "negative grace duration is rejected with bad_integer",
+      "input": {
+        "state": {
+          "interval": 0,
+          "soft_expiry": 259200,
+          "g": 1,
+          "g_rotated_at": 0,
+          "g_grace": 0,
+          "c": 2,
+          "c_changed_at": 0,
+          "c_grace": -1,
+          "c_d": 3,
+          "c_d_changed_at": 0,
+          "c_d_grace": 0,
+          "now": 1765411200
+        },
+        "protocol": "vless"
+      },
+      "expect": {
+        "error": "bad_integer"
+      }
+    },
+    {
+      "name": "unknown_protocol_before_negative_now",
+      "comment": "unknown_protocol is checked before WindowState range checks",
+      "input": {
+        "state": {
+          "interval": 0,
+          "soft_expiry": 259200,
+          "g": 1,
+          "g_rotated_at": 0,
+          "g_grace": 0,
+          "c": 2,
+          "c_changed_at": 0,
+          "c_grace": 0,
+          "c_d": 3,
+          "c_d_changed_at": 0,
+          "c_d_grace": 0,
+          "now": -1
+        },
+        "protocol": "wireguard"
+      },
+      "expect": {
+        "error": "unknown_protocol"
+      }
     }
   ]
 }

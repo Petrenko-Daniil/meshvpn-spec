@@ -3,7 +3,7 @@
   "version": 1,
   "spec": "docs/CONTROL_PLANE.md §5.1a",
   "generator": "spec/vectors/creds/gen_reference.py",
-  "description": "Node view of AWG addresses pinned in the log (ADR-0018, ADR-0030). Each op pins ipv4 for one peer (uid, d, c_d) on this node, or tombstones the lease. Per peer: LWW, larger (hlc, author, op_hash) wins. Per address: the peer whose winning op has the smaller (hlc, op_hash, peer) is installed, the others are listed in conflicts. hlc is the 64-bit HLC (48-bit ms << 16 | counter); op_hash and author are fake 32-byte values. IPv6 is computed. Sorted by (uid bytes, d, c_d).",
+  "description": "Node view of AWG addresses pinned in the log (ADR-0018, ADR-0030). Each op pins ipv4 for one peer (uid, d, c_d) on this node, or tombstones the lease. Per peer: LWW, larger (hlc, author, op_hash) wins. Per address: the peer whose winning op has the smaller (not anchored, hlc, op_hash, peer) is installed, so an anchored Put (HLC lower bound satisfied, spec/oplog §5.1) beats any unanchored Put regardless of HLC; the others are listed in conflicts. hlc is the 64-bit HLC (48-bit ms << 16 | counter); op_hash and author are fake 32-byte values. IPv6 is computed. Sorted by (uid bytes, d, c_d).",
   "cases": [
     {
       "name": "base",
@@ -2550,6 +2550,1108 @@
           }
         ],
         "conflicts": []
+      }
+    },
+    {
+      "name": "lower_bound_anchored_beats_low_hlc",
+      "comment": "unanchored lease with artificially low HLC loses to anchored lease with higher HLC",
+      "input": {
+        "ipv4_prefix": "10.77.0.0/16",
+        "ipv6_prefix": "fd6d:6573:6876::/64",
+        "ops": [
+          {
+            "op_hash": "b464832c8b71a31847fab10888bed721564cbc3bfd0b5f8cc7176ec9bb7edbcf",
+            "hlc": 115697988403200000,
+            "author": "c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf",
+            "uid": "a0a10000000000000000000000000244",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.131.70"
+          },
+          {
+            "op_hash": "ea13b4dd46cb27a805972cb0211413bc29ddaf13f120e4d75e8e8da85dc11b1a",
+            "hlc": 115697988403265536,
+            "author": "c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf",
+            "uid": "a0a1000000000000000000000000011f",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.173.142"
+          },
+          {
+            "op_hash": "c1733e192944cfe87ff71ea9453a118914bcc303f497e089d6def57bd24eb83e",
+            "hlc": 115697988403331072,
+            "author": "c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf",
+            "uid": "a0a10000000000000000000000007d9e",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.196.27"
+          },
+          {
+            "op_hash": "2d4b07e557c1f7bd4a5da8a2c63a08284ffc0f9edf4354729602877aa603d470",
+            "hlc": 115697988403396608,
+            "author": "c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf",
+            "uid": "a0a10000000000000000000000001385",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.0.54"
+          },
+          {
+            "op_hash": "9d0595c87ec5e60b3710ee9ead60b5eb8f5acc1b5aa00f6378d296111496ead9",
+            "hlc": 115697988403462144,
+            "author": "c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf",
+            "uid": "a0a100000000000000000000000026eb",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.133.210"
+          },
+          {
+            "op_hash": "9fb8e1e23dcd028020bb4ff9ab5546658be2d882a85dbb9935f9e417765e844a",
+            "hlc": 115697988403527680,
+            "author": "c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf",
+            "uid": "57e480785cc1183334e32dd14f514b68",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.58.80"
+          },
+          {
+            "op_hash": "e579f93667ca06678589d7decf226f27dc1240c89a4603ff7e0e448a56eee6f0",
+            "hlc": 115697988403593216,
+            "author": "c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf",
+            "uid": "57e480785cc1183334e32dd14f514b68",
+            "d": 0,
+            "c_d": 1,
+            "ipv4": "10.77.89.193"
+          },
+          {
+            "op_hash": "056547a806979d78673b8f8347e23bf7e942822a6d74d93c368138c6ed57b6dc",
+            "hlc": 115697988403658752,
+            "author": "c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf",
+            "uid": "57e480785cc1183334e32dd14f514b68",
+            "d": 1,
+            "c_d": 0,
+            "ipv4": "10.77.69.59"
+          },
+          {
+            "op_hash": "114e2b41285d60f438caf5dc30b17a07cd12a77fc32e7bb1e483e4d56ad3127a",
+            "hlc": 1,
+            "author": "c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf",
+            "uid": "a0a100000000000000000000000dbba1",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.164.215",
+            "anchored": false
+          },
+          {
+            "op_hash": "31e87b819b774152309abfc5b12f1681ce2ff4f260d63ac417d04f5c331ec20a",
+            "hlc": 115697988416307200,
+            "author": "e0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfeff",
+            "uid": "a0a100000000000000000000000dbba2",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.164.215",
+            "anchored": true
+          }
+        ]
+      },
+      "expect": {
+        "installed": [
+          {
+            "uid": "57e480785cc1183334e32dd14f514b68",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.58.80",
+            "ipv6": "fd6d:6573:6876:0:7824:760:3a78:5158"
+          },
+          {
+            "uid": "57e480785cc1183334e32dd14f514b68",
+            "d": 0,
+            "c_d": 1,
+            "ipv4": "10.77.89.193",
+            "ipv6": "fd6d:6573:6876:0:3f1b:5899:ef6d:499f"
+          },
+          {
+            "uid": "57e480785cc1183334e32dd14f514b68",
+            "d": 1,
+            "c_d": 0,
+            "ipv4": "10.77.69.59",
+            "ipv6": "fd6d:6573:6876:0:d989:4d3e:46c2:e613"
+          },
+          {
+            "uid": "a0a1000000000000000000000000011f",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.173.142",
+            "ipv6": "fd6d:6573:6876:0:7780:83ca:73b8:e9fa"
+          },
+          {
+            "uid": "a0a10000000000000000000000000244",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.131.70",
+            "ipv6": "fd6d:6573:6876:0:5de5:c5bb:fef5:9b9c"
+          },
+          {
+            "uid": "a0a10000000000000000000000001385",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.0.54",
+            "ipv6": "fd6d:6573:6876:0:b9b8:93e3:fde9:29c8"
+          },
+          {
+            "uid": "a0a100000000000000000000000026eb",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.133.210",
+            "ipv6": "fd6d:6573:6876:0:9709:92c8:a22c:f862"
+          },
+          {
+            "uid": "a0a10000000000000000000000007d9e",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.196.27",
+            "ipv6": "fd6d:6573:6876:0:1cb0:a932:782f:9ef6"
+          },
+          {
+            "uid": "a0a100000000000000000000000dbba2",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.164.215",
+            "ipv6": "fd6d:6573:6876:0:b30b:da46:5db4:786d"
+          }
+        ],
+        "conflicts": [
+          {
+            "uid": "a0a100000000000000000000000dbba1",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.164.215",
+            "lost_to": {
+              "uid": "a0a100000000000000000000000dbba2",
+              "d": 0,
+              "c_d": 0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "lower_bound_both_anchored_smaller_hlc_wins",
+      "comment": "when both colliding leases are anchored, smaller HLC still wins",
+      "input": {
+        "ipv4_prefix": "10.77.0.0/16",
+        "ipv6_prefix": "fd6d:6573:6876::/64",
+        "ops": [
+          {
+            "op_hash": "b464832c8b71a31847fab10888bed721564cbc3bfd0b5f8cc7176ec9bb7edbcf",
+            "hlc": 115697988403200000,
+            "author": "c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf",
+            "uid": "a0a10000000000000000000000000244",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.131.70"
+          },
+          {
+            "op_hash": "ea13b4dd46cb27a805972cb0211413bc29ddaf13f120e4d75e8e8da85dc11b1a",
+            "hlc": 115697988403265536,
+            "author": "c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf",
+            "uid": "a0a1000000000000000000000000011f",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.173.142"
+          },
+          {
+            "op_hash": "c1733e192944cfe87ff71ea9453a118914bcc303f497e089d6def57bd24eb83e",
+            "hlc": 115697988403331072,
+            "author": "c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf",
+            "uid": "a0a10000000000000000000000007d9e",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.196.27"
+          },
+          {
+            "op_hash": "2d4b07e557c1f7bd4a5da8a2c63a08284ffc0f9edf4354729602877aa603d470",
+            "hlc": 115697988403396608,
+            "author": "c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf",
+            "uid": "a0a10000000000000000000000001385",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.0.54"
+          },
+          {
+            "op_hash": "9d0595c87ec5e60b3710ee9ead60b5eb8f5acc1b5aa00f6378d296111496ead9",
+            "hlc": 115697988403462144,
+            "author": "c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf",
+            "uid": "a0a100000000000000000000000026eb",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.133.210"
+          },
+          {
+            "op_hash": "9fb8e1e23dcd028020bb4ff9ab5546658be2d882a85dbb9935f9e417765e844a",
+            "hlc": 115697988403527680,
+            "author": "c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf",
+            "uid": "57e480785cc1183334e32dd14f514b68",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.58.80"
+          },
+          {
+            "op_hash": "e579f93667ca06678589d7decf226f27dc1240c89a4603ff7e0e448a56eee6f0",
+            "hlc": 115697988403593216,
+            "author": "c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf",
+            "uid": "57e480785cc1183334e32dd14f514b68",
+            "d": 0,
+            "c_d": 1,
+            "ipv4": "10.77.89.193"
+          },
+          {
+            "op_hash": "056547a806979d78673b8f8347e23bf7e942822a6d74d93c368138c6ed57b6dc",
+            "hlc": 115697988403658752,
+            "author": "c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf",
+            "uid": "57e480785cc1183334e32dd14f514b68",
+            "d": 1,
+            "c_d": 0,
+            "ipv4": "10.77.69.59"
+          },
+          {
+            "op_hash": "7218578e258ad2fbfc6763f649b8a6bb4e49b68e3c7fd12435b7d57480d4d810",
+            "hlc": 115697988416307200,
+            "author": "c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf",
+            "uid": "a0a100000000000000000000000dbba1",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.164.215",
+            "anchored": true
+          },
+          {
+            "op_hash": "286f6761da276fe7ad8a704baaf209a2ab1de547419dd0048a565d4c13f492ef",
+            "hlc": 115697988416307205,
+            "author": "e0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfeff",
+            "uid": "a0a100000000000000000000000dbba2",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.164.215",
+            "anchored": true
+          }
+        ]
+      },
+      "expect": {
+        "installed": [
+          {
+            "uid": "57e480785cc1183334e32dd14f514b68",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.58.80",
+            "ipv6": "fd6d:6573:6876:0:7824:760:3a78:5158"
+          },
+          {
+            "uid": "57e480785cc1183334e32dd14f514b68",
+            "d": 0,
+            "c_d": 1,
+            "ipv4": "10.77.89.193",
+            "ipv6": "fd6d:6573:6876:0:3f1b:5899:ef6d:499f"
+          },
+          {
+            "uid": "57e480785cc1183334e32dd14f514b68",
+            "d": 1,
+            "c_d": 0,
+            "ipv4": "10.77.69.59",
+            "ipv6": "fd6d:6573:6876:0:d989:4d3e:46c2:e613"
+          },
+          {
+            "uid": "a0a1000000000000000000000000011f",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.173.142",
+            "ipv6": "fd6d:6573:6876:0:7780:83ca:73b8:e9fa"
+          },
+          {
+            "uid": "a0a10000000000000000000000000244",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.131.70",
+            "ipv6": "fd6d:6573:6876:0:5de5:c5bb:fef5:9b9c"
+          },
+          {
+            "uid": "a0a10000000000000000000000001385",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.0.54",
+            "ipv6": "fd6d:6573:6876:0:b9b8:93e3:fde9:29c8"
+          },
+          {
+            "uid": "a0a100000000000000000000000026eb",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.133.210",
+            "ipv6": "fd6d:6573:6876:0:9709:92c8:a22c:f862"
+          },
+          {
+            "uid": "a0a10000000000000000000000007d9e",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.196.27",
+            "ipv6": "fd6d:6573:6876:0:1cb0:a932:782f:9ef6"
+          },
+          {
+            "uid": "a0a100000000000000000000000dbba1",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.164.215",
+            "ipv6": "fd6d:6573:6876:0:2e5a:895:67d0:9f2c"
+          }
+        ],
+        "conflicts": [
+          {
+            "uid": "a0a100000000000000000000000dbba2",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.164.215",
+            "lost_to": {
+              "uid": "a0a100000000000000000000000dbba1",
+              "d": 0,
+              "c_d": 0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "lower_bound_same_peer_lww_unanchored_to_anchored",
+      "comment": "per-peer LWW advances x from unanchored free to anchored move; y keeps free",
+      "input": {
+        "ipv4_prefix": "10.77.0.0/16",
+        "ipv6_prefix": "fd6d:6573:6876::/64",
+        "ops": [
+          {
+            "op_hash": "b464832c8b71a31847fab10888bed721564cbc3bfd0b5f8cc7176ec9bb7edbcf",
+            "hlc": 115697988403200000,
+            "author": "c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf",
+            "uid": "a0a10000000000000000000000000244",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.131.70"
+          },
+          {
+            "op_hash": "ea13b4dd46cb27a805972cb0211413bc29ddaf13f120e4d75e8e8da85dc11b1a",
+            "hlc": 115697988403265536,
+            "author": "c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf",
+            "uid": "a0a1000000000000000000000000011f",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.173.142"
+          },
+          {
+            "op_hash": "c1733e192944cfe87ff71ea9453a118914bcc303f497e089d6def57bd24eb83e",
+            "hlc": 115697988403331072,
+            "author": "c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf",
+            "uid": "a0a10000000000000000000000007d9e",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.196.27"
+          },
+          {
+            "op_hash": "2d4b07e557c1f7bd4a5da8a2c63a08284ffc0f9edf4354729602877aa603d470",
+            "hlc": 115697988403396608,
+            "author": "c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf",
+            "uid": "a0a10000000000000000000000001385",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.0.54"
+          },
+          {
+            "op_hash": "9d0595c87ec5e60b3710ee9ead60b5eb8f5acc1b5aa00f6378d296111496ead9",
+            "hlc": 115697988403462144,
+            "author": "c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf",
+            "uid": "a0a100000000000000000000000026eb",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.133.210"
+          },
+          {
+            "op_hash": "9fb8e1e23dcd028020bb4ff9ab5546658be2d882a85dbb9935f9e417765e844a",
+            "hlc": 115697988403527680,
+            "author": "c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf",
+            "uid": "57e480785cc1183334e32dd14f514b68",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.58.80"
+          },
+          {
+            "op_hash": "e579f93667ca06678589d7decf226f27dc1240c89a4603ff7e0e448a56eee6f0",
+            "hlc": 115697988403593216,
+            "author": "c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf",
+            "uid": "57e480785cc1183334e32dd14f514b68",
+            "d": 0,
+            "c_d": 1,
+            "ipv4": "10.77.89.193"
+          },
+          {
+            "op_hash": "056547a806979d78673b8f8347e23bf7e942822a6d74d93c368138c6ed57b6dc",
+            "hlc": 115697988403658752,
+            "author": "c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf",
+            "uid": "57e480785cc1183334e32dd14f514b68",
+            "d": 1,
+            "c_d": 0,
+            "ipv4": "10.77.69.59"
+          },
+          {
+            "op_hash": "e7e9dd8a4b0395249c3ee20a04a7198f094adf41e925bee5d1956dad7a2e7feb",
+            "hlc": 115697988416307200,
+            "author": "c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf",
+            "uid": "a0a100000000000000000000000dbba1",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.164.215",
+            "anchored": false
+          },
+          {
+            "op_hash": "6cecb48530def38eaba29e6e2414f2608eb662a3ab57cdd9c28fb24cbddbbc8d",
+            "hlc": 115697988416307205,
+            "author": "e0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfeff",
+            "uid": "a0a100000000000000000000000dbba2",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.164.215",
+            "anchored": true
+          },
+          {
+            "op_hash": "2ea98a6432393baa0d5174d562bf643284cef0998c0a241b4101ce3dd384e637",
+            "hlc": 115697988416307210,
+            "author": "c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf",
+            "uid": "a0a100000000000000000000000dbba1",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.131.40",
+            "anchored": true
+          }
+        ]
+      },
+      "expect": {
+        "installed": [
+          {
+            "uid": "57e480785cc1183334e32dd14f514b68",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.58.80",
+            "ipv6": "fd6d:6573:6876:0:7824:760:3a78:5158"
+          },
+          {
+            "uid": "57e480785cc1183334e32dd14f514b68",
+            "d": 0,
+            "c_d": 1,
+            "ipv4": "10.77.89.193",
+            "ipv6": "fd6d:6573:6876:0:3f1b:5899:ef6d:499f"
+          },
+          {
+            "uid": "57e480785cc1183334e32dd14f514b68",
+            "d": 1,
+            "c_d": 0,
+            "ipv4": "10.77.69.59",
+            "ipv6": "fd6d:6573:6876:0:d989:4d3e:46c2:e613"
+          },
+          {
+            "uid": "a0a1000000000000000000000000011f",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.173.142",
+            "ipv6": "fd6d:6573:6876:0:7780:83ca:73b8:e9fa"
+          },
+          {
+            "uid": "a0a10000000000000000000000000244",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.131.70",
+            "ipv6": "fd6d:6573:6876:0:5de5:c5bb:fef5:9b9c"
+          },
+          {
+            "uid": "a0a10000000000000000000000001385",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.0.54",
+            "ipv6": "fd6d:6573:6876:0:b9b8:93e3:fde9:29c8"
+          },
+          {
+            "uid": "a0a100000000000000000000000026eb",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.133.210",
+            "ipv6": "fd6d:6573:6876:0:9709:92c8:a22c:f862"
+          },
+          {
+            "uid": "a0a10000000000000000000000007d9e",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.196.27",
+            "ipv6": "fd6d:6573:6876:0:1cb0:a932:782f:9ef6"
+          },
+          {
+            "uid": "a0a100000000000000000000000dbba1",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.131.40",
+            "ipv6": "fd6d:6573:6876:0:2e5a:895:67d0:9f2c"
+          },
+          {
+            "uid": "a0a100000000000000000000000dbba2",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.164.215",
+            "ipv6": "fd6d:6573:6876:0:b30b:da46:5db4:786d"
+          }
+        ],
+        "conflicts": []
+      }
+    },
+    {
+      "name": "lower_bound_same_peer_lww_not_overridden_by_anchored",
+      "comment": "per-peer LWW uses (HLC, author, op_hash) without anchored: x's later unanchored lease on move replaces x's earlier anchored lease on free, then loses the conflict on move to y's anchored lease",
+      "input": {
+        "ipv4_prefix": "10.77.0.0/16",
+        "ipv6_prefix": "fd6d:6573:6876::/64",
+        "ops": [
+          {
+            "op_hash": "b464832c8b71a31847fab10888bed721564cbc3bfd0b5f8cc7176ec9bb7edbcf",
+            "hlc": 115697988403200000,
+            "author": "c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf",
+            "uid": "a0a10000000000000000000000000244",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.131.70"
+          },
+          {
+            "op_hash": "ea13b4dd46cb27a805972cb0211413bc29ddaf13f120e4d75e8e8da85dc11b1a",
+            "hlc": 115697988403265536,
+            "author": "c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf",
+            "uid": "a0a1000000000000000000000000011f",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.173.142"
+          },
+          {
+            "op_hash": "c1733e192944cfe87ff71ea9453a118914bcc303f497e089d6def57bd24eb83e",
+            "hlc": 115697988403331072,
+            "author": "c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf",
+            "uid": "a0a10000000000000000000000007d9e",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.196.27"
+          },
+          {
+            "op_hash": "2d4b07e557c1f7bd4a5da8a2c63a08284ffc0f9edf4354729602877aa603d470",
+            "hlc": 115697988403396608,
+            "author": "c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf",
+            "uid": "a0a10000000000000000000000001385",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.0.54"
+          },
+          {
+            "op_hash": "9d0595c87ec5e60b3710ee9ead60b5eb8f5acc1b5aa00f6378d296111496ead9",
+            "hlc": 115697988403462144,
+            "author": "c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf",
+            "uid": "a0a100000000000000000000000026eb",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.133.210"
+          },
+          {
+            "op_hash": "9fb8e1e23dcd028020bb4ff9ab5546658be2d882a85dbb9935f9e417765e844a",
+            "hlc": 115697988403527680,
+            "author": "c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf",
+            "uid": "57e480785cc1183334e32dd14f514b68",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.58.80"
+          },
+          {
+            "op_hash": "e579f93667ca06678589d7decf226f27dc1240c89a4603ff7e0e448a56eee6f0",
+            "hlc": 115697988403593216,
+            "author": "c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf",
+            "uid": "57e480785cc1183334e32dd14f514b68",
+            "d": 0,
+            "c_d": 1,
+            "ipv4": "10.77.89.193"
+          },
+          {
+            "op_hash": "056547a806979d78673b8f8347e23bf7e942822a6d74d93c368138c6ed57b6dc",
+            "hlc": 115697988403658752,
+            "author": "c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf",
+            "uid": "57e480785cc1183334e32dd14f514b68",
+            "d": 1,
+            "c_d": 0,
+            "ipv4": "10.77.69.59"
+          },
+          {
+            "op_hash": "fa833a6d1370bf4e5cb64fdfebf4bd3eec1b2a20ccee4acd543a7b8c1995c88d",
+            "hlc": 115697988416307200,
+            "author": "c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf",
+            "uid": "a0a100000000000000000000000dbba1",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.164.215",
+            "anchored": true
+          },
+          {
+            "op_hash": "ead53fdc1d520187b8fdc34653a5a166c5813c55fe51e8f35034b9695160a81d",
+            "hlc": 115697988416307205,
+            "author": "e0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfeff",
+            "uid": "a0a100000000000000000000000dbba2",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.131.40",
+            "anchored": true
+          },
+          {
+            "op_hash": "04b4277b64fd7d4acbb7e8a5b544733c60f5040981c31bdbde68be64052f957f",
+            "hlc": 115697988416307210,
+            "author": "c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf",
+            "uid": "a0a100000000000000000000000dbba1",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.131.40",
+            "anchored": false
+          }
+        ]
+      },
+      "expect": {
+        "installed": [
+          {
+            "uid": "57e480785cc1183334e32dd14f514b68",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.58.80",
+            "ipv6": "fd6d:6573:6876:0:7824:760:3a78:5158"
+          },
+          {
+            "uid": "57e480785cc1183334e32dd14f514b68",
+            "d": 0,
+            "c_d": 1,
+            "ipv4": "10.77.89.193",
+            "ipv6": "fd6d:6573:6876:0:3f1b:5899:ef6d:499f"
+          },
+          {
+            "uid": "57e480785cc1183334e32dd14f514b68",
+            "d": 1,
+            "c_d": 0,
+            "ipv4": "10.77.69.59",
+            "ipv6": "fd6d:6573:6876:0:d989:4d3e:46c2:e613"
+          },
+          {
+            "uid": "a0a1000000000000000000000000011f",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.173.142",
+            "ipv6": "fd6d:6573:6876:0:7780:83ca:73b8:e9fa"
+          },
+          {
+            "uid": "a0a10000000000000000000000000244",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.131.70",
+            "ipv6": "fd6d:6573:6876:0:5de5:c5bb:fef5:9b9c"
+          },
+          {
+            "uid": "a0a10000000000000000000000001385",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.0.54",
+            "ipv6": "fd6d:6573:6876:0:b9b8:93e3:fde9:29c8"
+          },
+          {
+            "uid": "a0a100000000000000000000000026eb",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.133.210",
+            "ipv6": "fd6d:6573:6876:0:9709:92c8:a22c:f862"
+          },
+          {
+            "uid": "a0a10000000000000000000000007d9e",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.196.27",
+            "ipv6": "fd6d:6573:6876:0:1cb0:a932:782f:9ef6"
+          },
+          {
+            "uid": "a0a100000000000000000000000dbba2",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.131.40",
+            "ipv6": "fd6d:6573:6876:0:b30b:da46:5db4:786d"
+          }
+        ],
+        "conflicts": [
+          {
+            "uid": "a0a100000000000000000000000dbba1",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.131.40",
+            "lost_to": {
+              "uid": "a0a100000000000000000000000dbba2",
+              "d": 0,
+              "c_d": 0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "lower_bound_tombstone_removes_anchored",
+      "comment": "anchored Put tombstoned by a later op frees the IPv4 for a remaining unanchored Put",
+      "input": {
+        "ipv4_prefix": "10.77.0.0/16",
+        "ipv6_prefix": "fd6d:6573:6876::/64",
+        "ops": [
+          {
+            "op_hash": "b464832c8b71a31847fab10888bed721564cbc3bfd0b5f8cc7176ec9bb7edbcf",
+            "hlc": 115697988403200000,
+            "author": "c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf",
+            "uid": "a0a10000000000000000000000000244",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.131.70"
+          },
+          {
+            "op_hash": "ea13b4dd46cb27a805972cb0211413bc29ddaf13f120e4d75e8e8da85dc11b1a",
+            "hlc": 115697988403265536,
+            "author": "c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf",
+            "uid": "a0a1000000000000000000000000011f",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.173.142"
+          },
+          {
+            "op_hash": "c1733e192944cfe87ff71ea9453a118914bcc303f497e089d6def57bd24eb83e",
+            "hlc": 115697988403331072,
+            "author": "c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf",
+            "uid": "a0a10000000000000000000000007d9e",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.196.27"
+          },
+          {
+            "op_hash": "2d4b07e557c1f7bd4a5da8a2c63a08284ffc0f9edf4354729602877aa603d470",
+            "hlc": 115697988403396608,
+            "author": "c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf",
+            "uid": "a0a10000000000000000000000001385",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.0.54"
+          },
+          {
+            "op_hash": "9d0595c87ec5e60b3710ee9ead60b5eb8f5acc1b5aa00f6378d296111496ead9",
+            "hlc": 115697988403462144,
+            "author": "c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf",
+            "uid": "a0a100000000000000000000000026eb",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.133.210"
+          },
+          {
+            "op_hash": "9fb8e1e23dcd028020bb4ff9ab5546658be2d882a85dbb9935f9e417765e844a",
+            "hlc": 115697988403527680,
+            "author": "c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf",
+            "uid": "57e480785cc1183334e32dd14f514b68",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.58.80"
+          },
+          {
+            "op_hash": "e579f93667ca06678589d7decf226f27dc1240c89a4603ff7e0e448a56eee6f0",
+            "hlc": 115697988403593216,
+            "author": "c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf",
+            "uid": "57e480785cc1183334e32dd14f514b68",
+            "d": 0,
+            "c_d": 1,
+            "ipv4": "10.77.89.193"
+          },
+          {
+            "op_hash": "056547a806979d78673b8f8347e23bf7e942822a6d74d93c368138c6ed57b6dc",
+            "hlc": 115697988403658752,
+            "author": "c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf",
+            "uid": "57e480785cc1183334e32dd14f514b68",
+            "d": 1,
+            "c_d": 0,
+            "ipv4": "10.77.69.59"
+          },
+          {
+            "op_hash": "466ce46bb69b1a22501244366b8cce1a52a940c0e09d6e6af7e5b55a78f8e5ac",
+            "hlc": 115697988416307200,
+            "author": "c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf",
+            "uid": "a0a100000000000000000000000dbba1",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.164.215",
+            "anchored": true
+          },
+          {
+            "op_hash": "d29c0ad9b7151c52bed599cab3b2a6db551dcb1bbdea6f260980c081be657ce7",
+            "hlc": 115697988416307210,
+            "author": "c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf",
+            "uid": "a0a100000000000000000000000dbba1",
+            "d": 0,
+            "c_d": 0,
+            "tombstone": true
+          },
+          {
+            "op_hash": "bf4524dfd87f2eeeed808aea3e14e8a89e3dd86098d3911a22a0f1805ac72337",
+            "hlc": 115697988416307220,
+            "author": "e0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfeff",
+            "uid": "a0a100000000000000000000000dbba2",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.164.215",
+            "anchored": false
+          }
+        ]
+      },
+      "expect": {
+        "installed": [
+          {
+            "uid": "57e480785cc1183334e32dd14f514b68",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.58.80",
+            "ipv6": "fd6d:6573:6876:0:7824:760:3a78:5158"
+          },
+          {
+            "uid": "57e480785cc1183334e32dd14f514b68",
+            "d": 0,
+            "c_d": 1,
+            "ipv4": "10.77.89.193",
+            "ipv6": "fd6d:6573:6876:0:3f1b:5899:ef6d:499f"
+          },
+          {
+            "uid": "57e480785cc1183334e32dd14f514b68",
+            "d": 1,
+            "c_d": 0,
+            "ipv4": "10.77.69.59",
+            "ipv6": "fd6d:6573:6876:0:d989:4d3e:46c2:e613"
+          },
+          {
+            "uid": "a0a1000000000000000000000000011f",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.173.142",
+            "ipv6": "fd6d:6573:6876:0:7780:83ca:73b8:e9fa"
+          },
+          {
+            "uid": "a0a10000000000000000000000000244",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.131.70",
+            "ipv6": "fd6d:6573:6876:0:5de5:c5bb:fef5:9b9c"
+          },
+          {
+            "uid": "a0a10000000000000000000000001385",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.0.54",
+            "ipv6": "fd6d:6573:6876:0:b9b8:93e3:fde9:29c8"
+          },
+          {
+            "uid": "a0a100000000000000000000000026eb",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.133.210",
+            "ipv6": "fd6d:6573:6876:0:9709:92c8:a22c:f862"
+          },
+          {
+            "uid": "a0a10000000000000000000000007d9e",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.196.27",
+            "ipv6": "fd6d:6573:6876:0:1cb0:a932:782f:9ef6"
+          },
+          {
+            "uid": "a0a100000000000000000000000dbba2",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.164.215",
+            "ipv6": "fd6d:6573:6876:0:b30b:da46:5db4:786d"
+          }
+        ],
+        "conflicts": []
+      }
+    },
+    {
+      "name": "equal_hlc_hash_tiebreak_by_peer",
+      "comment": "synthetic tie on (anchored, HLC, op_hash): smaller peer (uid, d, c_d) keeps the IPv4",
+      "input": {
+        "ipv4_prefix": "10.77.0.0/16",
+        "ipv6_prefix": "fd6d:6573:6876::/64",
+        "ops": [
+          {
+            "op_hash": "b464832c8b71a31847fab10888bed721564cbc3bfd0b5f8cc7176ec9bb7edbcf",
+            "hlc": 115697988403200000,
+            "author": "c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf",
+            "uid": "a0a10000000000000000000000000244",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.131.70"
+          },
+          {
+            "op_hash": "ea13b4dd46cb27a805972cb0211413bc29ddaf13f120e4d75e8e8da85dc11b1a",
+            "hlc": 115697988403265536,
+            "author": "c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf",
+            "uid": "a0a1000000000000000000000000011f",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.173.142"
+          },
+          {
+            "op_hash": "c1733e192944cfe87ff71ea9453a118914bcc303f497e089d6def57bd24eb83e",
+            "hlc": 115697988403331072,
+            "author": "c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf",
+            "uid": "a0a10000000000000000000000007d9e",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.196.27"
+          },
+          {
+            "op_hash": "2d4b07e557c1f7bd4a5da8a2c63a08284ffc0f9edf4354729602877aa603d470",
+            "hlc": 115697988403396608,
+            "author": "c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf",
+            "uid": "a0a10000000000000000000000001385",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.0.54"
+          },
+          {
+            "op_hash": "9d0595c87ec5e60b3710ee9ead60b5eb8f5acc1b5aa00f6378d296111496ead9",
+            "hlc": 115697988403462144,
+            "author": "c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf",
+            "uid": "a0a100000000000000000000000026eb",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.133.210"
+          },
+          {
+            "op_hash": "9fb8e1e23dcd028020bb4ff9ab5546658be2d882a85dbb9935f9e417765e844a",
+            "hlc": 115697988403527680,
+            "author": "c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf",
+            "uid": "57e480785cc1183334e32dd14f514b68",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.58.80"
+          },
+          {
+            "op_hash": "e579f93667ca06678589d7decf226f27dc1240c89a4603ff7e0e448a56eee6f0",
+            "hlc": 115697988403593216,
+            "author": "c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf",
+            "uid": "57e480785cc1183334e32dd14f514b68",
+            "d": 0,
+            "c_d": 1,
+            "ipv4": "10.77.89.193"
+          },
+          {
+            "op_hash": "056547a806979d78673b8f8347e23bf7e942822a6d74d93c368138c6ed57b6dc",
+            "hlc": 115697988403658752,
+            "author": "c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf",
+            "uid": "57e480785cc1183334e32dd14f514b68",
+            "d": 1,
+            "c_d": 0,
+            "ipv4": "10.77.69.59"
+          },
+          {
+            "op_hash": "e882f1def65a74ea20943f3818e9918356ae4dc7453b7dee17765b25654fdc6f",
+            "hlc": 115697988416307200,
+            "author": "e0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfeff",
+            "uid": "a0a100000000000000000000000dbba2",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.164.215"
+          },
+          {
+            "op_hash": "e882f1def65a74ea20943f3818e9918356ae4dc7453b7dee17765b25654fdc6f",
+            "hlc": 115697988416307200,
+            "author": "c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf",
+            "uid": "a0a100000000000000000000000dbba1",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.164.215"
+          }
+        ]
+      },
+      "expect": {
+        "installed": [
+          {
+            "uid": "57e480785cc1183334e32dd14f514b68",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.58.80",
+            "ipv6": "fd6d:6573:6876:0:7824:760:3a78:5158"
+          },
+          {
+            "uid": "57e480785cc1183334e32dd14f514b68",
+            "d": 0,
+            "c_d": 1,
+            "ipv4": "10.77.89.193",
+            "ipv6": "fd6d:6573:6876:0:3f1b:5899:ef6d:499f"
+          },
+          {
+            "uid": "57e480785cc1183334e32dd14f514b68",
+            "d": 1,
+            "c_d": 0,
+            "ipv4": "10.77.69.59",
+            "ipv6": "fd6d:6573:6876:0:d989:4d3e:46c2:e613"
+          },
+          {
+            "uid": "a0a1000000000000000000000000011f",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.173.142",
+            "ipv6": "fd6d:6573:6876:0:7780:83ca:73b8:e9fa"
+          },
+          {
+            "uid": "a0a10000000000000000000000000244",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.131.70",
+            "ipv6": "fd6d:6573:6876:0:5de5:c5bb:fef5:9b9c"
+          },
+          {
+            "uid": "a0a10000000000000000000000001385",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.0.54",
+            "ipv6": "fd6d:6573:6876:0:b9b8:93e3:fde9:29c8"
+          },
+          {
+            "uid": "a0a100000000000000000000000026eb",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.133.210",
+            "ipv6": "fd6d:6573:6876:0:9709:92c8:a22c:f862"
+          },
+          {
+            "uid": "a0a10000000000000000000000007d9e",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.196.27",
+            "ipv6": "fd6d:6573:6876:0:1cb0:a932:782f:9ef6"
+          },
+          {
+            "uid": "a0a100000000000000000000000dbba1",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.164.215",
+            "ipv6": "fd6d:6573:6876:0:2e5a:895:67d0:9f2c"
+          }
+        ],
+        "conflicts": [
+          {
+            "uid": "a0a100000000000000000000000dbba2",
+            "d": 0,
+            "c_d": 0,
+            "ipv4": "10.77.164.215",
+            "lost_to": {
+              "uid": "a0a100000000000000000000000dbba1",
+              "d": 0,
+              "c_d": 0
+            }
+          }
+        ]
       }
     },
     {

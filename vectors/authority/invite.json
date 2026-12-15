@@ -1,0 +1,333 @@
+{
+  "suite": "authority/invite",
+  "version": 1,
+  "spec": "spec/proto/authority/README.md; ADR-0016, ADR-0031",
+  "generator": "spec/vectors/authority/gen_reference.py",
+  "description": "Device enrollment invite v1 JSON and meshvpn-invite:<base64url> URI encoding, parsing, and deterministic validation order (spec/proto/authority/README.md §5.6).",
+  "cases": [
+    {
+      "name": "encode-pin-key",
+      "comment": "minimal v1 invite with a single Ed25519 pin_key authority",
+      "input": {
+        "kind": "encode",
+        "invite": {
+          "version": 1,
+          "network_id": "a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d69867717",
+          "device_id": "6465762d6c6170746f702d3031",
+          "bundle_token": "qLUz9dZ2Yf4hoq0dMulkGYW6LSlLKtX2",
+          "authorities": [
+            {
+              "url": "https://198.51.100.10:8443",
+              "pin_key": "a781f737ce8a3fe79d61d5b9e8c0bd3c8f1d6851fdf6a8abd3e9599e94a571b3"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "json": "{\"version\":1,\"network_id\":\"a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d69867717\",\"device_id\":\"6465762d6c6170746f702d3031\",\"bundle_token\":\"qLUz9dZ2Yf4hoq0dMulkGYW6LSlLKtX2\",\"authorities\":[{\"url\":\"https://198.51.100.10:8443\",\"pin_key\":\"a781f737ce8a3fe79d61d5b9e8c0bd3c8f1d6851fdf6a8abd3e9599e94a571b3\"}]}",
+        "uri": "meshvpn-invite:eyJ2ZXJzaW9uIjoxLCJuZXR3b3JrX2lkIjoiYTJkYzdlY2ZiYzg3OTZjY2NhYTM4YTViMDA2M2Y0NTY4ZTllNDVkOGY3YWU5MjI2YmM2ZTBkN2Q2OTg2NzcxNyIsImRldmljZV9pZCI6IjY0NjU3NjJkNmM2MTcwNzQ2ZjcwMmQzMDMxIiwiYnVuZGxlX3Rva2VuIjoicUxVejlkWjJZZjRob3EwZE11bGtHWVc2TFNsTEt0WDIiLCJhdXRob3JpdGllcyI6W3sidXJsIjoiaHR0cHM6Ly8xOTguNTEuMTAwLjEwOjg0NDMiLCJwaW5fa2V5IjoiYTc4MWY3MzdjZThhM2ZlNzlkNjFkNWI5ZThjMGJkM2M4ZjFkNjg1MWZkZjZhOGFiZDNlOTU5OWU5NGE1NzFiMyJ9XX0",
+        "network_id": "a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d69867717",
+        "device_id": "6465762d6c6170746f702d3031",
+        "bundle_token": "a8b533f5d67661fe21a2ad1d32e9641985ba2d294b2ad5f6"
+      }
+    },
+    {
+      "name": "encode-multi-authority",
+      "comment": "multiple authorities covering pin_key, pin_id, and webpki",
+      "input": {
+        "kind": "encode",
+        "invite": {
+          "version": 1,
+          "network_id": "a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d69867717",
+          "device_id": "6465762d6c6170746f702d3031",
+          "bundle_token": "qLUz9dZ2Yf4hoq0dMulkGYW6LSlLKtX2",
+          "authorities": [
+            {
+              "url": "https://198.51.100.10:8443",
+              "pin_key": "a781f737ce8a3fe79d61d5b9e8c0bd3c8f1d6851fdf6a8abd3e9599e94a571b3"
+            },
+            {
+              "url": "https://192.0.2.20:8443",
+              "pin_id": "d92fccaa4406e66f0571a6ffa83c2c60b8e0827941016339b2a0444e50b5ee3d"
+            },
+            {
+              "url": "https://auth.example.net",
+              "webpki": true
+            }
+          ]
+        }
+      },
+      "expect": {
+        "json": "{\"version\":1,\"network_id\":\"a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d69867717\",\"device_id\":\"6465762d6c6170746f702d3031\",\"bundle_token\":\"qLUz9dZ2Yf4hoq0dMulkGYW6LSlLKtX2\",\"authorities\":[{\"url\":\"https://198.51.100.10:8443\",\"pin_key\":\"a781f737ce8a3fe79d61d5b9e8c0bd3c8f1d6851fdf6a8abd3e9599e94a571b3\"},{\"url\":\"https://192.0.2.20:8443\",\"pin_id\":\"d92fccaa4406e66f0571a6ffa83c2c60b8e0827941016339b2a0444e50b5ee3d\"},{\"url\":\"https://auth.example.net\",\"webpki\":true}]}",
+        "uri": "meshvpn-invite:eyJ2ZXJzaW9uIjoxLCJuZXR3b3JrX2lkIjoiYTJkYzdlY2ZiYzg3OTZjY2NhYTM4YTViMDA2M2Y0NTY4ZTllNDVkOGY3YWU5MjI2YmM2ZTBkN2Q2OTg2NzcxNyIsImRldmljZV9pZCI6IjY0NjU3NjJkNmM2MTcwNzQ2ZjcwMmQzMDMxIiwiYnVuZGxlX3Rva2VuIjoicUxVejlkWjJZZjRob3EwZE11bGtHWVc2TFNsTEt0WDIiLCJhdXRob3JpdGllcyI6W3sidXJsIjoiaHR0cHM6Ly8xOTguNTEuMTAwLjEwOjg0NDMiLCJwaW5fa2V5IjoiYTc4MWY3MzdjZThhM2ZlNzlkNjFkNWI5ZThjMGJkM2M4ZjFkNjg1MWZkZjZhOGFiZDNlOTU5OWU5NGE1NzFiMyJ9LHsidXJsIjoiaHR0cHM6Ly8xOTIuMC4yLjIwOjg0NDMiLCJwaW5faWQiOiJkOTJmY2NhYTQ0MDZlNjZmMDU3MWE2ZmZhODNjMmM2MGI4ZTA4Mjc5NDEwMTYzMzliMmEwNDQ0ZTUwYjVlZTNkIn0seyJ1cmwiOiJodHRwczovL2F1dGguZXhhbXBsZS5uZXQiLCJ3ZWJwa2kiOnRydWV9XX0",
+        "network_id": "a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d69867717",
+        "device_id": "6465762d6c6170746f702d3031",
+        "bundle_token": "a8b533f5d67661fe21a2ad1d32e9641985ba2d294b2ad5f6"
+      }
+    },
+    {
+      "name": "parse-uri-whitespace",
+      "comment": "meshvpn-invite: URI with surrounding whitespace",
+      "input": {
+        "kind": "parse",
+        "arg": "  meshvpn-invite:eyJ2ZXJzaW9uIjoxLCJuZXR3b3JrX2lkIjoiYTJkYzdlY2ZiYzg3OTZjY2NhYTM4YTViMDA2M2Y0NTY4ZTllNDVkOGY3YWU5MjI2YmM2ZTBkN2Q2OTg2NzcxNyIsImRldmljZV9pZCI6IjY0NjU3NjJkNmM2MTcwNzQ2ZjcwMmQzMDMxIiwiYnVuZGxlX3Rva2VuIjoicUxVejlkWjJZZjRob3EwZE11bGtHWVc2TFNsTEt0WDIiLCJhdXRob3JpdGllcyI6W3sidXJsIjoiaHR0cHM6Ly8xOTguNTEuMTAwLjEwOjg0NDMiLCJwaW5fa2V5IjoiYTc4MWY3MzdjZThhM2ZlNzlkNjFkNWI5ZThjMGJkM2M4ZjFkNjg1MWZkZjZhOGFiZDNlOTU5OWU5NGE1NzFiMyJ9XX0\n"
+      },
+      "expect": {
+        "version": 1,
+        "network_id": "a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d69867717",
+        "device_id": "6465762d6c6170746f702d3031",
+        "bundle_token": "a8b533f5d67661fe21a2ad1d32e9641985ba2d294b2ad5f6",
+        "authorities": [
+          {
+            "url": "https://198.51.100.10:8443",
+            "pin_key": "a781f737ce8a3fe79d61d5b9e8c0bd3c8f1d6851fdf6a8abd3e9599e94a571b3"
+          }
+        ]
+      }
+    },
+    {
+      "name": "parse-json-multi",
+      "comment": "raw JSON invite document with multiple authorities",
+      "input": {
+        "kind": "parse",
+        "arg": "{\"version\":1,\"network_id\":\"a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d69867717\",\"device_id\":\"6465762d6c6170746f702d3031\",\"bundle_token\":\"qLUz9dZ2Yf4hoq0dMulkGYW6LSlLKtX2\",\"authorities\":[{\"url\":\"https://198.51.100.10:8443\",\"pin_key\":\"a781f737ce8a3fe79d61d5b9e8c0bd3c8f1d6851fdf6a8abd3e9599e94a571b3\"},{\"url\":\"https://192.0.2.20:8443\",\"pin_id\":\"d92fccaa4406e66f0571a6ffa83c2c60b8e0827941016339b2a0444e50b5ee3d\"},{\"url\":\"https://auth.example.net\",\"webpki\":true}]}"
+      },
+      "expect": {
+        "version": 1,
+        "network_id": "a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d69867717",
+        "device_id": "6465762d6c6170746f702d3031",
+        "bundle_token": "a8b533f5d67661fe21a2ad1d32e9641985ba2d294b2ad5f6",
+        "authorities": [
+          {
+            "url": "https://198.51.100.10:8443",
+            "pin_key": "a781f737ce8a3fe79d61d5b9e8c0bd3c8f1d6851fdf6a8abd3e9599e94a571b3"
+          },
+          {
+            "url": "https://192.0.2.20:8443",
+            "pin_id": "d92fccaa4406e66f0571a6ffa83c2c60b8e0827941016339b2a0444e50b5ee3d"
+          },
+          {
+            "url": "https://auth.example.net",
+            "webpki": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "parse-device-id-1b",
+      "comment": "minimum 1-byte device_id",
+      "input": {
+        "kind": "parse",
+        "arg": "meshvpn-invite:eyJ2ZXJzaW9uIjoxLCJuZXR3b3JrX2lkIjoiYTJkYzdlY2ZiYzg3OTZjY2NhYTM4YTViMDA2M2Y0NTY4ZTllNDVkOGY3YWU5MjI2YmM2ZTBkN2Q2OTg2NzcxNyIsImRldmljZV9pZCI6IjAxIiwiYnVuZGxlX3Rva2VuIjoicUxVejlkWjJZZjRob3EwZE11bGtHWVc2TFNsTEt0WDIiLCJhdXRob3JpdGllcyI6W3sidXJsIjoiaHR0cHM6Ly8xOTguNTEuMTAwLjEwOjg0NDMiLCJwaW5fa2V5IjoiYTc4MWY3MzdjZThhM2ZlNzlkNjFkNWI5ZThjMGJkM2M4ZjFkNjg1MWZkZjZhOGFiZDNlOTU5OWU5NGE1NzFiMyJ9XX0"
+      },
+      "expect": {
+        "version": 1,
+        "network_id": "a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d69867717",
+        "device_id": "01",
+        "bundle_token": "a8b533f5d67661fe21a2ad1d32e9641985ba2d294b2ad5f6",
+        "authorities": [
+          {
+            "url": "https://198.51.100.10:8443",
+            "pin_key": "a781f737ce8a3fe79d61d5b9e8c0bd3c8f1d6851fdf6a8abd3e9599e94a571b3"
+          }
+        ]
+      }
+    },
+    {
+      "name": "parse-device-id-64b",
+      "comment": "maximum 64-byte device_id",
+      "input": {
+        "kind": "parse",
+        "arg": "meshvpn-invite:eyJ2ZXJzaW9uIjoxLCJuZXR3b3JrX2lkIjoiYTJkYzdlY2ZiYzg3OTZjY2NhYTM4YTViMDA2M2Y0NTY4ZTllNDVkOGY3YWU5MjI2YmM2ZTBkN2Q2OTg2NzcxNyIsImRldmljZV9pZCI6ImFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiIiwiYnVuZGxlX3Rva2VuIjoicUxVejlkWjJZZjRob3EwZE11bGtHWVc2TFNsTEt0WDIiLCJhdXRob3JpdGllcyI6W3sidXJsIjoiaHR0cHM6Ly8xOTguNTEuMTAwLjEwOjg0NDMiLCJwaW5fa2V5IjoiYTc4MWY3MzdjZThhM2ZlNzlkNjFkNWI5ZThjMGJkM2M4ZjFkNjg1MWZkZjZhOGFiZDNlOTU5OWU5NGE1NzFiMyJ9XX0"
+      },
+      "expect": {
+        "version": 1,
+        "network_id": "a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d69867717",
+        "device_id": "abababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababab",
+        "bundle_token": "a8b533f5d67661fe21a2ad1d32e9641985ba2d294b2ad5f6",
+        "authorities": [
+          {
+            "url": "https://198.51.100.10:8443",
+            "pin_key": "a781f737ce8a3fe79d61d5b9e8c0bd3c8f1d6851fdf6a8abd3e9599e94a571b3"
+          }
+        ]
+      }
+    },
+    {
+      "name": "err-bad-base64",
+      "comment": "invalid base64url character in URI payload",
+      "input": {
+        "kind": "parse",
+        "arg": "meshvpn-invite:not!valid!b64"
+      },
+      "expect": {
+        "error": "bad_base64"
+      }
+    },
+    {
+      "name": "err-padded-base64",
+      "comment": "padded base64url in URI payload is rejected",
+      "input": {
+        "kind": "parse",
+        "arg": "meshvpn-invite:e30="
+      },
+      "expect": {
+        "error": "bad_base64"
+      }
+    },
+    {
+      "name": "err-bad-json",
+      "comment": "malformed JSON inside valid base64url URI",
+      "input": {
+        "kind": "parse",
+        "arg": "meshvpn-invite:e2JhZA"
+      },
+      "expect": {
+        "error": "bad_json"
+      }
+    },
+    {
+      "name": "err-bad-version",
+      "comment": "unsupported invite version 2",
+      "input": {
+        "kind": "parse",
+        "arg": "meshvpn-invite:eyJ2ZXJzaW9uIjoyLCJuZXR3b3JrX2lkIjoiYTJkYzdlY2ZiYzg3OTZjY2NhYTM4YTViMDA2M2Y0NTY4ZTllNDVkOGY3YWU5MjI2YmM2ZTBkN2Q2OTg2NzcxNyIsImRldmljZV9pZCI6IjY0NjU3NjJkNmM2MTcwNzQ2ZjcwMmQzMDMxIiwiYnVuZGxlX3Rva2VuIjoicUxVejlkWjJZZjRob3EwZE11bGtHWVc2TFNsTEt0WDIiLCJhdXRob3JpdGllcyI6W3sidXJsIjoiaHR0cHM6Ly8xOTguNTEuMTAwLjEwOjg0NDMiLCJwaW5fa2V5IjoiYTc4MWY3MzdjZThhM2ZlNzlkNjFkNWI5ZThjMGJkM2M4ZjFkNjg1MWZkZjZhOGFiZDNlOTU5OWU5NGE1NzFiMyJ9XX0"
+      },
+      "expect": {
+        "error": "bad_version"
+      }
+    },
+    {
+      "name": "err-network-id-len",
+      "comment": "network_id of 31 bytes",
+      "input": {
+        "kind": "parse",
+        "arg": "meshvpn-invite:eyJ2ZXJzaW9uIjoxLCJuZXR3b3JrX2lkIjoiYTJkYzdlY2ZiYzg3OTZjY2NhYTM4YTViMDA2M2Y0NTY4ZTllNDVkOGY3YWU5MjI2YmM2ZTBkN2Q2OTg2NzciLCJkZXZpY2VfaWQiOiI2NDY1NzYyZDZjNjE3MDc0NmY3MDJkMzAzMSIsImJ1bmRsZV90b2tlbiI6InFMVXo5ZFoyWWY0aG9xMGRNdWxrR1lXNkxTbExLdFgyIiwiYXV0aG9yaXRpZXMiOlt7InVybCI6Imh0dHBzOi8vMTk4LjUxLjEwMC4xMDo4NDQzIiwicGluX2tleSI6ImE3ODFmNzM3Y2U4YTNmZTc5ZDYxZDViOWU4YzBiZDNjOGYxZDY4NTFmZGY2YThhYmQzZTk1OTllOTRhNTcxYjMifV19"
+      },
+      "expect": {
+        "error": "bad_length"
+      }
+    },
+    {
+      "name": "err-device-id-empty",
+      "comment": "empty device_id",
+      "input": {
+        "kind": "parse",
+        "arg": "meshvpn-invite:eyJ2ZXJzaW9uIjoxLCJuZXR3b3JrX2lkIjoiYTJkYzdlY2ZiYzg3OTZjY2NhYTM4YTViMDA2M2Y0NTY4ZTllNDVkOGY3YWU5MjI2YmM2ZTBkN2Q2OTg2NzcxNyIsImRldmljZV9pZCI6IiIsImJ1bmRsZV90b2tlbiI6InFMVXo5ZFoyWWY0aG9xMGRNdWxrR1lXNkxTbExLdFgyIiwiYXV0aG9yaXRpZXMiOlt7InVybCI6Imh0dHBzOi8vMTk4LjUxLjEwMC4xMDo4NDQzIiwicGluX2tleSI6ImE3ODFmNzM3Y2U4YTNmZTc5ZDYxZDViOWU4YzBiZDNjOGYxZDY4NTFmZGY2YThhYmQzZTk1OTllOTRhNTcxYjMifV19"
+      },
+      "expect": {
+        "error": "bad_length"
+      }
+    },
+    {
+      "name": "err-device-id-too-long",
+      "comment": "device_id of 65 bytes",
+      "input": {
+        "kind": "parse",
+        "arg": "meshvpn-invite:eyJ2ZXJzaW9uIjoxLCJuZXR3b3JrX2lkIjoiYTJkYzdlY2ZiYzg3OTZjY2NhYTM4YTViMDA2M2Y0NTY4ZTllNDVkOGY3YWU5MjI2YmM2ZTBkN2Q2OTg2NzcxNyIsImRldmljZV9pZCI6ImFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWIiLCJidW5kbGVfdG9rZW4iOiJxTFV6OWRaMllmNGhvcTBkTXVsa0dZVzZMU2xMS3RYMiIsImF1dGhvcml0aWVzIjpbeyJ1cmwiOiJodHRwczovLzE5OC41MS4xMDAuMTA6ODQ0MyIsInBpbl9rZXkiOiJhNzgxZjczN2NlOGEzZmU3OWQ2MWQ1YjllOGMwYmQzYzhmMWQ2ODUxZmRmNmE4YWJkM2U5NTk5ZTk0YTU3MWIzIn1dfQ"
+      },
+      "expect": {
+        "error": "bad_length"
+      }
+    },
+    {
+      "name": "err-bundle-token-len",
+      "comment": "bundle_token encoding 23 bytes instead of 24",
+      "input": {
+        "kind": "parse",
+        "arg": "meshvpn-invite:eyJ2ZXJzaW9uIjoxLCJuZXR3b3JrX2lkIjoiYTJkYzdlY2ZiYzg3OTZjY2NhYTM4YTViMDA2M2Y0NTY4ZTllNDVkOGY3YWU5MjI2YmM2ZTBkN2Q2OTg2NzcxNyIsImRldmljZV9pZCI6IjY0NjU3NjJkNmM2MTcwNzQ2ZjcwMmQzMDMxIiwiYnVuZGxlX3Rva2VuIjoiRVJFUkVSRVJFUkVSRVJFUkVSRVJFUkVSRVJFUkVSRSIsImF1dGhvcml0aWVzIjpbeyJ1cmwiOiJodHRwczovLzE5OC41MS4xMDAuMTA6ODQ0MyIsInBpbl9rZXkiOiJhNzgxZjczN2NlOGEzZmU3OWQ2MWQ1YjllOGMwYmQzYzhmMWQ2ODUxZmRmNmE4YWJkM2U5NTk5ZTk0YTU3MWIzIn1dfQ"
+      },
+      "expect": {
+        "error": "bad_length"
+      }
+    },
+    {
+      "name": "err-bundle-token-padded",
+      "comment": "bundle_token with trailing '=' padding",
+      "input": {
+        "kind": "parse",
+        "arg": "meshvpn-invite:eyJ2ZXJzaW9uIjoxLCJuZXR3b3JrX2lkIjoiYTJkYzdlY2ZiYzg3OTZjY2NhYTM4YTViMDA2M2Y0NTY4ZTllNDVkOGY3YWU5MjI2YmM2ZTBkN2Q2OTg2NzcxNyIsImRldmljZV9pZCI6IjY0NjU3NjJkNmM2MTcwNzQ2ZjcwMmQzMDMxIiwiYnVuZGxlX3Rva2VuIjoiRVJFUkVSRVJFUkVSRVJFUkVSRVJFUkVSRVJFUkVSRVI9IiwiYXV0aG9yaXRpZXMiOlt7InVybCI6Imh0dHBzOi8vMTk4LjUxLjEwMC4xMDo4NDQzIiwicGluX2tleSI6ImE3ODFmNzM3Y2U4YTNmZTc5ZDYxZDViOWU4YzBiZDNjOGYxZDY4NTFmZGY2YThhYmQzZTk1OTllOTRhNTcxYjMifV19"
+      },
+      "expect": {
+        "error": "bad_length"
+      }
+    },
+    {
+      "name": "err-no-authorities",
+      "comment": "empty authorities list",
+      "input": {
+        "kind": "parse",
+        "arg": "meshvpn-invite:eyJ2ZXJzaW9uIjoxLCJuZXR3b3JrX2lkIjoiYTJkYzdlY2ZiYzg3OTZjY2NhYTM4YTViMDA2M2Y0NTY4ZTllNDVkOGY3YWU5MjI2YmM2ZTBkN2Q2OTg2NzcxNyIsImRldmljZV9pZCI6IjY0NjU3NjJkNmM2MTcwNzQ2ZjcwMmQzMDMxIiwiYnVuZGxlX3Rva2VuIjoicUxVejlkWjJZZjRob3EwZE11bGtHWVc2TFNsTEt0WDIiLCJhdXRob3JpdGllcyI6W119"
+      },
+      "expect": {
+        "error": "bad_value"
+      }
+    },
+    {
+      "name": "err-authority-http",
+      "comment": "plain http:// authority URL is rejected",
+      "input": {
+        "kind": "parse",
+        "arg": "meshvpn-invite:eyJ2ZXJzaW9uIjoxLCJuZXR3b3JrX2lkIjoiYTJkYzdlY2ZiYzg3OTZjY2NhYTM4YTViMDA2M2Y0NTY4ZTllNDVkOGY3YWU5MjI2YmM2ZTBkN2Q2OTg2NzcxNyIsImRldmljZV9pZCI6IjY0NjU3NjJkNmM2MTcwNzQ2ZjcwMmQzMDMxIiwiYnVuZGxlX3Rva2VuIjoicUxVejlkWjJZZjRob3EwZE11bGtHWVc2TFNsTEt0WDIiLCJhdXRob3JpdGllcyI6W3sidXJsIjoiaHR0cDovLzE5OC41MS4xMDAuMTA6ODQ0MyIsInBpbl9rZXkiOiJhNzgxZjczN2NlOGEzZmU3OWQ2MWQ1YjllOGMwYmQzYzhmMWQ2ODUxZmRmNmE4YWJkM2U5NTk5ZTk0YTU3MWIzIn1dfQ"
+      },
+      "expect": {
+        "error": "bad_value"
+      }
+    },
+    {
+      "name": "err-authority-no-host",
+      "comment": "https URL without host is rejected",
+      "input": {
+        "kind": "parse",
+        "arg": "meshvpn-invite:eyJ2ZXJzaW9uIjoxLCJuZXR3b3JrX2lkIjoiYTJkYzdlY2ZiYzg3OTZjY2NhYTM4YTViMDA2M2Y0NTY4ZTllNDVkOGY3YWU5MjI2YmM2ZTBkN2Q2OTg2NzcxNyIsImRldmljZV9pZCI6IjY0NjU3NjJkNmM2MTcwNzQ2ZjcwMmQzMDMxIiwiYnVuZGxlX3Rva2VuIjoicUxVejlkWjJZZjRob3EwZE11bGtHWVc2TFNsTEt0WDIiLCJhdXRob3JpdGllcyI6W3sidXJsIjoiaHR0cHM6Ly8vdjEiLCJwaW5fa2V5IjoiYTc4MWY3MzdjZThhM2ZlNzlkNjFkNWI5ZThjMGJkM2M4ZjFkNjg1MWZkZjZhOGFiZDNlOTU5OWU5NGE1NzFiMyJ9XX0"
+      },
+      "expect": {
+        "error": "bad_value"
+      }
+    },
+    {
+      "name": "err-authority-pin-key-len",
+      "comment": "pin_key of 31 bytes",
+      "input": {
+        "kind": "parse",
+        "arg": "meshvpn-invite:eyJ2ZXJzaW9uIjoxLCJuZXR3b3JrX2lkIjoiYTJkYzdlY2ZiYzg3OTZjY2NhYTM4YTViMDA2M2Y0NTY4ZTllNDVkOGY3YWU5MjI2YmM2ZTBkN2Q2OTg2NzcxNyIsImRldmljZV9pZCI6IjY0NjU3NjJkNmM2MTcwNzQ2ZjcwMmQzMDMxIiwiYnVuZGxlX3Rva2VuIjoicUxVejlkWjJZZjRob3EwZE11bGtHWVc2TFNsTEt0WDIiLCJhdXRob3JpdGllcyI6W3sidXJsIjoiaHR0cHM6Ly8xOTguNTEuMTAwLjEwOjg0NDMiLCJwaW5fa2V5IjoiYTc4MWY3MzdjZThhM2ZlNzlkNjFkNWI5ZThjMGJkM2M4ZjFkNjg1MWZkZjZhOGFiZDNlOTU5OWU5NGE1NzEifV19"
+      },
+      "expect": {
+        "error": "bad_length"
+      }
+    },
+    {
+      "name": "err-authority-pin-id-len",
+      "comment": "pin_id of 31 bytes",
+      "input": {
+        "kind": "parse",
+        "arg": "meshvpn-invite:eyJ2ZXJzaW9uIjoxLCJuZXR3b3JrX2lkIjoiYTJkYzdlY2ZiYzg3OTZjY2NhYTM4YTViMDA2M2Y0NTY4ZTllNDVkOGY3YWU5MjI2YmM2ZTBkN2Q2OTg2NzcxNyIsImRldmljZV9pZCI6IjY0NjU3NjJkNmM2MTcwNzQ2ZjcwMmQzMDMxIiwiYnVuZGxlX3Rva2VuIjoicUxVejlkWjJZZjRob3EwZE11bGtHWVc2TFNsTEt0WDIiLCJhdXRob3JpdGllcyI6W3sidXJsIjoiaHR0cHM6Ly8xOTguNTEuMTAwLjEwOjg0NDMiLCJwaW5faWQiOiJkOTJmY2NhYTQ0MDZlNjZmMDU3MWE2ZmZhODNjMmM2MGI4ZTA4Mjc5NDEwMTYzMzliMmEwNDQ0ZTUwYjVlZSJ9XX0"
+      },
+      "expect": {
+        "error": "bad_length"
+      }
+    },
+    {
+      "name": "err-authority-unpinned",
+      "comment": "https authority with neither pin_key, pin_id, nor webpki=true",
+      "input": {
+        "kind": "parse",
+        "arg": "meshvpn-invite:eyJ2ZXJzaW9uIjoxLCJuZXR3b3JrX2lkIjoiYTJkYzdlY2ZiYzg3OTZjY2NhYTM4YTViMDA2M2Y0NTY4ZTllNDVkOGY3YWU5MjI2YmM2ZTBkN2Q2OTg2NzcxNyIsImRldmljZV9pZCI6IjY0NjU3NjJkNmM2MTcwNzQ2ZjcwMmQzMDMxIiwiYnVuZGxlX3Rva2VuIjoicUxVejlkWjJZZjRob3EwZE11bGtHWVc2TFNsTEt0WDIiLCJhdXRob3JpdGllcyI6W3sidXJsIjoiaHR0cHM6Ly8xOTguNTEuMTAwLjEwOjg0NDMifV19"
+      },
+      "expect": {
+        "error": "bad_fields"
+      }
+    },
+    {
+      "name": "err-order-version-before-lengths",
+      "comment": "bad_version takes precedence over bad_length when both apply",
+      "input": {
+        "kind": "parse",
+        "arg": "meshvpn-invite:eyJ2ZXJzaW9uIjoyLCJuZXR3b3JrX2lkIjoiMDAiLCJkZXZpY2VfaWQiOiI2NDY1NzYyZDZjNjE3MDc0NmY3MDJkMzAzMSIsImJ1bmRsZV90b2tlbiI6InFMVXo5ZFoyWWY0aG9xMGRNdWxrR1lXNkxTbExLdFgyIiwiYXV0aG9yaXRpZXMiOlt7InVybCI6Imh0dHBzOi8vMTk4LjUxLjEwMC4xMDo4NDQzIiwicGluX2tleSI6ImE3ODFmNzM3Y2U4YTNmZTc5ZDYxZDViOWU4YzBiZDNjOGYxZDY4NTFmZGY2YThhYmQzZTk1OTllOTRhNTcxYjMifV19"
+      },
+      "expect": {
+        "error": "bad_version"
+      }
+    }
+  ]
+}

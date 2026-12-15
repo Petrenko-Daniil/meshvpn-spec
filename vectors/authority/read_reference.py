@@ -10,11 +10,13 @@ Usage: python3 -I read_reference.py      # exit 1 and list any mismatched cases
 """
 
 import base64
+import binascii
 import hashlib
 import hmac
 import json
 import os
 import sys
+import urllib.parse
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MAX_INT64 = (1 << 63) - 1
@@ -550,14 +552,142 @@ def run_digest(case):
         return {"error": e.code}
 
 
+def b64url_nopad_dec(s):
+    if type(s) is not str or "=" in s or any(ch.isspace() for ch in s):
+        raise Err("bad_base64")
+    rem = len(s) % 4
+    if rem == 1:
+        raise Err("bad_base64")
+    try:
+        raw = base64.urlsafe_b64decode(s + "=" * ((4 - rem) % 4))
+    except (binascii.Error, ValueError):
+        raise Err("bad_base64")
+    if base64.urlsafe_b64encode(raw).rstrip(b"=").decode("ascii") != s:
+        raise Err("bad_base64")
+    return raw
+
+
+def hex_bytes(s, lo, hi):
+    if type(s) is not str:
+        raise Err("bad_json")
+    try:
+        b = bytes.fromhex(s)
+    except ValueError:
+        raise Err("bad_length")
+    if len(b) * 2 != len(s) or not (lo <= len(b) <= hi):
+        raise Err("bad_length")
+    return b
+
+
+def check_invite(inv):
+    if type(inv) is not dict:
+        raise Err("bad_json")
+    if type(inv.get("version")) is not int:
+        raise Err("bad_json")
+    for k in ("network_id", "device_id", "bundle_token"):
+        if type(inv.get(k)) is not str:
+            raise Err("bad_json")
+    auths = inv.get("authorities")
+    if type(auths) is not list:
+        raise Err("bad_json")
+    for a in auths:
+        if type(a) is not dict or type(a.get("url")) is not str:
+            raise Err("bad_json")
+        for k in ("pin_key", "pin_id"):
+            if k in a and type(a[k]) is not str:
+                raise Err("bad_json")
+        if "webpki" in a and type(a["webpki"]) is not bool:
+            raise Err("bad_json")
+    if inv["version"] != 1:
+        raise Err("bad_version")
+    nid = hex_bytes(inv["network_id"], 32, 32)
+    did = hex_bytes(inv["device_id"], 1, 64)
+    try:
+        tok = b64url_nopad_dec(inv["bundle_token"])
+    except Err:
+        raise Err("bad_length")
+    if len(tok) != 24:
+        raise Err("bad_length")
+    if not auths:
+        raise Err("bad_value")
+    norm_auths = []
+    for a in auths:
+        u = urllib.parse.urlsplit(a["url"])
+        if u.scheme != "https" or not u.netloc:
+            raise Err("bad_value")
+        na = {"url": a["url"]}
+        pk = a.get("pin_key", "")
+        pi = a.get("pin_id", "")
+        wp = a.get("webpki", False)
+        if pk != "":
+            na["pin_key"] = hex_bytes(pk, 32, 32).hex()
+        if pi != "":
+            na["pin_id"] = hex_bytes(pi, 32, 32).hex()
+        if wp:
+            na["webpki"] = True
+        if pk == "" and pi == "" and not wp:
+            raise Err("bad_fields")
+        norm_auths.append(na)
+    return {
+        "version": 1,
+        "network_id": nid.hex(),
+        "device_id": did.hex(),
+        "bundle_token": inv["bundle_token"],
+        "authorities": norm_auths,
+    }, nid, did, tok
+
+
+def run_invite(case):
+    inp = case["input"]
+    kind = inp["kind"]
+    try:
+        if kind == "encode":
+            norm, nid, did, tok = check_invite(inp["invite"])
+            raw_json = json.dumps(norm, separators=(",", ":"), ensure_ascii=False)
+            uri = "meshvpn-invite:" + base64.urlsafe_b64encode(raw_json.encode("utf-8")).rstrip(b"=").decode("ascii")
+            return {
+                "json": raw_json,
+                "uri": uri,
+                "network_id": nid.hex(),
+                "device_id": did.hex(),
+                "bundle_token": tok.hex(),
+            }
+        if kind == "parse":
+            s = inp["arg"].strip()
+            if s.startswith("meshvpn-invite:"):
+                raw = b64url_nopad_dec(s[len("meshvpn-invite:"):])
+            else:
+                raw = s.encode("utf-8")
+            try:
+                inv = json.loads(raw.decode("utf-8"))
+            except (UnicodeDecodeError, json.JSONDecodeError):
+                raise Err("bad_json")
+            norm, nid, did, tok = check_invite(inv)
+            return {
+                "version": norm["version"],
+                "network_id": nid.hex(),
+                "device_id": did.hex(),
+                "bundle_token": tok.hex(),
+                "authorities": norm["authorities"],
+            }
+        raise AssertionError(kind)
+    except Err as e:
+        return {"error": e.code}
+
+
 def main():
     if sys.argv[1:]:
         sys.exit("usage: read_reference.py")
     bad = total = 0
-    for fn in ("encoding.json", "digest.json"):
+    runners = {
+        "authority/encoding": run_encoding,
+        "authority/digest": run_digest,
+        "authority/invite": run_invite,
+    }
+    for fn in ("encoding.json", "digest.json", "invite.json"):
         with open(os.path.join(HERE, fn), encoding="utf-8") as f:
             suite = json.load(f)
-        fn_run = run_encoding if suite["suite"] == "authority/encoding" else run_digest
+        fn_run = runners[suite["suite"]]
         for c in suite["cases"]:
             total += 1
             got = fn_run(c)

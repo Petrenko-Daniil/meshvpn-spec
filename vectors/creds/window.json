@@ -1234,6 +1234,93 @@
         "accept": false,
         "reason": "slot_gen"
       }
+    },
+    {
+      "name": "now_negative",
+      "comment": "negative now is rejected before tuple checks",
+      "input": {
+        "state": {
+          "interval": 0,
+          "soft_expiry": 259200,
+          "g": 1,
+          "g_rotated_at": 0,
+          "g_grace": 0,
+          "c": 2,
+          "c_changed_at": 0,
+          "c_grace": 0,
+          "c_d": 3,
+          "c_d_changed_at": 0,
+          "c_d_grace": 0,
+          "now": -1
+        },
+        "tuple": {
+          "g": 1,
+          "c": 2,
+          "c_d": 3,
+          "s": 0
+        }
+      },
+      "expect": {
+        "error": "bad_integer"
+      }
+    },
+    {
+      "name": "interval_negative",
+      "comment": "negative interval is rejected",
+      "input": {
+        "state": {
+          "interval": -1,
+          "soft_expiry": 259200,
+          "g": 1,
+          "g_rotated_at": 0,
+          "g_grace": 0,
+          "c": 2,
+          "c_changed_at": 0,
+          "c_grace": 0,
+          "c_d": 3,
+          "c_d_changed_at": 0,
+          "c_d_grace": 0,
+          "now": 1765411200
+        },
+        "tuple": {
+          "g": 1,
+          "c": 2,
+          "c_d": 3,
+          "s": 0
+        }
+      },
+      "expect": {
+        "error": "bad_integer"
+      }
+    },
+    {
+      "name": "g_overflow",
+      "comment": "generation > 2^63-1 is rejected",
+      "input": {
+        "state": {
+          "interval": 0,
+          "soft_expiry": 259200,
+          "g": 9223372036854775808,
+          "g_rotated_at": 0,
+          "g_grace": 0,
+          "c": 2,
+          "c_changed_at": 0,
+          "c_grace": 0,
+          "c_d": 3,
+          "c_d_changed_at": 0,
+          "c_d_grace": 0,
+          "now": 1765411200
+        },
+        "tuple": {
+          "g": 9223372036854775808,
+          "c": 2,
+          "c_d": 3,
+          "s": 0
+        }
+      },
+      "expect": {
+        "error": "bad_integer"
+      }
     }
   ]
 }

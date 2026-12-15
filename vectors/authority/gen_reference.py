@@ -17,12 +17,14 @@ Usage: python3 -I gen_reference.py           # rewrite the JSON files
 """
 
 import base64
+import binascii
 import hashlib
 import hmac
 import importlib.util
 import json
 import os
 import sys
+import urllib.parse
 
 OUT = os.path.dirname(os.path.abspath(__file__))
 GEN = "spec/vectors/authority/gen_reference.py"
@@ -1100,6 +1102,250 @@ def gen_digest():
           cases)
 
 
+# ---- invite.json (spec/proto/authority/README.md §5.6) -----------------------------------
+
+INVITE_PREFIX = "meshvpn-invite:"
+
+
+def b64url_nopad_decode(s):
+    if not isinstance(s, str) or "=" in s or any(c.isspace() for c in s):
+        raise Fail("bad_base64")
+    pad = (-len(s)) % 4
+    if pad == 3:
+        raise Fail("bad_base64")
+    try:
+        raw = base64.urlsafe_b64decode(s + ("=" * pad))
+    except (binascii.Error, ValueError):
+        raise Fail("bad_base64")
+    if base64.urlsafe_b64encode(raw).rstrip(b"=").decode("ascii") != s:
+        raise Fail("bad_base64")
+    return raw
+
+
+def decode_hex_bytes(s, lo, hi):
+    if not isinstance(s, str):
+        raise Fail("bad_json")
+    try:
+        b = bytes.fromhex(s)
+    except ValueError:
+        raise Fail("bad_length")
+    if len(b) * 2 != len(s) or not (lo <= len(b) <= hi):
+        raise Fail("bad_length")
+    return b
+
+
+def validate_invite_obj(inv):
+    if not isinstance(inv, dict):
+        raise Fail("bad_json")
+    ver = inv.get("version")
+    if type(ver) is not int:
+        raise Fail("bad_json")
+    for req_str in ("network_id", "device_id", "bundle_token"):
+        if req_str not in inv or type(inv[req_str]) is not str:
+            raise Fail("bad_json")
+    auths = inv.get("authorities")
+    if type(auths) is not list:
+        raise Fail("bad_json")
+    for a in auths:
+        if type(a) is not dict or "url" not in a or type(a["url"]) is not str:
+            raise Fail("bad_json")
+        for opt_s in ("pin_key", "pin_id"):
+            if opt_s in a and type(a[opt_s]) is not str:
+                raise Fail("bad_json")
+        if "webpki" in a and type(a["webpki"]) is not bool:
+            raise Fail("bad_json")
+
+    if ver != 1:
+        raise Fail("bad_version")
+    nid = decode_hex_bytes(inv["network_id"], 32, 32)
+    did = decode_hex_bytes(inv["device_id"], 1, 64)
+    tok_str = inv["bundle_token"]
+    try:
+        tok = b64url_nopad_decode(tok_str)
+    except Fail:
+        raise Fail("bad_length")
+    if len(tok) != 24:
+        raise Fail("bad_length")
+    if len(auths) == 0:
+        raise Fail("bad_value")
+
+    norm_auths = []
+    for a in auths:
+        u = urllib.parse.urlsplit(a["url"])
+        if u.scheme != "https" or not u.netloc:
+            raise Fail("bad_value")
+        na = {"url": a["url"]}
+        pk_s = a.get("pin_key", "")
+        pi_s = a.get("pin_id", "")
+        wp = a.get("webpki", False)
+        if pk_s != "":
+            na["pin_key"] = decode_hex_bytes(pk_s, 32, 32).hex()
+        if pi_s != "":
+            na["pin_id"] = decode_hex_bytes(pi_s, 32, 32).hex()
+        if wp:
+            na["webpki"] = True
+        if pk_s == "" and pi_s == "" and not wp:
+            raise Fail("bad_fields")
+        norm_auths.append(na)
+
+    norm = {
+        "version": 1,
+        "network_id": nid.hex(),
+        "device_id": did.hex(),
+        "bundle_token": tok_str,
+        "authorities": norm_auths,
+    }
+    return norm, nid, did, tok
+
+
+def parse_invite_arg(arg):
+    s = arg.strip()
+    if s.startswith(INVITE_PREFIX):
+        raw = b64url_nopad_decode(s[len(INVITE_PREFIX):])
+    else:
+        raw = s.encode("utf-8")
+    try:
+        inv = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        raise Fail("bad_json")
+    return validate_invite_obj(inv)
+
+
+def encode_invite(inv):
+    norm, nid, did, tok = validate_invite_obj(inv)
+    raw_json = json.dumps(norm, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    uri = INVITE_PREFIX + base64.urlsafe_b64encode(raw_json).rstrip(b"=").decode("ascii")
+    return raw_json.decode("utf-8"), uri, nid, did, tok
+
+
+def gen_invite():
+    cases = []
+    _, bt_tok = derive_token(SUB_SECRET_G0, "bundle-token", USER_ID_1, DEV_ID)
+    pin_key_1 = CH.public_of(h256("invite authority 1 sign"))
+    pin_key_2 = CH.public_of(h256("invite authority 2 sign"))
+    pin_id_2 = hashlib.sha256(label("node-id") + lp(pin_key_2)).digest()
+
+    inv_single = {
+        "version": 1,
+        "network_id": NET_ID.hex(),
+        "device_id": DEV_ID.hex(),
+        "bundle_token": bt_tok,
+        "authorities": [
+            {"url": "https://198.51.100.10:8443", "pin_key": pin_key_1.hex()},
+        ],
+    }
+    j1, u1, nid1, did1, tok1 = encode_invite(inv_single)
+    cases.append({
+        "name": "encode-pin-key",
+        "comment": "minimal v1 invite with a single Ed25519 pin_key authority",
+        "input": {"kind": "encode", "invite": inv_single},
+        "expect": {
+            "json": j1,
+            "uri": u1,
+            "network_id": nid1.hex(),
+            "device_id": did1.hex(),
+            "bundle_token": tok1.hex(),
+        },
+    })
+
+    inv_multi = {
+        "version": 1,
+        "network_id": NET_ID.hex(),
+        "device_id": DEV_ID.hex(),
+        "bundle_token": bt_tok,
+        "authorities": [
+            {"url": "https://198.51.100.10:8443", "pin_key": pin_key_1.hex()},
+            {"url": "https://192.0.2.20:8443", "pin_id": pin_id_2.hex()},
+            {"url": "https://auth.example.net", "webpki": True},
+        ],
+    }
+    j2, u2, nid2, did2, tok2 = encode_invite(inv_multi)
+    cases.append({
+        "name": "encode-multi-authority",
+        "comment": "multiple authorities covering pin_key, pin_id, and webpki",
+        "input": {"kind": "encode", "invite": inv_multi},
+        "expect": {
+            "json": j2,
+            "uri": u2,
+            "network_id": nid2.hex(),
+            "device_id": did2.hex(),
+            "bundle_token": tok2.hex(),
+        },
+    })
+
+    def parse_case(name, comment, arg):
+        try:
+            norm, nid, did, tok = parse_invite_arg(arg)
+            exp = {
+                "version": norm["version"],
+                "network_id": nid.hex(),
+                "device_id": did.hex(),
+                "bundle_token": tok.hex(),
+                "authorities": norm["authorities"],
+            }
+        except Fail as e:
+            exp = {"error": e.code}
+        cases.append({
+            "name": name,
+            "comment": comment,
+            "input": {"kind": "parse", "arg": arg},
+            "expect": exp,
+        })
+
+    parse_case("parse-uri-whitespace", "meshvpn-invite: URI with surrounding whitespace",
+               "  " + u1 + "\n")
+    parse_case("parse-json-multi", "raw JSON invite document with multiple authorities", j2)
+    inv_1b = dict(inv_single, device_id="01")
+    _, u_1b, _, _, _ = encode_invite(inv_1b)
+    parse_case("parse-device-id-1b", "minimum 1-byte device_id", u_1b)
+    inv_64b = dict(inv_single, device_id=(b"\xab" * 64).hex())
+    _, u_64b, _, _, _ = encode_invite(inv_64b)
+    parse_case("parse-device-id-64b", "maximum 64-byte device_id", u_64b)
+
+    def make_uri(obj):
+        raw = json.dumps(obj, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+        return INVITE_PREFIX + base64.urlsafe_b64encode(raw).rstrip(b"=").decode("ascii")
+
+    parse_case("err-bad-base64", "invalid base64url character in URI payload",
+               INVITE_PREFIX + "not!valid!b64")
+    parse_case("err-padded-base64", "padded base64url in URI payload is rejected",
+               INVITE_PREFIX + base64.urlsafe_b64encode(b"{}").decode("ascii"))
+    parse_case("err-bad-json", "malformed JSON inside valid base64url URI",
+               INVITE_PREFIX + base64.urlsafe_b64encode(b"{bad").rstrip(b"=").decode("ascii"))
+    parse_case("err-bad-version", "unsupported invite version 2",
+               make_uri(dict(inv_single, version=2)))
+    parse_case("err-network-id-len", "network_id of 31 bytes",
+               make_uri(dict(inv_single, network_id=NET_ID[:31].hex())))
+    parse_case("err-device-id-empty", "empty device_id",
+               make_uri(dict(inv_single, device_id="")))
+    parse_case("err-device-id-too-long", "device_id of 65 bytes",
+               make_uri(dict(inv_single, device_id=(b"\xab" * 65).hex())))
+    parse_case("err-bundle-token-len", "bundle_token encoding 23 bytes instead of 24",
+               make_uri(dict(inv_single, bundle_token=base64.urlsafe_b64encode(b"\x11" * 23).rstrip(b"=").decode("ascii"))))
+    parse_case("err-bundle-token-padded", "bundle_token with trailing '=' padding",
+               make_uri(dict(inv_single, bundle_token=base64.urlsafe_b64encode(b"\x11" * 24).decode("ascii") + "=")))
+    parse_case("err-no-authorities", "empty authorities list",
+               make_uri(dict(inv_single, authorities=[])))
+    parse_case("err-authority-http", "plain http:// authority URL is rejected",
+               make_uri(dict(inv_single, authorities=[{"url": "http://198.51.100.10:8443", "pin_key": pin_key_1.hex()}])))
+    parse_case("err-authority-no-host", "https URL without host is rejected",
+               make_uri(dict(inv_single, authorities=[{"url": "https:///v1", "pin_key": pin_key_1.hex()}])))
+    parse_case("err-authority-pin-key-len", "pin_key of 31 bytes",
+               make_uri(dict(inv_single, authorities=[{"url": "https://198.51.100.10:8443", "pin_key": pin_key_1[:31].hex()}])))
+    parse_case("err-authority-pin-id-len", "pin_id of 31 bytes",
+               make_uri(dict(inv_single, authorities=[{"url": "https://198.51.100.10:8443", "pin_id": pin_id_2[:31].hex()}])))
+    parse_case("err-authority-unpinned", "https authority with neither pin_key, pin_id, nor webpki=true",
+               make_uri(dict(inv_single, authorities=[{"url": "https://198.51.100.10:8443"}])))
+    parse_case("err-order-version-before-lengths",
+               "bad_version takes precedence over bad_length when both apply",
+               make_uri(dict(inv_single, version=2, network_id="00")))
+
+    write("authority/invite",
+          "Device enrollment invite v1 JSON and meshvpn-invite:<base64url> URI encoding, parsing, "
+          "and deterministic validation order (spec/proto/authority/README.md §5.6).",
+          cases)
+
+
 def main():
     check = sys.argv[1:] == ["--check"]
     if sys.argv[1:] and not check:
@@ -1107,6 +1353,7 @@ def main():
     CH.self_test()
     gen_encoding()
     gen_digest()
+    gen_invite()
     diff = False
     for name, content in sorted(OUTPUTS.items()):
         path = os.path.join(OUT, name)
