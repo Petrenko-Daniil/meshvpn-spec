@@ -39,7 +39,7 @@ The Go loader lives in package `meshvpn.local/spec/vectors`.
 
 ## Regenerating
 
-Each area has its generator next to the vectors. For credentials (§5.1a):
+Each area has its generator next to the vectors. For credentials (CONTROL_PLANE §5.1a, `spec/creds/README.md`, v0-draft):
 
 ```sh
 python3 spec/vectors/creds/gen_reference.py          # rewrite spec/vectors/creds/*.json

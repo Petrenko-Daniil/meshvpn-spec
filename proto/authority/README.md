@@ -104,7 +104,7 @@ All CBOR endpoints use `Content-Type: application/cbor` (`Accept: application/cb
 
 **Decode validation order** (first failing check determines the error code):
 
-1. Canonical CBOR (`core/cbor` codes: `non_minimal`, `key_order`, `duplicate_key`, `indefinite_length`, `float`, `tag`, `simple_value`, `invalid_utf8`, `trailing_bytes`, `truncated`, `malformed`, `int_range`, `key_type`, `record_key`) and schema checks (`type`, `missing_field`, `non_canonical_record`).
+1. Canonical CBOR (`core/cbor` codes: `non_minimal`, `key_order`, `duplicate_key`, `indefinite_length`, `float`, `tag`, `simple_value`, `invalid_utf8`, `trailing_bytes`, `truncated`, `malformed`, `int_range`, `key_type`, `record_key`) and schema checks (`checkRecord` traverses each record's fields in ascending integer key order `1..N`, recursively for nested records: non-map → `type`, non-uint key → `record_key`, absent `"req"` field → `missing_field`, `null` or empty `"opt"` field → `non_canonical_record`, wrong field CBOR/scalar type → `type`).
 2. `Version == 1`, else `bad_version`.
 3. Field lengths, else `bad_length` (§4).
 4. Field value ranges, else `bad_value` (§4).
@@ -421,6 +421,58 @@ sub_token = base64url_nopad(raw)   // 32 ASCII characters (RFC 4648 §5, no '=')
 - `device_id` may be `b""` (0 bytes, user-level subscription) or `1..32` bytes (device-specific subscription); `user_id` is exactly 16 bytes.
 - Because `c` (`User.cred_gen`) is NOT an input to `sub_token`, planned credential rotation updates the credentials served by the same subscription URL; revoking the `Device` or suspending the `User` immediately invalidates the token (`404`), and `RotateSecret(g+1)` rotates all tokens (with `g_grace` transition window for `g - 1`).
 
+### 5.6. Device enrollment invite (v1, `v0-draft`)
+
+Self-contained bootstrap artifact handed out-of-band to a native client (`meshvpn enroll <file-or-uri>`, `client/enroll/invite.go`) so it can connect to an authority and call `GetBundle` (§4.4) without TOFU. This is distinct from the post-MVP signed `Invite` config-log entity (§1, `CONTROL_PLANE §4.6`).
+
+**Representations:**
+
+1. **JSON document** (e.g. `invite.json`, UTF-8):
+
+   | Field | JSON type | Presence | Encoding & constraints |
+   |---|---|---|---|
+   | `version` | integer | req | Must equal `1` |
+   | `network_id` | string | req | 64 hex chars encoding the 32-byte `NetworkID` (`aum_hash(Genesis)`); encoders emit lowercase hex |
+   | `device_id` | string | req | Even-length hex encoding 1..64 bytes (`Device` entity ID / `Audience.ID`); encoders emit lowercase hex |
+   | `bundle_token` | string | req | 32 ASCII chars, unpadded base64url (RFC 4648 §5, no `'='`) encoding the 24-byte `bundle_token` (§5.4) |
+   | `authorities` | array of `Authority` | req | Non-empty (`len >= 1`) |
+
+   Each `Authority` object:
+
+   | Field | JSON type | Presence | Encoding & constraints |
+   |---|---|---|---|
+   | `url` | string | req | Non-empty `https` URL with a non-empty `host` |
+   | `pin_key` | string | opt | 64 hex chars encoding the 32-byte Ed25519 `Node.sign_key` (§2.2); omitted when empty; encoders emit lowercase hex |
+   | `pin_id` | string | opt | 64 hex chars encoding the 32-byte `node_id = SHA-256(L("node-id") ‖ lp(pk_enroll))` (ADR-0019); omitted when empty; encoders emit lowercase hex |
+   | `webpki` | bool | opt | `true` allows CA-verified WebPKI TLS 1.3 without an Ed25519 pin; omitted when `false` |
+
+   Every `Authority` MUST set at least one of `pin_key`, `pin_id`, or `webpki: true`. If both `pin_key` and `pin_id` are set, the client checks both against the peer certificate during the TLS 1.3 handshake.
+
+2. **URI form** (CLI argument, copy-paste, QR code):
+
+   ```text
+   meshvpn-invite:<base64url_nopad(utf8_json_bytes)>
+   ```
+
+   Encoders serialize the `Invite` struct as compact UTF-8 JSON (with optional empty `Authority` fields omitted) and encode the bytes with unpadded base64url (RFC 4648 §5, no `'='`).
+
+**Parse and validation order** (first failing check gives the result code in `authority/invite`):
+
+1. Strip leading and trailing whitespace. If the argument starts with `"meshvpn-invite:"`, decode the suffix as unpadded base64url (rejecting padding `'='` or invalid characters with `bad_base64`); otherwise treat the argument as raw JSON bytes.
+2. Parse the bytes as a JSON `Invite` object (`bad_json` on syntax or JSON type error).
+3. `version == 1`, else `bad_version`.
+4. `network_id` is valid hex of 32 bytes, else `bad_length`.
+5. `device_id` is valid hex of 1..64 bytes, else `bad_length`.
+6. `bundle_token` is valid unpadded base64url of 24 bytes (no `'='` padding), else `bad_length`.
+7. `len(authorities) >= 1`, else `bad_value`.
+8. For each element of `authorities` in array order:
+   a. `url` parses with scheme `"https"` and non-empty `host`, else `bad_value`;
+   b. `pin_key` (if non-empty) is valid hex of 32 bytes, else `bad_length`;
+   c. `pin_id` (if non-empty) is valid hex of 32 bytes, else `bad_length`;
+   d. at least one of `pin_key != ""`, `pin_id != ""`, or `webpki == true` holds, else `bad_fields`.
+
+**Security:** `bundle_token` is a bearer capability secret (§5.4); implementations MUST redact it in `String()`, `LogValue()`, and error messages.
+
 ---
 
 ## 6. Limits, error model, and versioning
@@ -527,6 +579,7 @@ Every authority periodically (default every 10 s, plus immediately on `SubmitOp`
 |---|---|
 | `authority/encoding` | Canonical CBOR bytes of every request/response record (§4), unknown fields preserved/ignored, and deterministic decode error cases (§3) |
 | `authority/digest` | `chain_tree_digest`, `copies_hash`, `ops_digest`, `bucket_hash`, `frontier_hash` (§5.1–§5.3), and `bundle_token` / `sub_token` derivations from `sub_secret[g]` (§5.4–§5.5) |
+| `authority/invite` | Device enrollment invite JSON and `meshvpn-invite:<base64url>` encoding, round-trip parsing, and deterministic validation order (§5.6) |
 
 ```sh
 python3 -I spec/vectors/authority/gen_reference.py          # rewrite spec/vectors/authority/*.json

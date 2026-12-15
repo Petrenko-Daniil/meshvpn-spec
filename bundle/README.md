@@ -341,6 +341,90 @@ client how to reach it:
 - When `ProbeSink.Paths` is present, it lists the exact subset (or superset) of supported path
   templates, strictly ascending bytewise, each non-empty and starting with `"/"`.
 
+#### 4.2.2. `ClientView` transport parameters (`v0-draft`)
+
+Normative parameter keys in `Transport.Params` (`map[string]Scalar`, CBOR value types `text`,
+`bytes`, `uint`, `bool`) for `EntryPoint.Transport` (and `OverlayInbound.Transport`) in
+`ClientView`. Unknown keys are preserved byte-for-byte on decode (§2) and ignored by logic.
+Server-only keys in `oplog` `TransportProfile.params` (such as Reality `dest`) MUST NOT be
+projected into `ClientView`.
+
+> Note (`client/pathconf` compatibility): `client/pathconf` currently accepts legacy fallback aliases
+> (`server_name` for `sni`, `transport` for `network`, `fingerprint` for `fp`, `public_key` for
+> `pbk`, `short_id` for `sid`) when reading views; canonical `ClientView` emission uses only the
+> keys below.
+
+**VLESS + Reality/Vision** (`protocol = "vless"`, without `network = "xhttp"`):
+
+| Key | Type | Presence | Encoding & semantics |
+|---|---|---|---|
+| `security` | `text` | req | `"reality"` |
+| `sni` | `text` | req | TLS server name (DNS hostname, e.g. `"www.example.com"`) |
+| `flow` | `text` | opt | VLESS flow control; defaults to `"xtls-rprx-vision"` when omitted (`client/pathconf` requires `"xtls-rprx-vision"`) |
+| `fp` | `text` | opt | uTLS client fingerprint name (e.g. `"chrome"`); defaults to `"chrome"` when omitted |
+| `pbk` | `bytes` | req | Raw 32-byte X25519 Reality public key (from `Node.reality.public_key`; clients encode as unpadded base64url) |
+| `sid` | `bytes` | req | 1..8-byte Reality short ID (from `Node.reality.short_ids[0]`; clients encode as lowercase hex) |
+
+**VLESS + XHTTP** (`protocol = "vless"`, `network = "xhttp"`):
+
+| Key | Type | Presence | Encoding & semantics |
+|---|---|---|---|
+| `network` | `text` | req | `"xhttp"` |
+| `security` | `text` | req | `"reality"` or `"tls"` (`core/compile` currently serves `"reality"` only) |
+| `sni` | `text` | req (`reality`), opt (`tls`) | TLS server name (DNS hostname) |
+| `path` | `text` | opt | HTTP request path starting with `"/"` (`core/compile` requires it; `client/pathconf` defaults to `"/"`) |
+| `mode` | `text` | opt | XHTTP upload mode: `"stream-up"` or `"packet-up"` (`client/pathconf` defaults to `"packet-up"`) |
+| `fp` | `text` | opt | uTLS fingerprint name; defaults to `"chrome"` when `security = "reality"` |
+| `pbk` | `bytes` | req iff `security = "reality"` | Raw 32-byte X25519 Reality public key |
+| `sid` | `bytes` | req iff `security = "reality"` | 1..8-byte Reality short ID |
+
+`flow` MUST NOT be set on VLESS + XHTTP entries.
+
+**Hysteria2** (`protocol = "hysteria2"`):
+
+| Key | Type | Presence | Encoding & semantics |
+|---|---|---|---|
+| `sni` | `text` | opt | TLS server name (DNS hostname) |
+| `pin` | `bytes` | req | Raw 32-byte SHA-256 of leaf TLS certificate DER (from `Node.hysteria2.cert_sha256`; clients format as lowercase hex `pinSHA256`) |
+| `spki` | `bytes` | opt | DER `SubjectPublicKeyInfo` bytes, 1..256 bytes (from `Node.hysteria2.public_key`; clients hash with SHA-256 and standard-base64 encode for sing-box `tls.certificate_public_key_sha256`) |
+| `obfs` | `text` | opt | Packet obfuscation kind: omitted / `""` (none) or `"salamander"` |
+| `obfs_password` | `text` | opt (req when `obfs = "salamander"`) | Shared Salamander obfuscation password (UTF-8 string) |
+
+- **Salamander obfuscation password placement (`v0-draft`):** `obfs_password` is carried as a
+  per-entry parameter in `EntryPoint.Transport.Params` inside the device-audience `ClientView`,
+  **not** in `DeviceCreds`. Salamander is a shared per-inbound obfuscation secret (like Reality
+  `pbk`/`sid` or AWG `obfs`), not a per-device credential derived from `K_N[g]`. Device bundles are
+  issued only to authenticated devices (`bundle_token` on `GetBundle` or local `ViewFixture`).
+  *(Status note: `client/pathconf` already reads `obfs_password`, whereas `core/compile` currently
+  keeps `hy2/obfs` node-local and omits/skips `salamander` entries in `Subscribe` until
+  issuer-side delivery is wired; `client/pathconf` also does not yet consume `pin` / `spki`.)*
+
+**AmneziaWG (`awg`)** (`protocol = "awg"`):
+
+| Key | Type | Presence | Encoding & semantics |
+|---|---|---|---|
+| `pbk` | `bytes` | req | Raw 32-byte X25519 AWG server public key (from `Node.awg.public_key`; clients encode as standard base64) |
+| `mtu` | `uint` | req (opt in profile) | Tunnel MTU, integer `1280..1500`; `core/compile` defaults omitted profile `mtu` to `1420` |
+| `dns` | `text` | opt | Tunnel DNS resolver IP literal(s): comma-separated IPv4 and/or IPv6 literals without zone IDs (e.g. `"192.0.2.53"` or `"192.0.2.53, 2001:db8::53"`); omitted when no tunnel resolver is configured |
+| `jc`, `jmin`, `jmax`, `s1`, `s2` | `uint` | opt | AWG v1.0 junk/padding parameters (`uint16` `0..65535`: `jc <= 128`; if `jc > 0`, `0 < jmax <= 1280` and `jmin <= jmax`; `s1 <= 1132`, `s2 <= 1188`, `s1 + 56 != s2`); omitted for plain WireGuard framing, all 9 v1.0 keys emitted in lowercase when `Node.awg.obfs` is non-zero |
+| `h1`, `h2`, `h3`, `h4` | `uint` | opt | AWG v1.0 header magic integers (`uint32` `0..2^32-1`; either all zero or pairwise distinct and `>= 5`); emitted in lowercase together with `jc..s2` when `Node.awg.obfs` is non-zero |
+
+AWG v1.5/v2.0 parameters (`s3`, `s4`, `i1..i5`) are ignored in `v0-draft`. Per-device AWG private
+keys and tunnel IPv4/IPv6 addresses live in `DeviceCreds.Creds` (`NodeCred.Secret`, `Addr4`,
+`Addr6`), not in `Transport.Params`.
+
+**Trojan** (`protocol = "trojan"`):
+
+| Key | Type | Presence | Encoding & semantics |
+|---|---|---|---|
+| `sni` | `text` | opt | TLS server name (DNS hostname) |
+| `fp` | `text` | opt | uTLS fingerprint name (e.g. `"chrome"`) |
+| `pin` | `bytes` | opt | Raw 32-byte SHA-256 of leaf TLS certificate DER (when cert-pinned) |
+| `spki` | `bytes` | opt | DER `SubjectPublicKeyInfo` bytes, 1..256 bytes (when SPKI-pinned) |
+
+*(Status note: `client/pathconf` consumes `trojan` with `sni`; `core/compile` currently skips
+`trojan` because `meshbox` server does not serve a `trojan` inbound in v0.)*
+
 ### 4.3. `DeviceCreds` (plaintext of the sealed box)
 
 ```go
@@ -398,8 +482,13 @@ type ViewFixture struct {
 ```
 
 A debugging source for `meshvpn up --view <file>` (CLIENT §10.2, §12). It has no signature and must
-never be accepted from a network channel. Its view and creds are validated by §6 step 7 (view and
-creds checks) and filtered by §7; there is no chain, issuer or anti-rollback.
+never be accepted from a network channel. There is no chain, issuer or anti-rollback; checks run
+strictly in this order:
+1. §6 step 1 on the `ViewFixture` record tree (`ViewFixture`, `ClientView`, `DeviceCreds`);
+2. `View.DeviceID ≠ device_id` → `wrong_audience`;
+3. `View` checks (§6.1);
+4. `DeviceCreds` checks (§6.2 steps 3–4: `DeviceCreds.DeviceID ≠ device_id` → `wrong_audience`, then
+   `bad_order`, then `unknown_ref`).
 
 ## 5. Sealed payloads (ADR-0020)
 
@@ -447,14 +536,18 @@ head) of the bundle it currently uses. Checks run strictly in this order; the fi
 gives the result.
 
 1. **Decode and static checks**, on the whole record tree, in sub-steps:
-   a. canonical CBOR and schema (§2): `core/cbor` codes, `type`, `non_canonical_record`;
+   a. canonical CBOR and schema (§2): `core/cbor` validation runs first (`non_minimal`, `key_order`,
+      `duplicate_key`, `indefinite_length`, `float`, `tag`, `simple_value`, `invalid_utf8`,
+      `trailing_bytes`, `truncated`, `malformed`, `int_range`, `key_type`, `record_key`), then
+      record decoding checks `type` / `record_key` and round-trip canonicality (missing required
+      field, empty optional field, or `null` in a known field all give `non_canonical_record`);
    b. `Version = 1` in every `NetworkBundle`, `ClientView`, `ViewFixture` and `DeviceCreds` of the
-      tree, else `bad_version`;
-   c. lengths, else `bad_length`: `NetworkID`, `ChainHead` 32 bytes; `Audience.ID` and
+      tree (checked in that order), else `bad_version`;
+   c. lengths (all length checks run before any value check), else `bad_length`: `NetworkID`, `ChainHead` 32 bytes; `Audience.ID` and
       `ClientView.DeviceID` 1..64; `Bucket` and every ref 1..32; `Token` 1..64; `Address`, `Overlay`
       and `ProbeSink.Address` (when present) 4 or 16; `NodeCred.Addr4` 4, `Addr6` 16;
       `DeviceCreds.BundleToken` 24; `NodeSlot.UID` 16; `NodeAwgPeer.IPv4` 4, `IPv6` 16;
-   d. values, else `bad_value`: `Seq ≥ 1`; `NotAfter > Created`; `Audience.Kind` in 1..2; ports
+   d. values (all value checks run before field-by-audience checks), else `bad_value`: `Seq ≥ 1`; `NotAfter > Created`; `Audience.Kind` in 1..2; ports
       (`EntryPoint.Port`, `OverlayInbound.Port`, `ProbeSink.Port`) 1..65535; `*PPM ≤ 1 000 000`;
       `MaxHops` in 1..4; `ExitClass.Exits` non-empty; `NodeKeyBox.Generation ≤ 2^63 - 1`; every
       integer of `NodeSlots`, `NodeSlot` and `NodeAwgPeer` `≤ 2^63 - 1`; every
@@ -477,11 +570,12 @@ gives the result.
    age: the client keeps working and `status` warns after `Tactics.SoftExpiryMs` (CLIENT §10.4);
    `NotAfter` only bounds how old a bundle a fresh or behind recipient will import.
 7. **Content:**
-   a. `Ops`: every element must decode as a canonical record (§2), else `bad_op`; elements sorted
-      by `op_hash`, else `ops_order`. Signatures, authors and application of ops are checked by
+   a. `Ops`: every element is decoded as a canonical record (§2) and hashed first (in slice order;
+      the first malformed element gives `bad_op`), then the resulting `op_hash` list is checked to
+      be strictly ascending (`ops_order`). Signatures, authors and application of ops are checked by
       `core/oplog`, not here;
-   b. `Snapshots`: every element must decode as a canonical `EdgeSnapshot` with `NetworkID` equal to
-      the bundle's, else `bad_snapshot`;
+   b. `Snapshots`: every element in slice order must decode as a canonical `EdgeSnapshot` with
+      `Version = 1` and `NetworkID` equal to the bundle's, else `bad_snapshot`;
    c. for device audience: `View` (§6.1), then `DeviceCreds` (§6.2); for node audience: `NodeKeys`
       (§6.3, when field 14 is present), then `NodeSlots` (§6.4, when field 15 is present).
 8. **Anti-rollback** (ADR-0027 p. 3), only if local state exists:
@@ -524,13 +618,14 @@ In this order:
 
 ### 6.3. Node key checks (step 7c, node audience)
 
-Checked only when `Audience.Kind == 2` (node) and field 14 (`NodeKeys`) is present:
+Checked only when `Audience.Kind == 2` (node) and field 14 (`NodeKeys`) is present, in this order:
 
 1. `NodeKeys` is strictly ascending by `Generation`, else `bad_order`;
-2. for each `NodeKeyBox`, open `Box` with the node's X25519 private key per §5.2 (`purpose = "k-node"`,
-   `network_id = NetworkBundle.NetworkID`, `recipient_id = Audience.ID`,
-   `generation = NodeKeyBox.Generation`); any failure of ADR-0020 `Open` → `node_key_open_failed`;
-3. the opened plaintext must be exactly 32 bytes (`K_N[g]`), else `bad_node_key`.
+2. for each `NodeKeyBox` in ascending `Generation` order:
+   a. open `Box` with the node's X25519 private key per §5.2 (`purpose = "k-node"`,
+      `network_id = NetworkBundle.NetworkID`, `recipient_id = Audience.ID`,
+      `generation = NodeKeyBox.Generation`); any failure of ADR-0020 `Open` → `node_key_open_failed`;
+   b. the opened plaintext must be exactly 32 bytes (`K_N[g]`), else `bad_node_key`.
 
 ### 6.4. Node slot checks (step 7c, node audience)
 

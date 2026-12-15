@@ -70,14 +70,18 @@ type EntityRef struct {
 ```
 
 Decode errors (the op is **rejected**, not stored), in this order:
-1. canonical CBOR and schema: `core/cbor` codes, `type` (wrong CBOR type, or `null`),
-   `non_canonical_record` (an optional field written empty), `missing_field` (a required field absent);
+1. canonical CBOR and schema: `core/cbor` validation (`cbor.Validate`) runs first, then `checkRecord`
+   traverses each record (`Op`, `SignerID`, `OpBody`, `EntityRef`) in ascending field-number order:
+   absent `"req"` field → `missing_field`, wrong CBOR type or `null` → `type`, empty `"opt"` field
+   (except `Delegation`) → `non_canonical_record`;
 2. `Version = 1`, else `bad_version`;
 3. lengths, else `bad_length`: `Network`, `PrevByAuthor`, `TrustHead`, `Author.Key`, each `Deps`
    element, each signature `key_id` 32 bytes; each `sig` 64 bytes; `Entity.ID` 1..32;
 4. values, else `bad_value`: `Seq >= 1`; `Action >= 1`; `Entity.Type >= 1`; `PrevByAuthor` present
    iff `Seq > 1`; `Signatures` non-empty;
-5. order, else `bad_order`: `Deps` and `Signatures` (by `key_id`) strictly ascending.
+5. order, else `bad_order`: `Deps` and `Signatures` (by `key_id`) strictly ascending;
+6. canonical re-encode round-trip of the decoded `Op` must reproduce the input bytes, else
+   `non_canonical_record`.
 
 The value types inside `Body.Fields` are not checked at decode time (§6 step 7), so a newer node's
 entity fields are forwarded by older nodes.
@@ -213,14 +217,17 @@ self-reassignment) and ADR-0018:
   rule in the next round.
 - **HLC lower bound.** A lease `Put` that sets `ipv4` is **anchored** iff its `Deps` contain the valid
   `Node` op that wins field `10 awg` of that node (the pool), a re-lease's `Deps` also contain both
-  conflicting leases, and its `Time` is greater than the `Time` of every op in its `Deps`. In a
-  conflict an anchored lease beats every unanchored one regardless of HLC; within one class the order
-  stays `(HLC, op_hash)`. So a lease with a deliberately low HLC cannot take an address granted
-  before the pool existed, and a re-lease cannot take the address of a winner it has seen. Residual
-  risk: a compromised issuer key can still disturb leases created after its `Deps`; the remedy is
-  `RemoveKey(full)`, which invalidates all its ops.
+  conflicting leases, and its `Time` is greater than the `Time` of every op in its `Deps`. Per-peer
+  LWW merge (`(Time, Author, op_hash)`) does not depend on anchoring. In an address conflict, an
+  anchored lease beats every unanchored one regardless of HLC; within one anchoring class the order
+  stays `(HLC, op_hash, peer)` where `peer = (uid_N, slot, slot_gen)` (`uid_N` bytewise, `slot` and
+  `slot_gen` numeric) is the final tie-break (`spec/creds/README.md` §3, `CONTROL_PLANE §5.1a`). So a
+  lease with a deliberately low HLC cannot take an address granted before the pool existed, and a
+  re-lease cannot take the address of a winner it has seen. Residual risk: a compromised issuer key
+  can still disturb leases created after its `Deps`; the remedy is `RemoveKey(full)`, which
+  invalidates all its ops.
 - Anchoring is not a validation check: an unanchored lease is valid and applies when it has no
-  conflict (vectors: follow-up in `creds/awg_pinned`).
+  conflict (vectors: `creds/awg_pinned`).
 
 Secrets never appear in fields (CONTROL_PLANE §4.8): credentials are derived, keys are public.
 
@@ -243,9 +250,10 @@ Input: the chain (a valid AUM path from Genesis to its head, `core/chain`), the 
 (deduplicated by `op_hash`), and `now` (HLC, the recipient's clock). Which copies enter the set is
 decided by the storage rule of `spec/proto/authority/README.md` §4.1 (decode, network, author
 signature under a key from any known AUM); everything below is evaluation and never removes an op
-from the set. Each op copy gets the first
-failing check as its status, else `ok`; an op (`op_hash`) is **valid** if one of its copies is `ok`.
-Invalid ops are stored, not applied; the status is recomputed whenever the inputs change.
+from the set. Each op copy gets the status of the **first** failing check strictly in the order `0`, `1-2a`..`1-2f`,
+`3` (`unsupported_body` before `no_scope`), `4`, `5`, `6`, `7`, else `ok`; an op (`op_hash`) is
+**valid** if one of its copies is `ok`. Invalid ops are stored, not applied; the status is recomputed
+whenever the inputs change.
 
 0. `Network ≠ network_id` of the chain → `wrong_network`.
 1-2. Author and signature. The public key comes from the chain at `TrustHead`, so §4.7 steps 1 and 2
