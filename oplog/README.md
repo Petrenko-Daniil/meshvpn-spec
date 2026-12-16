@@ -8,10 +8,9 @@
 > Defined by: CONTROL_PLANE §4.3-4.7, ADR-0003, ADR-0016 (canonical CBOR), ADR-0017/0021
 > (signature-free identity, `key_id`, domain-separated signatures), ADR-0018 (AWG leases),
 > ADR-0027 (implementation order), ADR-0030 (device slots, public transport params, `AwgLease`),
-> ADR-0032 and ADR-0033 (proposed: `Resource`, `SeatLease`, `Group`, `ResourcePolicy`, `QuotaPool`,
-> scopes `res:*` with `@own`).
-> Vectors: `spec/vectors/oplog/` (vectors for entities `7..11` and the new User/Node fields pending a
-> separate commit). Implementation: `core/oplog`.
+> ADR-0032 and ADR-0033 (`Resource`, `SeatLease`, `Group`, `ResourcePolicy`, `QuotaPool`, scopes
+> `res:*` with `@own`, the seat projection).
+> Vectors: `spec/vectors/oplog/`. Implementation: `core/oplog`.
 
 ## 1. Scope
 
@@ -21,20 +20,19 @@ the ones that are not used yet. What is implemented now (ADR-0027, left column):
 - authors are chain keys (`SignerID.Key` = `key_id`, ADR-0021); `Incarnation` is carried and is part
   of the author, but no incarnation logic exists;
 - actions `Put`, `Tombstone`, `Revoke`; entities `Network`, `Node`, `TransportProfile`, `User`,
-  `Device`, `AwgLease` (§5);
+  `Device`, `AwgLease` and the resource layer `Resource`, `SeatLease`, `Group`, `ResourcePolicy`,
+  `QuotaPool` (§5, §5.2, §5.3), scopes `res:*` with the `@own` qualifier (§6 step 8);
 - state = pure function `(chain, set of ops, now)`; merge by LWW over `(HLC, Author, op_hash)` plus a
-  monotonic revoked set (§7); property: any delivery order and any duplicates give one state digest.
+  monotonic revoked set (§7); property: any delivery order and any duplicates give one state digest;
+- the seat projection (§5.4): at most one current epoch per seat, a pure function of the same inputs.
 
-Authorities write ops (`AwgLease`) with their own **issuer key**, which is a chain key like any other
-author (`spec/proto/authority/README.md` §2.4), so no separate author kind is needed.
+Authorities write ops (`AwgLease`, and `SeatLease` for resources whose `allocator_node` they are)
+with their own **issuer key**, which is a chain key like any other author
+(`spec/proto/authority/README.md` §2.4), so no separate author kind is needed.
 
 Not yet (the format allows them; an op using them is stored and reported `unsupported_*`, §6):
 `Delegation` (session keys), `SetAdd` / `SetRemove`, other entity types (Plan, Policy, Tactic,
-Invite, Secret, PinnedCredential, Checkpoint; plus proposed ADR-0032/ADR-0033 entities
-`7 Resource`, `8 SeatLease`, `9 Group`, `10 ResourcePolicy`, `11 QuotaPool` and fields `User.groups`,
-`User.tags`, `Node.groups`, whose schemas are specified in §5, §5.2 and §5.3 below while reference
-vectors and implementation are deferred until the ADRs are accepted), authors that
-are `Node.sign_key`s, equivocation alarms, incarnations, `Reassert`, checkpoints and compaction,
+Invite, Secret, PinnedCredential, Checkpoint), authors that are `Node.sign_key`s, equivocation alarms, incarnations, `Reassert`, checkpoints and compaction,
 delayed application with HLC observation.
 
 ## 2. Encoding
@@ -73,7 +71,7 @@ type OpBody struct {
 type EntityRef struct {
     Type uint8   // 1, req: 1 Network | 2 Node | 3 TransportProfile | 4 User | 5 Device | 6 AwgLease
                  //         | 7 Resource | 8 SeatLease | 9 Group | 10 ResourcePolicy | 11 QuotaPool
-                 //         (7..11 proposed by ADR-0032, ADR-0033)
+                 //         (7..11: ADR-0032, ADR-0033)
     ID   []byte  // 2, req: 1..32 bytes
 }
 ```
@@ -133,16 +131,16 @@ digested like known ones, and ignored by logic. "sorted" = strictly ascending.
 | | | 8 | reality | `RealityPub` (public Reality parameters; private key stays on node, ADR-0030) |
 | | | 9 | hysteria2 | `Hysteria2Pub` (public Hysteria2 TLS pin; private key stays on node, ADR-0030) |
 | | | 10 | awg | `AWGPub` (public AWG server key, address pools, obfs params; private key stays on node, ADR-0030) |
-| | | 11 | groups | [bytes 16], sorted; `Group` ids of kind `node` *(proposed, ADR-0033)* |
-| | | 12 | exit_trust | uint, `0..100`: how legitimate the exit IP looks (ADR-0032 §10); omitted = unknown *(proposed)* |
+| | | 11 | groups | [bytes 16], sorted; `Group` ids of kind `node` *(ADR-0033)* |
+| | | 12 | exit_trust | uint, `0..100`: how legitimate the exit IP looks (ADR-0032 §10); omitted = unknown |
 | 3 TransportProfile | 1..32 bytes | 1 | protocol | text, non-empty (names of `creds/protocols`) |
 | | | 2 | params | map text -> text / bytes / uint / bool |
 | 4 User | 1..32 bytes | 1 | display_name | text |
 | | | 2 | status | uint 1 active, 2 suspended |
 | | | 3 | cred_gen | uint, `0..2^63-1` (global user generation `c`, CONTROL_PLANE §5.2) |
 | | | 4 | cred_grace | uint, `0..2^63-1` seconds: `c_grace` of the change to field 3; only in a `Put` that also carries field 3 |
-| | | 5 | groups | [bytes 16], sorted; `Group` ids of kind `user` *(proposed, ADR-0033)* |
-| | | 6 | tags | [text], sorted, each a tag (§5.3) *(proposed, ADR-0033)* |
+| | | 5 | groups | [bytes 16], sorted; `Group` ids of kind `user` *(ADR-0033)* |
+| | | 6 | tags | [text], sorted, each a tag (§5.3) *(ADR-0033)* |
 | 5 Device | device_id, 1..32 bytes | 1 | user | bytes 1..32, a User entity id |
 | | | 2 | box_key | bytes, 32 (X25519, recipient of sealed device creds; omitted for `manual = true` slots) |
 | | | 3 | kind | uint 1 android, 2 windows, 3 linux, 4 openwrt |
@@ -156,7 +154,7 @@ digested like known ones, and ignored by logic. "sorted" = strictly ascending.
 | | | 3 | slot | uint, `0..2^63-1` (device slot index `d`) |
 | | | 4 | slot_gen | uint, `0..2^63-1` (per-slot rotation counter `c_d`) |
 | | | 5 | ipv4 | bytes, 4 (pinned IPv4 inside the node's `/16` AWG pool, ADR-0018) |
-| 7 Resource *(proposed, ADR-0032)* | resource_id, 16 bytes (§5.2) | 1 | label | text, 1..64 bytes, sanitized non-secret name |
+| 7 Resource *(ADR-0032)* | resource_id, 16 bytes (§5.2) | 1 | label | text, 1..64 bytes, sanitized non-secret name |
 | | | 2 | provider | text, opt, 1..64 bytes (`[a-z0-9._-]`); logical provider failure domain (`spec/extsub` §3.3) |
 | | | 3 | kind | uint: `1 ext_sub`, `2 node_traffic` (reserved) |
 | | | 4 | source_kind | uint: `1 http_url`, `2 inline` (`ext_sub` only) |
@@ -173,12 +171,12 @@ digested like known ones, and ignored by logic. "sorted" = strictly ascending.
 | | | 15 | lifetime | uint: `1 term`, `2 renewing`, `3 unknown` |
 | | | 16 | period | `Period` (§5.3) |
 | | | 17 | quota_bytes | uint, `0..2^63-1`; omitted = no operator quota (provider `total` still applies) |
-| | | 18 | expire_at | uint, Unix seconds (operator expiry) |
+| | | 18 | expire_at | uint, `0..2^63-1`, Unix seconds (operator expiry) |
 | | | 19 | coherence | uint: `1 none`, `2 country`, `3 asn` |
-| | | 20 | home_cohort | text, 1..32 bytes: `CC` or `CC/AS<n>` (ISO 3166-1 alpha-2, ASN); omitted = majority of current holders |
-| | | 21 | rebind_policy | uint: `1 never`, `2 manual_only`, `3 after_cooldown` |
-| | | 22 | cooldown_sec | uint, `0..2^63-1`: hold before a seat's next epoch |
-| | | 23 | min_dwell_sec | uint, `0..2^63-1`: minimum life of an assignment (default 604800 for `direct`) |
+| | | 20 | home_cohort | text matching `[A-Z]{2}(/AS[1-9][0-9]{0,9})?`: `CC` or `CC/AS<n>` (ISO 3166-1 alpha-2, ASN); omitted = majority of current holders |
+| | | 21 | rebind_policy | uint: `1 never`, `2 manual_only`, `3 after_cooldown`; omitted = `3` |
+| | | 22 | cooldown_sec | uint, `0..2^63-1`: hold before a seat's next epoch; omitted = 0 |
+| | | 23 | min_dwell_sec | uint, `0..2^63-1`: minimum life of an assignment; omitted = 604800 for `direct`, 0 for `gateway` |
 | | | 24 | allocator_node | bytes, 32 (`node_id` of the sole authority allowed to write leases; omitted = admin keys only) |
 | | | 25 | fetcher_node | bytes, 32 (`node_id` of the preferred fetcher; omitted = lowest live authority `node_id`) |
 | | | 26 | refresh_sec | uint, `900..86400` (omitted for `inline`) |
@@ -189,38 +187,40 @@ digested like known ones, and ignored by logic. "sorted" = strictly ascending.
 | | | 31 | pacing | `PacingParams` (§5.3); omitted = defaults of ADR-0033 §4.2 |
 | | | 32 | loan | `LoanParams` (§5.3); omitted = loans of `direct` seats disabled |
 | | | 33 | exit_trust | uint, `0..100`, as `Node.exit_trust`; omitted = unknown |
-| 8 SeatLease *(proposed, ADR-0032)* | lease_id, 32 bytes (§5.2) | 1 | resource | bytes, 16 (`Resource` entity id) |
+| | | 34 | max_sources_per_period | uint, `0..65535`: per-seat source budget (§5.4, ADR-0032 third round); omitted = 2 |
+| | | 35 | source_period_sec | uint, `1..2^63-1`: window of the source budget; omitted = 2592000 (30 days) |
+| 8 SeatLease *(ADR-0032)* | lease_id, 32 bytes (§5.2) | 1 | resource | bytes, 16 (`Resource` entity id) |
 | | | 2 | seat_idx | uint, `0..65534` |
 | | | 3 | lease_epoch | uint, `0..2^63-1`: monotonic per `(resource, seat_idx)` |
 | | | 4 | holder_kind | uint: `1 device`, `2 node` |
 | | | 5 | holder_id | bytes, 1..32 (`device_id` or 32-byte `node_id`) |
 | | | 6 | slot | uint, `0..2^63-1` (`Device.slot`); present iff `holder_kind == 1` |
 | | | 7 | state | uint: `1 active`, `2 cooldown`, `3 released`, `4 draining` (loan protocol, ADR-0032 §7) |
-| | | 8 | cooldown_until | uint (HLC): no next epoch for this seat before it |
+| | | 8 | cooldown_until | uint, `0..2^63-1` (HLC): no next epoch for this seat before it |
 | | | 9 | profile_sealed | bytes, `>= 40`: AEAD ciphertext of `DeviceProfile` under `extsub_secret[secret_gen]` (`spec/extsub` §4.2) |
 | | | 10 | secret_gen | uint, `0..2^63-1`; present iff field 9 is present |
 | | | 11 | beneficiary | bytes, 16 (`user_id` whose seat this is); omitted = network pool |
 | | | 12 | source_gen | uint, `0..2^63-1`: `Resource.source_gen` the profile was derived for |
-| | | 13 | not_after | uint, Unix seconds: temporary assignment ends at this time |
+| | | 13 | not_after | uint, `0..2^63-1`, Unix seconds: temporary assignment ends at this time |
 | | | 14 | loan_of_epoch | uint, `0..2^63-1`: present iff this epoch is a loan; the owner's epoch it returns to |
-| 9 Group *(proposed, ADR-0033)* | group_id, 16 bytes | 1 | name | text, 1..64 bytes |
+| 9 Group *(ADR-0033)* | group_id, 16 bytes | 1 | name | text, 1..64 bytes |
 | | | 2 | kind | uint: `1 user`, `2 node`; first-writer by op order (§5.2) |
 | | | 3 | rank | uint, `0..65535`: ordering key (shrink order, `by_group_rank` weights) |
 | | | 4 | tags | [text], sorted, each a tag (§5.3) |
-| 10 ResourcePolicy *(proposed, ADR-0033)* | policy_id, 16 bytes (§5.2) | 1 | label | text, 1..64 bytes |
+| 10 ResourcePolicy *(ADR-0033)* | policy_id, 16 bytes (§5.2) | 1 | label | text, 1..64 bytes |
 | | | 2 | resources | `ResourceSelector` (§5.3) |
 | | | 3 | subjects | `Selector` (§5.3) |
 | | | 4 | role | uint: `1 beneficiary`, `2 borrower`, `3 holder_candidate` |
 | | | 5 | effect | uint: `1 allow`, `2 deny` |
 | | | 6 | priority | uint, `0..65535` |
 | | | 7 | max_seats | uint, `1..65535`, per subject |
-| | | 8 | classes | [text], sorted; whole-value set of allowed traffic classes |
-| | | 9 | shrink_order | [uint], each a shrink key (§5.3), no duplicates, in priority order |
+| | | 8 | classes | [text], sorted, each non-empty; whole-value set of allowed traffic classes |
+| | | 9 | shrink_order | [uint], each `1..255` (shrink key, §5.3), no duplicates, in priority order |
 | | | 10 | lend | `LendParams` (§5.3) |
-| | | 11 | not_after | uint, Unix seconds |
+| | | 11 | not_after | uint, `0..2^63-1`, Unix seconds |
 | | | 12 | creator_key | bytes, 32; only together with field 13 (§5.2) |
 | | | 13 | id_nonce | bytes, 16; only together with field 12 (§5.2) |
-| 11 QuotaPool *(proposed, ADR-0033)* | pool_id, 16 bytes (§5.2) | 1 | label | text, 1..64 bytes |
+| 11 QuotaPool *(ADR-0033)* | pool_id, 16 bytes (§5.2) | 1 | label | text, 1..64 bytes |
 | | | 2 | resources | `ResourceSelector` (§5.3) |
 | | | 3 | side | uint: `1 users`, `2 nodes` |
 | | | 4 | parent | bytes, 16 (`QuotaPool` id of the same side); omitted = top-level pool of its side |
@@ -319,11 +319,11 @@ self-reassignment) and ADR-0018:
 - Anchoring is not a validation check: an unanchored lease is valid and applies when it has no
   conflict (vectors: `creds/awg_pinned`).
 
-### 5.2. Resources, seats, groups, policies and pools (proposed, ADR-0032, ADR-0033)
+### 5.2. Resources, seats, groups, policies and pools (ADR-0032, ADR-0033)
 
 Supplements entity types `7..11` above (sealed payloads and the parser live in
-`spec/extsub/README.md`). No reference vectors exist for these entities yet; they will be added in
-a separate commit once ADR-0032 and ADR-0033 are accepted.
+`spec/extsub/README.md`). The checks named here run at §6 steps 7 and 8; the seat rules run in the
+projection of §5.4.
 
 - **Creator-derived ids.** `Resource`, `ResourcePolicy` and `QuotaPool` ids may be derived from their
   creator:
@@ -333,21 +333,15 @@ a separate commit once ADR-0032 and ADR-0033 are accepted.
   label     = "resource-id" | "policy-id" | "pool-id"
   ```
 
-  A `Put` carrying `creator_key` and `id_nonce` must satisfy the derivation for its `Entity.ID`
-  (else `bad_body`). Because the id fixes the creator, `creator_key` is immutable without a separate
-  rule. Ids created without these fields (by full-scope keys) are 16 random bytes and have no owner
-  for `@own`.
+  A `Put` carrying `creator_key` and `id_nonce` (`Resource` fields 13/14, `ResourcePolicy` and
+  `QuotaPool` fields 12/13) must carry both and satisfy the derivation for its `Entity.ID` (§6 step
+  7, else `bad_body`). Because the id fixes the creator, `creator_key` is immutable without a
+  separate rule. Ids created without these fields (by full-scope keys) are 16 random bytes and have
+  no owner for `@own`.
 - **`@own` scopes.** A key that holds `res:write@own`, `res:lease@own` or `res:policy@own` but not
-  the unqualified scope passes step 3 of §6 only provisionally; after step 5 the op must satisfy the
-  ownership condition, else `not_owner`:
-  - `Resource`: the entity id derives from `creator_key = Author.Key` (fields 13/14 in the op itself
-    or in a `Deps` op of the same entity);
-  - `SeatLease`: the op carries fields `1..3`, and its `Deps` contain a valid `Resource` op of that
-    `resource` carrying `creator_key = Author.Key` with a matching derivation;
-  - `ResourcePolicy`, `QuotaPool`: the entity id derives from `creator_key = Author.Key`; field
-    `resources` lists only `Resources` (no `Tags`, no `Kinds`), each with a creation op in `Deps` as
-    for `SeatLease`.
-  A full-scope key may set `creator_key` to another key (creating an entity owned by a delegate).
+  the unqualified scope passes §6 step 3 provisionally and must then pass the ownership check of §6
+  step 8a (`not_owner`). A full-scope key may set `creator_key` to another key (creating an entity
+  owned by a delegate).
 - **Deterministic `SeatLease` id:**
 
   ```text
@@ -356,34 +350,19 @@ a separate commit once ADR-0032 and ADR-0033 are accepted.
 
   When a `Put` carries all three identity fields `(1, 2, 3)`, `Entity.ID` must equal `lease_id`
   (else `bad_body`). Partial `Put` updates (e.g. moving `state` to `cooldown`) still require
-  `len(Entity.ID) == 32`.
-- **Single-allocator rule.** If `Resource.allocator_node` is set, an authority issuer key may write
-  `SeatLease` ops for that resource only if it belongs to `allocator_node`; admin and service keys
-  holding `res:lease` remain authorized. Otherwise issuer keys may not write leases.
-- **Sticky holder and cooldown (projection rule).** A seat's holder changes only through a higher
-  `lease_epoch`. After the previous epoch moves to `state = 2 (cooldown)` or `3 (released)`:
-  - `rebind_policy = 1 (never)`: no higher epoch is ever projected for that seat;
-  - `rebind_policy = 2 (manual_only)`: a higher epoch is projected only if written by a key holding
-    `res:write` (or `res:write@own` on its own resource) with `Deps` containing the previous epoch's
-    `cooldown`/`released` op;
-  - `rebind_policy = 3 (after_cooldown)`: a higher epoch is projected only when
-    `now >= previous.cooldown_until` and its `Deps` contain that op.
-- **Conflict resolution.** If two valid `active` leases exist for one `(resource, seat_idx)`, anchored
-  leases (whose `Deps` include the winning `Resource` op, plus the previous epoch's
-  `cooldown`/`released` op when `lease_epoch > 0`, with `Time > max(Deps.Time)`) beat unanchored
-  ones regardless of HLC; within a class the smallest `(HLC of the creating op, op_hash)` wins. The
-  loser is never compiled into `ClientView`, `DeviceCreds` or `NodeExtCreds` and raises
-  `seat_conflict`.
-- **Loans of `direct` seats (ADR-0032 §7).** Only if `Resource.loan.Enabled`. A loan epoch `e+1`
-  (field 14 = `e`) is projected only if its `Deps` contain the op moving epoch `e` to `released`
-  after `draining`, and it stops being compiled at `not_after`. The return epoch (holder = the holder
-  of epoch `e`) is projected only when `now >= cooldown_until` of the loan epoch, which is at least
-  `LoanParams.CooldownS` (or `ReclaimGapS` on an owner reclaim) after the loan epoch left `draining`.
-  Loans are exempt from `min_dwell_sec` and `rebind_policy`; they never create two active holders.
-  An epoch in `draining` is compiled without the seat in the holder's balancer (credentials kept
-  until drained or expired).
-- **Capacity.** For `capacity_mode = 1 (fixed)` and `2 (unknown)`, active leases with
-  `seat_idx >= capacity` are not compiled (they are shed by the allocator, ADR-0032 §8).
+  `len(Entity.ID) == 32`. A `Put` that assigns a holder (fields 4 and 5) always carries the identity
+  fields and the state (fields 1, 2, 3, 7), so every assignment names its seat and epoch.
+- **Single-allocator rule.** An **authority issuer key** is a chain key whose `KeyDef` at the op's
+  `TrustHead` has `Role = 4 service` and `Label = "authority " ‖ hex(node_id)` (64 lowercase hex
+  digits, `spec/proto/authority/README.md` §2.4); that `node_id` is the key's node. An issuer key
+  that holds `res:lease` may write a `SeatLease` op only for a resource whose `allocator_node` names
+  its node, shown by a `Resource` op in the lease op's `Deps` (§6 step 8b, `not_allocator`); without
+  such an op it cannot write leases at all. Admin and service keys that are not issuer keys
+  (including the hosted admin service key, ADR-0033 §5) are not limited by this rule. The check is
+  local to the op: an authority demoted from `allocator_node` keeps the ability to write leases that
+  cite the older `Resource` op until its issuer key loses `res:lease` (`UpdateKey`); such leases
+  compete in the projection like any other (§5.4) and a demotion is therefore followed by the
+  `UpdateKey`.
 - **`Group.kind`** is taken from the valid `Put` with the smallest order key (§4) that carries field
   2; later different values are kept in `State` but ignored by logic and reported by `meshctl explain`.
   A `User.groups` entry naming a `node` group (or a `Node.groups` entry naming a `user` group) is
@@ -391,7 +370,7 @@ a separate commit once ADR-0032 and ADR-0033 are accepted.
 - **Confidentiality.** Subscription URLs, upstream credentials and device profiles never appear in
   plaintext fields (`source_sealed`, `profile_sealed` are AEAD-sealed, `spec/extsub` §3.2).
 
-### 5.3. Records of the resource layer (proposed, ADR-0032, ADR-0033)
+### 5.3. Records of the resource layer (ADR-0032, ADR-0033)
 
 A **tag** is text matching `[a-z0-9._:-]{1,64}`, conventionally `namespace:value`.
 
@@ -463,6 +442,22 @@ type LoanParams struct {         // ADR-0032 §7; direct seats only
 }
 ```
 
+**Record checks** (§6 step 7c). Every record above is a CBOR map with unsigned integer keys; unknown
+keys are ignored; a field absent from the record takes its default. A known field must have the
+listed type and range: `[]byte` lists are arrays of byte strings, strictly ascending bytewise, with
+the lengths given (`Users`, `Nodes` 1..32 bytes; `UserGroups`, `NodeGroups`, `Resources` 16 bytes);
+`Tags` are arrays of tags (`[a-z0-9._:-]{1,64}`), strictly ascending; `Kinds` an array of uints,
+strictly ascending; `bool` fields are CBOR booleans; `uint8` and `uint32` fields fit their width,
+`uint64` fields are `0..2^63-1`; `Selector.All` is `1..3`. Further:
+
+- `Period`: `Anchor` and `Unit` present; `Unit` `1..3`; `Days` `1..366`, present iff `Unit` is 2 or 3;
+- `LendParams`: `To` a valid `Selector`; `Return` `1..2`; `DwellS` present iff `Return = 2`;
+- `MonitorParams`: `Profile` `1..2`; `T0`, `T1`, `Frugal` valid `TierParams`;
+- `PacingParams`: `LoPPM`, `TargetPPM`, `HiPPM`, `CapPPM`, `ShareBonusMaxPPM` `0..1000000`, and with
+  omitted values replaced by their defaults `Lo ≤ Target ≤ Hi ≤ Cap`; `Share` `1..2`;
+  `BurstS`, `IntervalS` `1..2^32-1`;
+- `LoanParams`: no constraint beyond the types.
+
 Shrink keys (`ResourcePolicy.shrink_order`): `1 policy_priority_desc`, `2 beneficiary_is_owner_desc`,
 `3 last_active_desc`, `4 lease_age_desc`, `5 group_rank_asc`, `6 usage_asc` (least-used first, for
 `share`). The tie-break `lease_id asc` is
@@ -480,17 +475,147 @@ Actions and the scope each needs (CONTROL_PLANE §3.3):
 | User | `users:write` | `users:write` | — |
 | Device | `users:write` | `users:write` | `users:write` |
 | AwgLease | `awg:lease` | `awg:lease` | — |
-| Resource *(proposed)* | `res:write` | `res:write` | `res:write` |
-| SeatLease *(proposed)* | `res:lease` | `res:lease` | — |
-| Group *(proposed)* | `users:write` | `users:write` | — |
-| ResourcePolicy *(proposed)* | `res:policy` | `res:policy` | — |
-| QuotaPool *(proposed)* | `res:policy` | `res:policy` | — |
+| Resource | `res:write` | `res:write` | `res:write` |
+| SeatLease | `res:lease` | `res:lease` | — |
+| Group | `users:write` | `users:write` | — |
+| ResourcePolicy | `res:policy` | `res:policy` | — |
+| QuotaPool | `res:policy` | `res:policy` | — |
 
 Each `res:*` scope may instead be held with the qualifier `@own` (`res:write@own`, …), which limits
-it to entities the author owns (§5.2). New fields `User.groups`/`User.tags` need `users:write`,
+it to entities the author owns (§5.2, §6 step 8a). New fields `User.groups`/`User.tags` need `users:write`,
 `Node.groups` needs `nodes:write`, like the other fields of their entity.
 
 "—", `SetAdd`, `SetRemove` and unknown entity types are `unsupported_body`.
+
+### 5.4. Seat projection (ADR-0032 §5, §7, §8 and third round)
+
+The **seat projection** decides, for every seat `(resource_id, seat_idx)`, the one current epoch and
+its holder. Authorities, the bundle compiler and `meshctl explain` use it; credentials are compiled
+only for a seat whose current epoch is `Compiled` (below), so a seat never has two holders. It is a
+pure function of `(chain, set of op copies, now)`: it reads the valid ops (§6), their `Time`, `Deps`
+and authors, and `State` (§7). Every time comparison uses op HLCs, `phys(t) = t >> 16` (ms), except
+`not_after`, which is compared with `now`. Arithmetic is on unbounded integers (an implementation
+with fixed-width integers saturates instead of wrapping). Any delivery order and any duplicates give
+the same projection bytes.
+
+**Definitions.**
+
+- **Resource parameters** of `r`: the visible fields of entity `(7, r)` in `State`, with the
+  defaults of §5 for omitted fields: `delivery` 1, `rebind_policy` 3, `cooldown_sec` 0,
+  `min_dwell_sec` 604800 if `delivery = 2` else 0, `loan` disabled, `max_sources_per_period` 2,
+  `source_period_sec` 2592000. Omitted `capacity_mode` means `2 unknown`; omitted `capacity` means 4
+  for `unknown` and 0 for `fixed`.
+- `r` **has seats** if `(7, r)` exists in `State` and its visible `kind` is `1 ext_sub`.
+- An **assignment** is a valid `Put` of a `SeatLease` that carries field 4 (so also 1, 2, 3, 5 and 7,
+  §6 step 7d) and whose resource (field 1) has seats. Its seat is `(field 1, field 2)`, its epoch
+  field 3, its **holder** the tuple `(field 4, field 5, field 6 or none)`.
+- An **epoch** is a `SeatLease` entity that has at least one assignment. Its **holder op** `h(E)` is
+  the smallest of its assignments in the conflict order below; the epoch's holder, `Time` and
+  `Deps` are those of `h(E)`. Its **state** is the visible field 7 of `(8, E)` in `State`, or
+  `3 released` if the entity does not exist or field 7 is not visible; its `cooldown_until` is the
+  visible field 8, else 0.
+- A **release op** of epoch `E` is a valid `Put` of entity `E` that carries field 7 with value
+  `2 cooldown` or `3 released`. Epoch `E` is **linked** to epoch `P` of the same seat (`P ≠ E`) if
+  `Deps` of `h(E)` contain a release op of `P`; `link(E, P)` is then the one with the greatest order
+  key (§4) among them. An epoch linked to no epoch of its seat is a **root**.
+- `h(E)` is **anchored** if its `Deps` contain a valid `Put` of `(7, r)` carrying field 3 and its
+  `Time` is greater than the `Time` of every op in its `Deps` (a linked epoch also has its link op
+  there). Any creation op of the resource counts, not only the current winner, so a later edit of
+  the resource does not change the outcome of past conflicts.
+- **Conflict order** of assignments (and of epochs by their holder ops): anchored before unanchored,
+  then smaller `Time`, then smaller `op_hash` (bytewise), then smaller holder (`holder_kind`
+  numeric, `holder_id` bytewise, absent `slot` before any `slot`, `slot` numeric). The smallest
+  wins. This is the order of `AwgLease` conflicts (§5.1) with the holder as the final key.
+- The holder of epoch `E` is **gone** if, for `holder_kind = 1`, the entity `(5, holder_id)` does not
+  exist in `State` (revoked or tombstoned) or its visible `slot` differs from the lease `slot`; for
+  `holder_kind = 2`, the entity `(2, holder_id)` does not exist.
+
+**Algorithm**, for every seat that has at least one epoch, in this order:
+
+1. **Assignments of one epoch.** Every assignment of an epoch `E` other than `h(E)` whose holder
+   differs from the holder of `h(E)` raises `seat_conflict` (with its own `op_hash`). Assignments
+   with the same holder are repetitions and raise nothing.
+2. **Root.** If the seat has no root, it has no current epoch and every epoch raises
+   `seat_conflict` (with `op_hash` of `h(E)`). Otherwise the root epoch that is smallest in the
+   conflict order becomes the current epoch `cur`; the chain is `[cur]`; every other root raises
+   `seat_conflict`.
+3. **Successors.** While the state of `cur` is `2 cooldown` or `3 released`: let `N` be the
+   undecided epochs linked to `cur` (an epoch is **decided** once it joins the chain or raises an
+   alarm in steps 2–3). For each `n ∈ N` (`L = link(n, cur)`), the checks
+   below run in this order; the first failing one gives the alarm of `n` and removes it from `N`:
+   a. `epoch(n) > epoch(cur)`, else `seat_rebind_blocked`;
+   b. loans (ADR-0032 §7). `n` is a **return** if `h(cur)` carries field 14 `loan_of_epoch`: then
+      the holder of `n` must equal the holder of the chain epoch before `cur` (none: blocked), else
+      `seat_rebind_blocked`. `n` is a **loan** if `h(n)` carries field 14: then `loan.Enabled` must
+      be true, `h(cur)` must not carry field 14, field 14 of `h(n)` must equal `epoch(cur)` and `L` must
+      set state `3 released`, else `seat_rebind_blocked`;
+   c. rebind policy, skipped for a loan or a return: `1 never` → `seat_rebind_blocked`;
+      `2 manual_only` → the author of `h(n)` must hold `res:write` at its `TrustHead`, or hold
+      `res:write@own` while the visible `creator_key` (field 13) of `(7, r)` equals its key, else
+      `seat_rebind_blocked`; `3 after_cooldown` → no condition beyond step d;
+   d. cooldown: `Time(h(n)) ≥ cooldown_until(cur)`, and, unless `n` is a loan or a return,
+      `phys(Time(h(n))) ≥ phys(Time(L)) + 1000 · cooldown_sec`, else `seat_rebind_blocked`;
+   e. minimum dwell, skipped for a loan or a return and when the holder of `cur` is gone:
+      `phys(Time(h(n))) ≥ phys(Time(h(cur))) + 1000 · min_dwell_sec`, else `seat_rebind_blocked`;
+   f. source budget, skipped when the holder of `cur` is gone: let `k` be the number of chain epochs
+      other than the first whose `phys(Time)` is greater than
+      `phys(Time(h(n))) − 1000 · source_period_sec`; if `k ≥ max_sources_per_period`, then
+      `seat_source_budget`.
+
+   If `N` is empty, the walk ends. Otherwise the epoch of `N` that is smallest in the conflict
+   order is appended to the chain and becomes `cur`; every other epoch of `N` raises
+   `seat_conflict`.
+4. **Leftovers.** Every undecided epoch of the seat raises `seat_rebind_blocked` if it is linked to `cur` (a successor written while `cur` is
+   `active` or `draining`, e.g. after an aborted loan), else `seat_conflict` (a descendant of an
+   epoch that lost).
+
+Every new epoch is a new source for the provider (the synthetic `x-hwid` includes `lease_epoch`,
+`spec/extsub` §4.2), so step 3f counts every epoch after the first, loans and returns included; a
+loan and its return use two of the default two sources per 30 days. Revocation of the holder lifts
+`min_dwell_sec` and the source budget but not `rebind_policy` or the cooldown.
+
+**Output.** For each seat with a current epoch, a `SeatView`; `Compiled` is true iff the state of
+`cur` is `1 active` or `4 draining`, the holder is not gone, the resource `status` is omitted or
+`1 active`, the seat is not shed (`capacity_mode` `1 fixed` or `2 unknown` and
+`seat_idx ≥ capacity`), and the visible `not_after` of `cur` (field 13), if any, is greater than
+`floor(phys(now) / 1000)`. A seat whose current epoch is not `Compiled` has no holder: its
+credentials are not compiled into `ClientView`, `DeviceCreds` or `NodeExtCreds`. An epoch in
+`draining` is compiled without the seat in the holder's balancer (credentials kept until drained or
+expired). Alarms are listed per op.
+
+```go
+type SeatProjection struct {
+    Network []byte      // 1, req: 32 bytes
+    Seats   []SeatView  // 2, req (may be []): sorted by (Resource bytewise, SeatIdx)
+    Alarms  []SeatAlarm // 3, opt: sorted by (Resource, SeatIdx, Code bytewise, Op bytewise)
+}
+
+type SeatView struct {
+    Resource []byte  // 1, req: 16 bytes
+    SeatIdx  uint64  // 2, req
+    Epoch    uint64  // 3, req: lease_epoch of the current epoch
+    LeaseID  []byte  // 4, req: 32 bytes, its entity id
+    HolderOp []byte  // 5, req: 32 bytes, op_hash of h(cur)
+    State    uint8   // 6, req: state of cur (1..4)
+    Holder   []any   // 7, req: [holder_kind, holder_id] or [holder_kind, holder_id, slot]
+    Compiled bool    // 8, req
+    Sources  uint64  // 9, req: chain epochs after the first (the budget count k at the end of the walk,
+                     //         counted against the last epoch's Time)
+}
+
+type SeatAlarm struct { // a CBOR array, not a map
+    _        struct{} `cbor:",toarray"`
+    Resource []byte  // 16 bytes
+    SeatIdx  uint64
+    Code     string  // "seat_conflict" | "seat_rebind_blocked" | "seat_source_budget"
+    Op       []byte  // 32 bytes: op_hash of the assignment concerned
+}
+
+projection_digest = BLAKE2b-256(canonical CBOR of SeatProjection)
+```
+
+`Sources` at the end of the walk is `k` computed as in step 3f with `n = cur` (the epochs other than
+the first whose `phys(Time)` is greater than `phys(Time(h(cur))) − 1000 · source_period_sec`).
 
 ## 6. Validation (CONTROL_PLANE §4.7 for v0)
 
@@ -514,25 +639,52 @@ whenever the inputs change.
    e. the key is revoked in `full` mode at the chain head → `author_revoked` (a `forward` removal
       after `TrustHead` does not invalidate the op, CONTROL_PLANE §3.7);
    f. the key has `NotAfter ≠ 0` and `Time > NotAfter` → `key_expired`.
-3. `(Entity.Type, Action)` not in the table of §5 → `unsupported_body`; the key at `TrustHead` lacks
-   the scope → `no_scope` (a key holding only the `@own` variant of the scope passes here and is
-   checked at step 8).
+3. `(Entity.Type, Action)` not in the table of §5 → `unsupported_body`; the key at `TrustHead` holds
+   neither the scope nor, for a `res:*` scope, its `@own` variant → `no_scope`. A key holding only
+   the `@own` variant passes here and is checked at step 8a.
 4. `PrevByAuthor` names an op present in the set whose `Author` differs or whose `Seq ≠ Seq − 1`
    → `bad_prev`. A missing previous op is not an error (slices of the log, CONTROL_PLANE §8.4).
 5. A `Deps` element is not in the set or is not valid → `missing_deps`.
 6. `Time.physical > now.physical + Δ`, Δ = 300 000 ms → `future` (applied once `now` catches up;
    the HLC of the recipient is not advanced by it).
-7. Body, else `bad_body`: `Put` has non-empty `Fields`; `Tombstone` and `Revoke` have none; a Network
-   entity id equals `Network`; an `AwgLease` entity id is 32 bytes (and equals `lease_id` when
-   fields `1..4` are all present); `Resource`, `Group`, `ResourcePolicy` and `QuotaPool` entity ids
-   are 16 bytes, and creator fields satisfy the derivation of §5.2 when present (each only with its
-   pair); a `Resource` has `source_sealed` length `>= 40`, `pool_seats` only with `owner_user`,
-   `refresh_sec` in `900..86400` when present; a `SeatLease` entity id is 32 bytes (and equals
-   `lease_id` when fields `1..3` are all present; `profile_sealed` requires `secret_gen` and length
-   `>= 40`; `slot` present iff `holder_kind == 1`); a `QuotaPool` has `ceil_ppm >= guaranteed_ppm`
-   when both are in the op; `User` field 4 only with field 3, `Device` field 8 only with field 6;
-   known fields have the types and constraints of §5 and §5.3.
-8. Ownership (only for authors whose scope is `@own`-qualified, §5.2) → `not_owner`.
+7. Body, else `bad_body`. The sub-steps run in this order (all give `bad_body`):
+   a. shape: a `Put` has non-empty `Fields`; `Tombstone` and `Revoke` have none;
+   b. entity id: a `Network` id equals `Network`; `AwgLease` and `SeatLease` ids are 32 bytes;
+      `Resource`, `Group`, `ResourcePolicy` and `QuotaPool` ids are 16 bytes;
+   c. fields: each known field of the entity (§5) has its type and range, records per §5.3, lists
+      strictly ascending where §5 says sorted; `Resource.source_sealed` and
+      `SeatLease.profile_sealed` at least 40 bytes; tags match `[a-z0-9._:-]{1,64}`; unknown field
+      ids are not checked;
+   d. combinations inside the op: `User` field 4 only with 3; `Device` field 8 only with 6;
+      `Resource` field 12 only with 11, fields 13 and 14 only together, field 10 not with field 9
+      = 3, field 26 not with field 4 = 2; `SeatLease` fields 4 and 5 only together and only with
+      fields 1, 2, 3 and 7, field 6 present iff field 4 is present and equals 1, fields 9 and 10
+      only together, field 14 only with field 3 and less than it, field 5 32 bytes when field 4 = 2;
+      `ResourcePolicy` and `QuotaPool` fields 12 and 13 only together; `QuotaPool` field 7 ≥ field 6
+      when both are present;
+   e. derived ids: an `AwgLease` id equals `lease_id` of §5 when fields `1..4` are all present; a
+      `SeatLease` id equals `lease_id` of §5.2 when fields `1..3` are all present; a `Resource`,
+      `ResourcePolicy` or `QuotaPool` id equals the creator derivation of §5.2 when its creator
+      fields are present.
+8. Authorization by content, in this order:
+   a. **ownership**, only when the key holds the `@own` variant of the needed scope and not the scope
+      itself → else `not_owner`. The **creation op** of entity `X` for this op is the op itself or a
+      `Put` of `X` among its `Deps`, carrying the creator field (`Resource` 13, `ResourcePolicy` and
+      `QuotaPool` 12); the **identity** of a `SeatLease` op is fields 1..3 of the op itself or of a
+      `Put` of the same entity among its `Deps`:
+      - `Resource`: some creation op of the entity has `creator_key = Author.Key`;
+      - `SeatLease`: the op has an identity, and its `Deps` contain a `Put` of `(7, resource)`
+        carrying `creator_key = Author.Key`;
+      - `ResourcePolicy`, `QuotaPool`: some creation op of the entity has
+        `creator_key = Author.Key`; and if the op carries field 2 (`resources`), that selector has
+        no `Tags` and no `Kinds`, and for every id in `Resources` the `Deps` contain a `Put` of
+        `(7, id)` carrying `creator_key = Author.Key`.
+   b. **allocator**, only for `SeatLease` ops whose author is an authority issuer key (§5.2) → else
+      `not_allocator`: the op has an identity (as in 8a) and its `Deps` contain a `Put` of
+      `(7, resource)` carrying `allocator_node` (field 24) equal to the issuer key's node.
+
+   `Deps` ops are valid by step 5 and their bodies by their own step 7, so these checks read only
+   the op and its `Deps`; they do not depend on the merged state.
 
 ## 7. Merge and state
 
@@ -570,13 +722,16 @@ order and any duplicates give the same `State` bytes and digest.
 | `oplog/encoding` | Unsigned and signed canonical bytes, `op_hash`, `sig_msg` of ops for each entity and action; unknown fields preserved; decode errors |
 | `oplog/validate` | Chain + ops + `now` → status of every op copy (each code of §6 in order), `State` CBOR and `state_digest` |
 | `oplog/merge` | LWW ties by `(Time, Author, op_hash)`, Tombstone vs earlier / later Put, monotonic Revoke, signature-variant copies, permutations and duplicates of one set → one digest |
+| `oplog/resources` | Entities `7..11` and fields `User.groups`, `User.tags`, `Node.groups`: scopes and `@own` (`not_owner`), the single-allocator rule (`not_allocator`), body checks of §6 step 7, `State` |
+| `oplog/seats` | The seat projection of §5.4: conflicts (anchored vs unanchored, tie-breaks), successors, `rebind_policy`, cooldown, `min_dwell_sec`, loans, capacity, the source budget → `SeatProjection` and its digest |
 
 `validate` and `merge` share one format: `input.aums` (the chain path, hex, in order), `input.ops`
 (op copies, hex), `input.now`, optional `input.orders` (permutations of op indices, with repeats);
 `expect.statuses` (one per op copy, in input order), `expect.state` (hex), `expect.digest` (hex).
-Every order must give `expect.state`. Reference vectors for proposed entities `7..11` and fields
-`User.groups`, `User.tags`, `Node.groups` (ADR-0032, ADR-0033) are not yet generated and will be
-added in a separate commit after the ADRs are accepted.
+Every order must give `expect.state`. `resources` uses the same format. `seats` adds
+`expect.projection` (hex of the canonical `SeatProjection`) and `expect.projection_digest`; every
+order must also give `expect.projection`. The resource suites use a longer chain path (the same
+keys plus resource-layer keys), carried in `input.aums` like every case.
 
 ```sh
 python3 -I spec/vectors/oplog/gen_reference.py          # rewrite spec/vectors/oplog/*.json

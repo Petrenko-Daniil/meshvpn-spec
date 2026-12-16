@@ -30,6 +30,32 @@ Entry format:
   `bad_version`, then value rules in pre-order) and the value rules used as error codes (`bad_length`,
   `bad_value`, `bad_order`, `auth_failed`, `bad_integer`). Parser fixtures, `dedup_key`, and the
   `spec/vectors/oplog` / `spec/vectors/bundle` extensions remain pending.
+### Resource layer: check order, seat projection and source budget (#8)
+- Suites: `oplog/resources`, `oplog/seats` (new, separate commit); `oplog/validate` case
+  `unsupported-entity` now uses entity type 12 (type 9 is `Group`); other existing cases unchanged.
+- Compatibility: **additive** to released suites; tightens the unreleased resource-layer draft:
+  - `spec/oplog` §6: step 3 accepts the `@own` variant of a `res:*` scope; step 7 split into ordered
+    sub-steps 7a–7e with exact field combinations (`SeatLease` fields 4/5 only together and only with
+    1, 2, 3, 7; `profile_sealed`/`secret_gen` together; `loan_of_epoch < lease_epoch`; `Resource`
+    `capacity` not with `unlimited`, `refresh_sec` not with `inline`); step 8 split into 8a
+    ownership (`not_owner`, identity and creation op may come from a `Deps` op of the same entity)
+    and 8b allocator (new code `not_allocator`).
+  - `spec/oplog` §5.2: the single-allocator rule identifies an authority issuer key by `Role =
+    service` and `Label = "authority " ‖ hex(node_id)`; the allocator is shown by a `Resource` op
+    in `Deps` carrying `allocator_node`.
+  - `spec/oplog` §5.4 (new): seat projection — epochs, holder op, links through release ops,
+    anchoring, conflict order `(anchored, HLC, op_hash, holder)` parallel to `AwgLease`, successor
+    checks (rebind policy, cooldown, `min_dwell_sec`, loans) evaluated on op HLCs, per-seat source
+    budget (`seat_source_budget`), capacity shedding; output record `SeatProjection` and
+    `projection_digest`.
+  - `spec/oplog` §5: `Resource` fields `34 max_sources_per_period` (default 2) and
+    `35 source_period_sec` (default 2592000); defaults of `rebind_policy` (3), `cooldown_sec` (0);
+    `home_cohort` grammar; record checks of §5.3.
+  - `spec/proto/authority` §2.4, §8: issuer keys additionally hold `res:lease` while the authority is
+    a resource's `allocator_node`; the issuer key label is normative.
+- Defined by: `docs/adr/0032-external-subscriptions.md` §5, §7 and third round,
+  `docs/adr/0033-policy-groups-quotas.md` §5, `spec/oplog/README.md` §5, §5.2–§5.4, §6,
+  `spec/proto/authority/README.md` §2.4, §8.
 
 ### Resource layer: client and holder telemetry endpoint (proposed, draft)
 - Suites: none yet (reference vectors for `authority/telemetry` are deferred to a separate commit

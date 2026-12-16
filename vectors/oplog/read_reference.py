@@ -164,7 +164,10 @@ def parse(raw):
 RIGHTS = {(1, 1): "network:write", (2, 1): "nodes:write", (2, 2): "nodes:write", (2, 5): "nodes:revoke",
           (3, 1): "nodes:write", (3, 2): "nodes:write", (4, 1): "users:write", (4, 2): "users:write",
           (5, 1): "users:write", (5, 2): "users:write", (5, 5): "users:write",
-          (6, 1): "awg:lease", (6, 2): "awg:lease"}
+          (6, 1): "awg:lease", (6, 2): "awg:lease",
+          (7, 1): "res:write", (7, 2): "res:write", (7, 5): "res:write",
+          (8, 1): "res:lease", (8, 2): "res:lease", (9, 1): "users:write", (9, 2): "users:write",
+          (10, 1): "res:policy", (10, 2): "res:policy", (11, 1): "res:policy", (11, 2): "res:policy"}
 
 
 def asc(xs):
@@ -253,6 +256,143 @@ FIELDS = {
     6: {1: k32, 2: k16, 3: u63, 4: u63, 5: k4},
 }
 
+# ---- resource layer (README §5 entities 7..11, §5.3 records) -------------------------------
+
+def rng(lo, hi):
+    return lambda v: type(v) is int and lo <= v <= hi
+
+
+U8, U16, U32, U63 = rng(0, 255), rng(0, 65535), rng(0, (1 << 32) - 1), u63
+
+
+def chars(v, alphabet):
+    return all(c in alphabet for c in v)
+
+
+TAG_CH = set("abcdefghijklmnopqrstuvwxyz0123456789._:-")
+
+
+def is_tag(v):
+    return is_text(v) and 1 <= len(v) <= 64 and chars(v, TAG_CH)
+
+
+def tags(v):
+    return type(v) is Arr and all(is_tag(x) for x in v) and asc([x.encode() for x in v])
+
+
+def label64(v):
+    return is_text(v) and 1 <= len(v.encode()) <= 64
+
+
+def bytes_list(lo, hi):
+    return lambda v: type(v) is Arr and all(type(x) is bytes and lo <= len(x) <= hi for x in v) and asc(list(v))
+
+
+def sealed(v):
+    return type(v) is bytes and len(v) >= 40
+
+
+def is_bool(v):
+    return type(v) is bool
+
+
+def cohort(v):
+    if not is_text(v) or len(v) < 2 or not chars(v[:2], set("ABCDEFGHIJKLMNOPQRSTUVWXYZ")):
+        return False
+    rest = v[2:]
+    if rest == "":
+        return True
+    n = rest[3:]
+    return rest[:3] == "/AS" and 1 <= len(n) <= 10 and chars(n, set("0123456789")) and n[0] != "0"
+
+
+def record(spec, extra=None):
+    """A §5.3 record: map with uint keys; unknown keys ignored; known keys typed."""
+    def chk(v):
+        if type(v) is not Map or not all(u(k) for k in v):
+            return False
+        if not all(f not in v or t(v[f]) for f, t in spec.items()):
+            return False
+        return extra is None or extra(v)
+    return chk
+
+
+SELECTOR = record({1: bytes_list(1, 32), 2: bytes_list(16, 16), 3: bytes_list(1, 32), 4: bytes_list(16, 16),
+                   5: tags, 6: rng(1, 3)})
+RES_SELECTOR = record({1: bytes_list(16, 16), 2: tags,
+                       3: lambda v: type(v) is Arr and all(u63(x) for x in v) and asc(list(v))})
+PERIOD = record({1: U63, 2: rng(1, 3), 3: rng(1, 366)},
+                lambda v: 1 in v and 2 in v and ((3 in v) == (v[2] in (2, 3))))
+LEND = record({1: is_bool, 2: SELECTOR, 3: is_bool, 4: U32, 5: U63, 6: rng(1, 2), 7: U32},
+              lambda v: (7 in v) == (v.get(6, 1) == 2))
+TIER = record({1: U32, 2: U32, 3: U32, 4: U32, 5: U63})
+MONITOR = record({1: rng(1, 2), 2: TIER, 3: TIER, 4: TIER})
+PACING_DEF = {1: 700000, 2: 750000, 3: 850000, 4: 950000}
+PACING = record({1: rng(0, 10 ** 6), 2: rng(0, 10 ** 6), 3: rng(0, 10 ** 6), 4: rng(0, 10 ** 6), 5: rng(1, 2),
+                 6: rng(0, 10 ** 6), 7: rng(1, (1 << 32) - 1), 8: rng(1, (1 << 32) - 1)},
+                lambda v: v.get(1, 700000) <= v.get(2, 750000) <= v.get(3, 850000) <= v.get(4, 950000))
+LOAN = record({1: is_bool, 2: U32, 3: U32, 4: U32, 5: U32, 6: U32})
+
+FIELDS[2].update({11: bytes_list(16, 16), 12: rng(0, 100)})
+FIELDS[4].update({5: bytes_list(16, 16), 6: tags})
+FIELDS[7] = {1: label64, 2: lambda v: is_text(v) and 1 <= len(v) <= 64 and chars(v, set("abcdefghijklmnopqrstuvwxyz0123456789._-")),
+             3: rng(1, 2), 4: rng(1, 2), 5: sealed, 6: U63, 7: U63, 8: rng(1, 2), 9: rng(1, 3), 10: rng(1, 65535),
+             11: k16, 12: U16, 13: k32, 14: k16, 15: rng(1, 3), 16: PERIOD, 17: U63, 18: U63, 19: rng(1, 3),
+             20: cohort, 21: rng(1, 3), 22: U63, 23: U63, 24: k32, 25: k32, 26: rng(900, 86400), 27: is_bool,
+             28: rng(1, 3), 29: tags, 30: MONITOR, 31: PACING, 32: LOAN, 33: rng(0, 100), 34: U16,
+             35: rng(1, (1 << 63) - 1)}
+FIELDS[8] = {1: k16, 2: rng(0, 65534), 3: U63, 4: rng(1, 2), 5: idref, 6: U63, 7: rng(1, 4), 8: U63, 9: sealed,
+             10: U63, 11: k16, 12: U63, 13: U63, 14: U63}
+FIELDS[9] = {1: label64, 2: rng(1, 2), 3: U16, 4: tags}
+FIELDS[10] = {1: label64, 2: RES_SELECTOR, 3: SELECTOR, 4: rng(1, 3), 5: rng(1, 2), 6: U16, 7: rng(1, 65535),
+              8: lambda v: texts(v) and "" not in v,
+              9: lambda v: type(v) is Arr and all(rng(1, 255)(x) for x in v) and len(set(v)) == len(v),
+              10: LEND, 11: U63, 12: k32, 13: k16}
+FIELDS[11] = {1: label64, 2: RES_SELECTOR, 3: rng(1, 2), 4: k16, 5: SELECTOR, 6: rng(0, 10 ** 6),
+              7: rng(0, 10 ** 6), 8: rng(1, 65535), 9: rng(1, 3), 10: U63, 11: rng(1, 2), 12: k32, 13: k16}
+CREATOR = {7: (13, 14, "resource-id"), 10: (12, 13, "policy-id"), 11: (12, 13, "pool-id")}
+
+
+def combos_ok(etype, f):
+    if etype == 4:
+        return not (4 in f and 3 not in f)
+    if etype == 5:
+        return not (8 in f and 6 not in f)
+    if etype == 7:
+        return not ((12 in f and 11 not in f) or ((13 in f) != (14 in f)) or (10 in f and f.get(9) == 3)
+                    or (26 in f and f.get(4) == 2))
+    if etype == 8:
+        if (4 in f) != (5 in f) or (4 in f and not {1, 2, 3, 7} <= set(f)):
+            return False
+        if (6 in f) != (f.get(4) == 1) or (9 in f) != (10 in f):
+            return False
+        if 14 in f and not (3 in f and f[14] < f[3]):
+            return False
+        return not (f.get(4) == 2 and len(f[5]) != 32)
+    if etype in (10, 11):
+        if (12 in f) != (13 in f):
+            return False
+        return not (etype == 11 and 6 in f and 7 in f and f[7] < f[6])
+    return True
+
+
+def seat_lease_id(res, idx, epoch):
+    return blake256(L("seat-lease") + R.lpref(res) + idx.to_bytes(8, "big") + epoch.to_bytes(8, "big"))
+
+
+def issuer_node(kd):
+    lab = kd.get(6)
+    if kd.get(3) != 4 or not is_text(lab) or not lab.startswith("authority "):
+        return None
+    hx = lab[len("authority "):]
+    if len(hx) != 64 or not chars(hx, set("0123456789abcdef")):
+        return None
+    return bytes.fromhex(hx)
+
+
+def put_of(o, t, i):
+    return o[9][2] == 1 and o[9][1][1] == t and o[9][1][2] == i and 3 in o[9]
+
 
 class Reader:
     def __init__(self, ch, raws, now):
@@ -296,8 +436,12 @@ class Reader:
         right = RIGHTS.get((etype, action))
         if right is None:
             return "unsupported_body"
+        own_only = False
         if right not in kd[5]:
-            return "no_scope"
+            if right.startswith("res:") and right + "@own" in kd[5]:
+                own_only = True
+            else:
+                return "no_scope"
         if 5 in op and op[5] in self.ops:
             p = self.ops[op[5]][0]
             if p[3][1] != kid or p[3][2] != op[3][2] or p[4] + 1 != op[4]:
@@ -312,25 +456,73 @@ class Reader:
             return "bad_body"
         if etype == 1 and op[9][1][2] != op[2]:
             return "bad_body"
-        if etype == 6 and len(op[9][1][2]) != 32:
+        eid = op[9][1][2]
+        if etype in (6, 8) and len(eid) != 32 or etype in (7, 9, 10, 11) and len(eid) != 16:
             return "bad_body"
         for f, v in (fields or {}).items():
             if f in FIELDS[etype] and not FIELDS[etype][f](v):
                 return "bad_body"
-        if fields and ((etype == 4 and 4 in fields and 3 not in fields)
-                       or (etype == 5 and 8 in fields and 6 not in fields)):
+        if fields and not combos_ok(etype, fields):
             return "bad_body"
         if etype == 6 and fields and {1, 2, 3, 4} <= set(fields):
             want_id = blake256(L("awg-lease") + R.lpref(fields[1]) + R.lpref(fields[2])
                                + fields[3].to_bytes(8, "big") + fields[4].to_bytes(8, "big"))
-            if op[9][1][2] != want_id:
+            if eid != want_id:
                 return "bad_body"
+        if etype == 8 and fields and {1, 2, 3} <= set(fields):
+            if eid != seat_lease_id(fields[1], fields[2], fields[3]):
+                return "bad_body"
+        if etype in CREATOR and fields:
+            fk, fn, lab = CREATOR[etype]
+            if fk in fields and eid != blake256(L(lab) + R.lpref(fields[fk]) + R.lpref(fields[fn]))[:16]:
+                return "bad_body"
+        deps = [self.ops[d][0] for d in op.get(10, [])]
+        if own_only and not self.owner_ok(op, etype, eid, kid, deps):
+            return "not_owner"
+        node = issuer_node(kd) if etype == 8 else None
+        if node is not None:
+            ident = self.identity(op, eid, deps)
+            if ident is None or not any(put_of(d, 7, ident[0]) and d[9][3].get(24) == node for d in deps):
+                return "not_allocator"
         return "ok"
+
+    @staticmethod
+    def identity(op, eid, deps):
+        for o in [op] + deps:
+            if put_of(o, 8, eid) and {1, 2, 3} <= set(o[9][3]):
+                f = o[9][3]
+                return f[1], f[2], f[3]
+        return None
+
+    def owner_ok(self, op, etype, eid, kid, deps):
+        def created_by(t, i, ops):
+            fk = CREATOR[t][0]
+            return any(put_of(o, t, i) and o[9][3].get(fk) == kid for o in ops)
+        if etype == 7:
+            return created_by(7, eid, [op] + deps)
+        if etype == 8:
+            ident = self.identity(op, eid, deps)
+            return ident is not None and created_by(7, ident[0], deps)
+        if not created_by(etype, eid, [op] + deps):
+            return False
+        sel = (op[9].get(3) or {}).get(2)
+        if sel is None:
+            return True
+        if sel.get(2) or sel.get(3):
+            return False
+        return all(created_by(7, rid, deps) for rid in sel.get(1, []))
 
     def statuses(self):
         return [err if op is None else self.check(op, h) for op, h, err in self.copies]
 
     def state(self):
+        rev, ents = self.merged()
+        st = {1: self.ch["network"], 2: [{1: t, 2: i, 3: ents[(t, i)]} for t, i in sorted(ents)]}
+        if rev:
+            st[3] = [[t, i] for t, i in sorted(rev)]
+        return cb(st)
+
+    def merged(self):
         rev, tomb, win = set(), {}, {}
         for h, copies in self.ops.items():
             if not self.ok(h, frozenset()):
@@ -354,10 +546,174 @@ class Reader:
             if ent in rev or (ent in tomb and key <= tomb[ent]):
                 continue
             ents.setdefault(ent, {})[f] = v
-        st = {1: self.ch["network"], 2: [{1: t, 2: i, 3: ents[(t, i)]} for t, i in sorted(ents)]}
-        if rev:
-            st[3] = [[t, i] for t, i in sorted(rev)]
-        return cb(st)
+        return rev, ents
+
+
+# ---- seat projection (README §5.4) ----------------------------------------------------------
+
+def okey(o, h):
+    return (o[7], o[3][1], o[3][2], h)
+
+
+def phys(t):
+    return t >> 16
+
+
+def projection(rd):
+    _, ents = rd.merged()
+    valid = {h: c[0] for h, c in rd.ops.items() if rd.ok(h, frozenset())}
+
+    def res_params(r):
+        f = ents.get((7, r), {})
+        delivery = f.get(8, 1)
+        mode = f.get(9, 2)
+        return {"rebind": f.get(21, 3), "cooldown": f.get(22, 0),
+                "dwell": f.get(23, 604800 if delivery == 2 else 0),
+                "loan": type(f.get(32)) is Map and f[32].get(1) is True,
+                "max_src": f.get(34, 2), "src_period": f.get(35, 2592000), "status": f.get(28),
+                "mode": mode, "capacity": f.get(10, 4 if mode == 2 else 0), "creator": f.get(13)}
+
+    def has_seats(r):
+        return (7, r) in ents and ents[(7, r)].get(3) == 1
+
+    def holder(o):
+        f = o[9][3]
+        return (f[4], f[5]) + ((f[6],) if 6 in f else ())
+
+    def holder_key(hd):
+        return (hd[0], hd[1], (0,) if len(hd) == 2 else (1, hd[2]))
+
+    def anchored(o):
+        deps = [valid[d] for d in o.get(10, [])]
+        r = o[9][3][1]
+        return any(put_of(d, 7, r) and 3 in d[9][3] for d in deps) and all(o[7] > d[7] for d in deps)
+
+    def ckey(h):
+        o = valid[h]
+        return (0 if anchored(o) else 1, o[7], h, holder_key(holder(o)))
+
+    # assignments grouped by seat and epoch entity
+    seats = {}
+    for h, o in valid.items():
+        if put_of(o, 8, o[9][1][2]) and 4 in o[9][3] and has_seats(o[9][3][1]):
+            f = o[9][3]
+            seats.setdefault((f[1], f[2]), {}).setdefault(o[9][1][2], []).append(h)
+
+    views, alarms = [], []
+    for (r, idx) in sorted(seats):
+        P = res_params(r)
+        eps = seats[(r, idx)]
+        hop = {e: min(hs, key=ckey) for e, hs in eps.items()}
+
+        def alarm(code, h):
+            alarms.append((r, idx, code, h))
+
+        # step 1
+        for e, hs in eps.items():
+            for h in hs:
+                if h != hop[e] and holder(valid[h]) != holder(valid[hop[e]]):
+                    alarm("seat_conflict", h)
+
+        def state(e):
+            return ents.get((8, e), {}).get(7, 3)
+
+        def link(e, p):
+            ls = [(okey(valid[d], d), d) for d in valid[hop[e]].get(10, [])
+                  if put_of(valid[d], 8, p) and valid[d][9][3].get(7) in (2, 3)]
+            return max(ls)[1] if ls else None
+
+        links = {e: {p for p in eps if p != e and link(e, p) is not None} for e in eps}
+        roots = [e for e in eps if not links[e]]
+        decided = set()
+        if not roots:
+            for e in eps:
+                alarm("seat_conflict", hop[e])
+            continue
+        roots.sort(key=lambda e: ckey(hop[e]))
+        cur = roots[0]
+        chain = [cur]
+        decided.add(cur)
+        for e in roots[1:]:
+            alarm("seat_conflict", hop[e])
+            decided.add(e)
+
+        def T(e):
+            return valid[hop[e]][7]
+
+        def gone(e):
+            hd = holder(valid[hop[e]])
+            if hd[0] == 1:
+                dev = ents.get((5, hd[1]))
+                return dev is None or dev.get(5) != (hd[2] if len(hd) > 2 else None)
+            if hd[0] == 2:
+                return (2, hd[1]) not in ents
+            return False  # holder_kind outside 1..2 cannot pass step 7c
+
+        def budget(n_time):
+            return sum(1 for e in chain[1:] if phys(T(e)) > phys(n_time) - 1000 * P["src_period"])
+
+        while state(cur) in (2, 3):
+            N = [n for n in eps if n not in decided and cur in links[n]]
+            passed = []
+            hc = valid[hop[cur]][9][3]
+            for n in N:
+                decided.add(n)
+                hn = valid[hop[n]]
+                fn = hn[9][3]
+                Lh = link(n, cur)
+                Lo = valid[Lh]
+                code = None
+                is_ret = 14 in hc
+                is_loan = 14 in fn
+                if not fn[3] > hc[3]:
+                    code = "seat_rebind_blocked"
+                elif is_ret and (len(chain) < 2 or holder(hn) != holder(valid[hop[chain[-2]]])):
+                    code = "seat_rebind_blocked"
+                elif is_loan and not (P["loan"] and 14 not in hc and fn[14] == hc[3] and Lo[9][3].get(7) == 3):
+                    code = "seat_rebind_blocked"
+                elif not (is_loan or is_ret) and (
+                        P["rebind"] == 1 or P["rebind"] == 2 and not manual_ok(rd, hn, P["creator"])):
+                    code = "seat_rebind_blocked"
+                elif hn[7] < ents.get((8, cur), {}).get(8, 0) or not (is_loan or is_ret) and \
+                        phys(hn[7]) < phys(Lo[7]) + 1000 * P["cooldown"]:
+                    code = "seat_rebind_blocked"
+                elif not (is_loan or is_ret) and not gone(cur) and phys(hn[7]) < phys(T(cur)) + 1000 * P["dwell"]:
+                    code = "seat_rebind_blocked"
+                elif not gone(cur) and budget(hn[7]) >= P["max_src"]:
+                    code = "seat_source_budget"
+                if code:
+                    alarm(code, hop[n])
+                else:
+                    passed.append(n)
+            if not passed:
+                break
+            passed.sort(key=lambda e: ckey(hop[e]))
+            cur = passed[0]
+            chain.append(cur)
+            for n in passed[1:]:
+                alarm("seat_conflict", hop[n])
+        for e in eps:
+            if e not in decided:
+                alarm("seat_rebind_blocked" if cur in links[e] else "seat_conflict", hop[e])
+
+        hc = valid[hop[cur]][9][3]
+        st = state(cur)
+        na = ents.get((8, cur), {}).get(13)
+        compiled = (st in (1, 4) and not gone(cur) and P["status"] in (None, 1)
+                    and not (P["mode"] in (1, 2) and idx >= P["capacity"])
+                    and (na is None or na > phys(rd.now) // 1000))
+        views.append({1: r, 2: idx, 3: hc[3], 4: cur, 5: hop[cur], 6: st, 7: list(holder(valid[hop[cur]])),
+                      8: compiled, 9: budget(T(cur))})
+
+    out = {1: rd.ch["network"], 2: views}
+    if alarms:
+        out[3] = [list(a) for a in sorted(alarms, key=lambda a: (a[0], a[1], a[2].encode(), a[3]))]
+    return cb(out)
+
+
+def manual_ok(rd, o, creator):
+    kd = rd.ch["at"][o[6]][o[3][1]]
+    return "res:write" in kd[5] or ("res:write@own" in kd[5] and creator == o[3][1])
 
 
 def run_encoding(c):
@@ -376,9 +732,13 @@ def run_log(c):
     r = Reader(ch, raws, c["input"]["now"])
     st = r.state()
     got = {"statuses": r.statuses(), "state": st.hex(), "digest": blake256(st).hex()}
+    seats = "projection" in c["expect"]
+    if seats:
+        pj = projection(r)
+        got["projection"], got["projection_digest"] = pj.hex(), blake256(pj).hex()
     for order in c["input"].get("orders", []):
-        alt = Reader(ch, [raws[i] for i in order], c["input"]["now"]).state()
-        if alt != st:
+        alt = Reader(ch, [raws[i] for i in order], c["input"]["now"])
+        if alt.state() != st or seats and projection(alt) != pj:
             got["order_mismatch"] = order
             break
     return got
@@ -389,7 +749,10 @@ def main():
         sys.exit("usage: read_reference.py")
     R.self_test()
     bad = total = 0
-    for fn in ("encoding.json", "validate.json", "merge.json"):
+    for fn in ("encoding.json", "validate.json", "merge.json", "resources.json", "seats.json"):
+        if fn in ("resources.json", "seats.json") and not os.path.exists(os.path.join(HERE, fn)):
+            print("oplog/read_reference: %s not present yet, skipped" % fn)
+            continue
         with open(os.path.join(HERE, fn), encoding="utf-8") as f:
             suite = json.load(f)
         run = run_encoding if suite["suite"] == "oplog/encoding" else run_log
