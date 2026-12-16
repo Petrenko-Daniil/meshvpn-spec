@@ -494,8 +494,9 @@ its holder. Authorities, the bundle compiler and `meshctl explain` use it; crede
 only for a seat whose current epoch is `Compiled` (below), so a seat never has two holders. It is a
 pure function of `(chain, set of op copies, now)`: it reads the valid ops (§6), their `Time`, `Deps`
 and authors, and `State` (§7). Every time comparison uses op HLCs, `phys(t) = t >> 16` (ms), except
-`not_after`, which is compared with `now`. Any delivery order and any duplicates give the same
-projection bytes.
+`not_after`, which is compared with `now`. Arithmetic is on unbounded integers (an implementation
+with fixed-width integers saturates instead of wrapping). Any delivery order and any duplicates give
+the same projection bytes.
 
 **Definitions.**
 
@@ -543,10 +544,10 @@ projection bytes.
    alarm in steps 2–3). For each `n ∈ N` (`L = link(n, cur)`), the checks
    below run in this order; the first failing one gives the alarm of `n` and removes it from `N`:
    a. `epoch(n) > epoch(cur)`, else `seat_rebind_blocked`;
-   b. loans (ADR-0032 §7). `n` is a **return** if `cur` carries `loan_of_epoch` (visible field 14 of
-      `cur`): then the holder of `n` must equal the holder of the chain epoch before `cur`, else
+   b. loans (ADR-0032 §7). `n` is a **return** if `h(cur)` carries field 14 `loan_of_epoch`: then
+      the holder of `n` must equal the holder of the chain epoch before `cur` (none: blocked), else
       `seat_rebind_blocked`. `n` is a **loan** if `h(n)` carries field 14: then `loan.Enabled` must
-      be true, `cur` must not carry field 14, field 14 of `h(n)` must equal `epoch(cur)` and `L` must
+      be true, `h(cur)` must not carry field 14, field 14 of `h(n)` must equal `epoch(cur)` and `L` must
       set state `3 released`, else `seat_rebind_blocked`;
    c. rebind policy, skipped for a loan or a return: `1 never` → `seat_rebind_blocked`;
       `2 manual_only` → the author of `h(n)` must hold `res:write` at its `TrustHead`, or hold

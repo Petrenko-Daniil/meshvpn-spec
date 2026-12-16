@@ -20,7 +20,8 @@ Entry format:
 ## Unreleased (v0-draft)
 
 ### Resource layer: check order, seat projection and source budget (#8)
-- Suites: `oplog/resources`, `oplog/seats` (new, separate commit); existing `oplog/*` suites unchanged.
+- Suites: `oplog/resources`, `oplog/seats` (new, separate commit); `oplog/validate` case
+  `unsupported-entity` now uses entity type 12 (type 9 is `Group`); other existing cases unchanged.
 - Compatibility: **additive** to released suites; tightens the unreleased resource-layer draft:
   - `spec/oplog` §6: step 3 accepts the `@own` variant of a `res:*` scope; step 7 split into ordered
     sub-steps 7a–7e with exact field combinations (`SeatLease` fields 4/5 only together and only with
