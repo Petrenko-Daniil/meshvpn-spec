@@ -25,6 +25,16 @@ Entry format:
 - Defined by: `spec/bundle/README.md` §4.2.1. On an `awg` path the client dials
   `(exit.Overlay, Port)` instead of a loopback `ProbeSink.Address`, which an IP tunnel cannot reach;
   overlay exit nodes answer the sink on their overlay address too.
+### Gateway logical exits (ADR-0032 §6, #8)
+- Suites: `bundle/encoding`, `bundle/verify` (cases for `NetworkBundle` field `16 NodeExtCreds`,
+  the `node-ext-creds` sealed box and §6.5, `LogicalNode` fields `7 Provider` / `8 Standing` /
+  `9 ExitTrust`), `bundle/gateway` (new: seat derivations and the projected `LogicalNode` /
+  `CandidatePath`); existing cases unchanged.
+- Compatibility: **additive** (new optional fields and a new projection convention; existing
+  encodings stay valid).
+- Defined by: `spec/bundle/README.md` §4.2.3 (new), §9 rule 8, `Transport.Protocol` `"socks"` for the
+  inner hop; `spec/extsub/README.md` §4.4 (`OutboundTag`, `Endpoints`, `NotAfter`, one outbound per
+  seat). Derives `ext_ref`, `ext_inbound`, `ext_path`, `ext_addr` from `(resource_id, seat_idx)`.
 
 ### External subscriptions: crypto and record vectors (ADR-0032 accepted)
 - Suites: `vectors/extsub/secrets.json`, `item.json`, `provider.json`, `hwid.json`, `encoding.json`

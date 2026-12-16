@@ -159,8 +159,9 @@ NetworkBundle | 1 version u8 req | 2 network_id bytes req | 3 audience Audience 
   | 5 created u64 req | 6 not_after u64 req | 7 chain bytes[] req | 8 chain_head bytes req
   | 9 ops bytes[] opt | 10 snapshots bytes[] opt | 11 view ClientView opt | 12 device_creds bytes opt
   | 13 mirrors text[] opt | 14 node_keys NodeKeyBox[] opt | 15 node_slots NodeSlots opt
-  | 23 signatures sigs req
+  | 16 node_ext_creds NodeExtCredBox[] opt | 23 signatures sigs req
 NodeKeyBox | 1 generation u64 req | 2 box bytes req
+NodeExtCredBox | 1 resource_id bytes req | 2 seat_idx u16 req | 3 box bytes req
 NodeSlots | 1 secret_gen u64 req | 2 g_rotated_at u64 opt | 3 g_grace u64 opt | 4 slots NodeSlot[] req
 NodeSlot | 1 uid bytes req | 2 slot u64 req | 3 cred_gen u64 req | 4 c_changed_at u64 opt
   | 5 c_grace u64 opt | 6 slot_gen u64 req | 7 c_d_changed_at u64 opt | 8 c_d_grace u64 opt
@@ -174,7 +175,7 @@ ProbeSink | 1 address bytes opt | 2 port u16 req | 3 paths text[] opt
 EntryPoint | 1 ref bytes req | 2 node bytes req | 3 bucket bytes req | 4 address bytes req | 5 port u16 req
   | 6 transport Transport req | 7 not_after u64 opt
 LogicalNode | 1 ref bytes req | 2 overlay bytes req | 3 inbounds OverlayInbound[] opt | 4 region text opt
-  | 5 caps u64 opt | 6 tags text[] opt
+  | 5 caps u64 opt | 6 tags text[] opt | 7 provider bytes opt | 8 standing u8 opt | 9 exit_trust u8 opt
 OverlayInbound | 1 ref bytes req | 2 port u16 req | 3 transport Transport req
 Transport | 1 protocol text req | 2 params params opt
 CandidatePath | 1 id bytes req | 2 entry bytes req | 3 exit bytes req | 4 hops bytes[] opt | 5 token bytes opt
@@ -198,6 +199,14 @@ EdgeSnapshot | 1 version u8 req | 2 network_id bytes req | 3 node bytes req | 4 
   | 5 edges SnapshotEdge[] req | 23 signatures sigs req
 SnapshotEdge | 1 to bytes req | 2 estimate Estimate req | 3 link text opt
 ViewFixture | 1 version u8 req | 2 view ClientView req | 3 creds DeviceCreds req
+NodeExtOutbound | 1 version u8 req | 2 resource_id bytes req | 3 seat_idx u16 req | 4 lease_epoch u64 req
+  | 5 provider bytes req | 6 outbound_tag text req | 7 endpoints ExternalEndpoint[] req | 8 not_after u64 req
+  | 9 profile DeviceProfile opt
+ExternalEndpoint | 1 ref bytes req | 2 label text opt | 3 protocol text req | 4 host text req
+  | 5 resolved_ips bytes[] opt | 6 port u16 req | 7 transport params opt | 8 creds params req
+  | 9 region_hint text opt
+DeviceProfile | 1 version u8 req | 2 hwid text req | 3 user_agent text opt | 4 device_os text opt
+  | 5 os_version text opt | 6 device_model text opt
 """
 
 
@@ -341,6 +350,11 @@ def static(tree, top):
             ref_checks.append((m[4], 24, 24))
     for m in tree.of("NodeSlot"):
         ref_checks.append((m[1], 16, 16))
+    for m in tree.of("LogicalNode"):
+        if 7 in m:
+            ref_checks.append((m[7], 1, 32))
+    for m in tree.of("NodeExtCredBox"):
+        ref_checks.append((m[1], 16, 16))
     for m in tree.of("NodeAwgPeer"):
         if 2 in m:
             ref_checks.append((m[2], 4, 4))
@@ -382,10 +396,13 @@ def static(tree, top):
     for m in tree.of("ExitClass"):
         if len(m[2]) == 0:
             raise Err("bad_value")
+    for m in tree.of("LogicalNode"):
+        if m.get(8, 1) not in (1, 2) or m.get(9, 0) > 100:
+            raise Err("bad_value")
     if top == "NetworkBundle":
         b = tree.of("NetworkBundle")[0]
         present = set(b)
-        if b[3][1] == 1 and not ({11, 12} <= present and not (present & {10, 14, 15})):
+        if b[3][1] == 1 and not ({11, 12} <= present and not (present & {10, 14, 15, 16})):
             raise Err("bad_fields")
         if b[3][1] == 2 and present & {11, 12}:
             raise Err("bad_fields")
@@ -651,6 +668,53 @@ def open_node_key(sk, box, network_id, node_id, gen):
     return open_sealed(sk, box, "k-node", network_id, node_id, gen, "node_key_open_failed")
 
 
+def open_node_ext(sk, box, network_id, node_id, seq):
+    """ADR-0020 Open with purpose node-ext-creds (README §5.3), generation = bundle seq."""
+    return open_sealed(sk, box, "node-ext-creds", network_id, node_id, seq, "node_ext_creds_open_failed")
+
+
+# ---- NodeExtOutbound (spec/extsub §4.4): CBOR, schema, Version, then value rules in pre-order ----
+
+EXT_PROTOCOLS = {"vless", "vmess", "trojan", "shadowsocks", "hysteria2", "tuic", "wireguard", "awg"}
+TAG_CHARS = set("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._-")
+HWID_CHARS = set("0123456789abcdefABCDEF-")
+
+
+def ext_values(name, m):
+    if name == "NodeExtOutbound":
+        if len(m[2]) != 16 or len(m[5]) != 16:
+            raise Err("bad_length")
+        if m[3] > 65534 or m[4] >= 1 << 63 or not 1 <= len(m[6]) <= 64 or not set(m[6]) <= TAG_CHARS:
+            raise Err("bad_value")
+        if not strictly_up(e[1] for e in m[7]):
+            raise Err("bad_order")
+    elif name == "ExternalEndpoint":
+        if len(m[1]) != 16:
+            raise Err("bad_length")
+        if m[3] not in EXT_PROTOCOLS or not m[4] or m[6] == 0 or len(m.get(2, "")) > 64:
+            raise Err("bad_value")
+        if any(len(a) not in (4, 16) for a in m.get(5, [])):
+            raise Err("bad_length")
+    elif name == "DeviceProfile":
+        if not 16 <= len(m[2]) <= 64 or not set(m[2]) <= HWID_CHARS:
+            raise Err("bad_value")
+
+
+def load_ext_outbound(pt):
+    """README §6.5 step 3 on the opened plaintext; every failure is bad_node_ext_creds."""
+    try:
+        m = cbor_decode(pt)
+        tree = Tree()
+        validate_record("NodeExtOutbound", m, tree)
+        if any(r[1] != 1 for n, r in tree.recs if n in ("NodeExtOutbound", "DeviceProfile")):
+            raise Err("bad_version")
+        for name, r in tree.recs:
+            ext_values(name, r)
+    except Err:
+        raise Err("bad_node_ext_creds")
+    return m
+
+
 # ---- minimal AUM chain (CONTROL_PLANE §3.4-3.5): Genesis, AddKey, RemoveKey, UpdateKey, NoOp ----
 
 def key_id_of(kd):
@@ -795,6 +859,19 @@ def check_bundle(buf, ctx):
                         raise Err("bad_node_slots")
             if 14 in b and ns[1] != max(nk[1] for nk in b[14]):
                 raise Err("bad_node_slots")
+        out_ext = None
+        if b[3][1] == 2 and 16 in b:
+            if not strictly_up((x[1], x[2]) for x in b[16]):
+                raise Err("bad_order")
+            out_ext = []
+            for x in b[16]:
+                xpt, _, _ = open_node_ext(ctx["node_sk"], x[3], b[2], b[3][2], b[4])
+                o = load_ext_outbound(xpt)
+                if o[2] != x[1] or o[3] != x[2]:
+                    raise Err("bad_node_ext_creds")
+                attach(o, xpt)
+                out_ext.append({"resource_id": x[1].hex(), "seat_idx": x[2], "plaintext": xpt.hex(),
+                                "outbound": named("NodeExtOutbound", o)})
         result = "ok"
         loc = ctx.get("local")
         if loc is not None:
@@ -820,6 +897,8 @@ def check_bundle(buf, ctx):
         r["effective"] = effective_view(b[11], ctx["now"], out_creds[1])
     if out_node_keys is not None:
         r["node_keys"] = out_node_keys
+    if out_ext is not None:
+        r["node_ext_creds"] = out_ext
     return r
 
 
@@ -882,6 +961,10 @@ def run_encoding(c):
     if i["record"] == "k-node-box":
         pt, aad, pk = open_node_key(hx(i["node_sk"]), hx(i["box"]), hx(i["network_id"]),
                                     hx(i["node_id"]), i["generation"])
+        return {"aad": aad.hex(), "node_pk": pk.hex(), "plaintext": pt.hex()}
+    if i["record"] == "node-ext-creds-box":
+        pt, aad, pk = open_node_ext(hx(i["node_sk"]), hx(i["box"]), hx(i["network_id"]),
+                                    hx(i["node_id"]), i["seq"])
         return {"aad": aad.hex(), "node_pk": pk.hex(), "plaintext": pt.hex()}
     buf = hx(i["cbor"])
     try:
@@ -978,6 +1061,63 @@ def run_project(c):
     return problems
 
 
+# ---- gateway logical exits (README §4.2.3) -------------------------------------------------
+
+def cbor_head(major, n):
+    if n < 24:
+        return bytes([major << 5 | n])
+    for ai, width in ((24, 1), (25, 2), (26, 4), (27, 8)):
+        if n < 1 << (8 * width):
+            return bytes([major << 5 | ai]) + n.to_bytes(width, "big")
+    raise ValueError(n)
+
+
+def cbor_encode(v):
+    """Canonical CBOR (RFC 8949 §4.2.1) of uint / bytes / text / list / dict."""
+    if type(v) is int:
+        return cbor_head(0, v)
+    if type(v) is bytes:
+        return cbor_head(2, len(v)) + v
+    if type(v) is str:
+        b = v.encode()
+        return cbor_head(3, len(b)) + b
+    if type(v) is list:
+        return cbor_head(4, len(v)) + b"".join(cbor_encode(x) for x in v)
+    items = sorted((cbor_encode(k), cbor_encode(x)) for k, x in v.items())
+    return cbor_head(5, len(items)) + b"".join(k + x for k, x in items)
+
+
+def seat_derive(resource_id, seat_idx):
+    def h(name):
+        return blake256(L(name) + lpref(resource_id) + seat_idx.to_bytes(8, "big"))
+    return {"ext_ref": h("ext-exit")[:16], "ext_inbound": h("ext-exit-in")[:16],
+            "ext_path": h("ext-exit-path")[:16], "ext_addr": bytes([0xFD]) + h("ext-exit-addr")[:15]}
+
+
+def run_gateway(c):
+    i = c["input"]
+    d = seat_derive(hx(i["resource_id"]), i["seat_idx"])
+    if i["kind"] == "derive":
+        out = {k: v.hex() for k, v in d.items()}
+        out["ext_port"] = 1080
+        out["outbound_tag"] = "ext-" + d["ext_ref"].hex()
+        return out
+    node = {1: d["ext_ref"], 2: d["ext_addr"], 3: [{1: d["ext_inbound"], 2: 1080, 3: {1: "socks"}}],
+            5: 0b101, 7: hx(i["provider_domain_id"])}       # caps: exit (bit 2) | UDP (bit 0)
+    if i["standing"] == 2:
+        node[8] = 2
+    if i.get("exit_trust"):
+        node[9] = i["exit_trust"]
+    path = {1: d["ext_path"], 2: hx(i["gateway_ref"]), 3: d["ext_ref"], 4: [d["ext_ref"]]}
+    out = {"logical_node": cbor_encode(node).hex(), "candidate_path": cbor_encode(path).hex()}
+    for rec, key in (("LogicalNode", "logical_node"), ("CandidatePath", "candidate_path")):
+        try:
+            load(hx(out[key]), rec)
+        except Err as e:
+            out[key] = "invalid: " + e.code
+    return out
+
+
 def self_test():
     pub = hx("3d4017c3e843895a92b70aa74d1b7ebc9c982ccf2ec4968cc0cd55f12af4660c")
     sig = hx("92a009a9f0d4cab8720e820b5f642540a2b27b5416503f8fb3762223ebdb69da"
@@ -997,9 +1137,9 @@ def main():
         sys.exit("usage: read_reference.py")
     self_test()
     runners = {"bundle/encoding": run_encoding, "bundle/verify": run_verify,
-               "bundle/clientview": run_clientview}
+               "bundle/clientview": run_clientview, "bundle/gateway": run_gateway}
     bad = total = 0
-    for fn in ("encoding.json", "verify.json", "clientview.json", "project.json"):
+    for fn in ("encoding.json", "verify.json", "clientview.json", "project.json", "gateway.json"):
         with open(os.path.join(HERE, fn), encoding="utf-8") as f:
             suite = json.load(f)
         for c in suite["cases"]:

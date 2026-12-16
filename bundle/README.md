@@ -8,7 +8,7 @@
 > ADR-0017/0021 (signature-free identity, `key_id`, domain-separated signatures), ADR-0020
 > (sealed box v2), ADR-0030 (`k-node` delivery, `ProbeSink`, `Bucket` propagation),
 > ADR-0032 (proposed: `NodeExtCreds` field 16, `LogicalNode.Provider` field 7, `LogicalNode.Standing` field 8),
-> `docs/CLIENT.md` §6.4, §7, §9, §10. Vectors: `spec/vectors/bundle/` (ADR-0032 fields pending a separate commit).
+> `docs/CLIENT.md` §6.4, §7, §9, §10. Vectors: `spec/vectors/bundle/`.
 
 ## 1. What this is
 
@@ -120,7 +120,7 @@ type NodeKeyBox struct {
     Box        []byte  // 2, req: sealed box v2 (ADR-0020, purpose "k-node") encrypting 32-byte K_N[g]
 }
 
-// Proposed by ADR-0032 (v0-draft, vectors pending).
+// Proposed by ADR-0032 (v0-draft).
 type NodeExtCredBox struct {
     ResourceID []byte // 1, req: 16-byte Resource entity id
     SeatIdx    uint16 // 2, req: 0..65534, leased seat index
@@ -262,7 +262,8 @@ type OverlayInbound struct {
 
 type Transport struct {
     Protocol string             // 1, req: protocol name as in creds/protocols ("vless", "trojan",
-                                //         "hysteria2", "naive", "awg", "ss2022_...", "vmess")
+                                //         "hysteria2", "naive", "awg", "ss2022_...", "vmess"), or
+                                //         "socks" for the inner hop of a gateway exit (§4.2.3)
     Params   map[string]Scalar  // 2, opt: engine parameters (security, sni, reality public key,
                                 //         short id, xhttp path/mode, fingerprint, ...);
                                 //         values are text, bytes, uint or bool
@@ -446,6 +447,53 @@ keys and tunnel IPv4/IPv6 addresses live in `DeviceCreds.Creds` (`NodeCred.Secre
 
 *(Status note: `client/pathconf` consumes `trojan` with `sni`; `core/compile` currently skips
 `trojan` because `meshbox` server does not serve a `trojan` inbound in v0.)*
+
+#### 4.2.3. Gateway logical exits (`v0-draft`, ADR-0032 §6, §10)
+
+A `gateway` seat (ADR-0032 §6) is held by one of our nodes `G` (`SeatLease` `holder_kind = 2`), which
+dials the provider as an outbound. Clients never receive provider endpoints or credentials; they see
+the seat as a **logical exit** reached through `G`. For a seat `(resource_id, seat_idx)` the issuer
+derives, with `L`, `lp`, `u64` as in `docs/CONTROL_PLANE.md` §5.1a:
+
+```text
+ext_ref     = BLAKE2b-256(L("ext-exit")      ‖ lp(resource_id) ‖ u64(seat_idx))[0:16]
+ext_inbound = BLAKE2b-256(L("ext-exit-in")   ‖ lp(resource_id) ‖ u64(seat_idx))[0:16]
+ext_path    = BLAKE2b-256(L("ext-exit-path") ‖ lp(resource_id) ‖ u64(seat_idx))[0:16]
+ext_addr    = 0xfd ‖ BLAKE2b-256(L("ext-exit-addr") ‖ lp(resource_id) ‖ u64(seat_idx))[0:15]   (IPv6, 16 bytes)
+ext_port    = 1080
+```
+
+A seat is **delivered** when its current epoch is `Compiled` (`spec/oplog` §5.4), the resource's
+`delivery` is `1 gateway`, the holder is a node `G` that exists, and the resource's latest snapshot
+(`spec/extsub` §4.3) has `Health` `1 active` or `2 degraded` and at least one endpoint. For every
+delivered seat:
+
+1. `G`'s node-audience bundle carries a `NodeExtCreds` entry (§5.3) whose `NodeExtOutbound` has
+   `OutboundTag = "ext-" ‖ hex(ext_ref)`, the snapshot's `Endpoints`, `Provider = provider_domain_id`
+   (`spec/extsub` §3.3) and `NotAfter` = the bundle's `NotAfter`, or the seat's `not_after` (as HLC
+   with logical 0) when that is earlier.
+2. A device whose view has an `EntryPoint` of `G` gets, in `ClientView.Nodes`:
+   `LogicalNode{Ref: ext_ref, Overlay: ext_addr, Inbounds: [{Ref: ext_inbound, Port: ext_port,
+   Transport: {Protocol: "socks"}}], Caps: exit (bit 2) | UDP (bit 0), Provider: provider_domain_id,
+   Standing: 2 if the seat's beneficiary is the device's user (else omitted), ExitTrust: Resource
+   field 33 when set}`, and in `ClientView.Paths` the path
+   `CandidatePath{ID: ext_path, Entry: G, Exit: ext_ref, Hops: [ext_ref]}`. A device whose view has no
+   entry of `G` gets neither.
+3. The client dials the path as two hops: the outer hop to one of `G`'s entry points with its usual
+   `DeviceCreds`, and inside it an unauthenticated SOCKS5 hop (UDP over TCP, version 2) to
+   `(ext_addr, ext_port)`. `DeviceCreds` has no entry for `ext_inbound`: the inner hop is authorized
+   by the outer one. `G` accepts connections to `(ext_addr, ext_port)` only from its own client
+   inbounds and sends everything the inner hop carries through the seat's outbound.
+4. Probes: the exit's probe target is `(ext_addr, ProbeSink.Port)` (§4.2.1, address omitted). `G`
+   forwards such probes through the seat's outbound to a node-local upstream probe target, so a probe
+   crosses the provider; a gateway without one fails the probes and the exit is never promoted.
+5. Seats that are not delivered (revoked or released lease, shed seat, paused resource, missing or
+   unhealthy snapshot) leave both bundles at the next compilation; `G` removes the outbound and ends
+   its connections when it applies the new bundle or when `NotAfter` passes.
+
+`ext_addr` is a synthetic name for routing on `G`: it is never assigned to an interface and never
+leaves `G`. Vectors: `bundle/gateway` (derivations and the projected `LogicalNode` / `CandidatePath`),
+`bundle/encoding` and `bundle/verify` (`NodeExtCreds`, §5.3, §6.5).
 
 ### 4.3. `DeviceCreds` (plaintext of the sealed box)
 
@@ -751,6 +799,11 @@ properties, pinned by the `bundle/project` vectors:
    anywhere in the encoded view** (not in an unknown field, not in `Params`, not in a `Tag`). The
    `LogicalNode` schema has no field for it; the vectors check the property on the bytes.
 
+8. **Gateway logical exits** (§4.2.3): for every delivered gateway seat whose gateway `G` is an entry
+   of this view (variant B) or the entry of an issued path (opaque variant), the seat's
+   `LogicalNode` is added to `Nodes` and its `CandidatePath` to `Paths`; no address of a provider
+   endpoint, no provider credential and no source URL appears anywhere in the encoded view.
+
 Both variants use the same records; choosing between them changes what the
 issuer puts in, not the format.
 
@@ -769,10 +822,11 @@ issuer puts in, not the format.
 
 | Suite | What it pins down |
 |---|---|
-| `bundle/encoding` | Canonical bytes, hashes and signed messages of every record type; sealed box AAD of `device-creds`; decode errors (non-canonical input) |
-| `bundle/verify` | Full §6 verification from bytes: valid bundles, bad signature, unauthorized issuer, wrong network/audience, broken chains, expiry, rollback and its variants, unknown fields preserved, view and creds errors, node keys and node slots (§6.3, §6.4) |
+| `bundle/encoding` | Canonical bytes, hashes and signed messages of every record type, including `NodeExtCreds` (field 16) and `LogicalNode` fields 7–9; sealed box AAD of `device-creds`, `k-node` and `node-ext-creds`; decode errors (non-canonical input, lengths and values of the ADR-0032 fields) |
+| `bundle/verify` | Full §6 verification from bytes: valid bundles, bad signature, unauthorized issuer, wrong network/audience, broken chains, expiry, rollback and its variants, unknown fields preserved, view and creds errors, node keys, node slots and node external credentials (§6.3–§6.5) |
 | `bundle/clientview` | §6.1 view checks and §7 effective view on standalone views (the `ViewFixture` path) |
 | `bundle/project` | §9 projection from a network model for both visibility variants; no public address of a non-entry node in the bytes |
+| `bundle/gateway` | §4.2.3 gateway logical exits: `ext_ref`, `ext_inbound`, `ext_path`, `ext_addr` and the outbound tag of a seat; canonical `LogicalNode` and `CandidatePath` of a delivered seat |
 
 `spec/vectors/bundle/gen_reference.py` generates the vectors; `spec/vectors/bundle/read_reference.py`
 re-verifies every case from the bytes with separately written decoding and checks. Both run in
@@ -786,6 +840,6 @@ python3 -I spec/vectors/bundle/read_reference.py         # exit 1 if any case do
 
 Fixture keys and secrets in the vectors come from public seeds and are fake. The `Op` records in
 the vectors are **placeholders** (`{1: 1, 2: network_id, 4: n, 9: {...}}`), not the full `spec/oplog` format.
-Reference vectors for proposed ADR-0032 fields (`NetworkBundle` field `16 NodeExtCreds`,
-`LogicalNode` fields `7 Provider`, `8 Standing`, `9 ExitTrust`) are not yet generated and will be added in a separate commit once
-ADR-0032 is accepted.
+The ADR-0032 fields (`NetworkBundle` field `16 NodeExtCreds`, `LogicalNode` fields `7 Provider`,
+`8 Standing`, `9 ExitTrust`) and the gateway exit derivations are pinned by `bundle/encoding`,
+`bundle/verify` and `bundle/gateway`; the opened `NodeExtOutbound` follows `spec/extsub` §4.4.
