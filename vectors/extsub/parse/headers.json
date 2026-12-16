@@ -1,0 +1,145 @@
+{
+  "suite": "extsub/parse/headers",
+  "version": 1,
+  "spec": "spec/extsub/README.md §5; spec/vectors/extsub/parse/README.md",
+  "generator": "spec/vectors/extsub/parse/gen_fixtures.py (hand-written expectations)",
+  "description": "subscription-userinfo and profile-update-interval response headers.",
+  "cases": [
+    {
+      "name": "userinfo_full",
+      "comment": "Typical header.",
+      "input": {
+        "subscription_userinfo": "upload=1024; download=2048; total=10737418240; expire=1798761600"
+      },
+      "expect": {
+        "userinfo": {
+          "upload": 1024,
+          "download": 2048,
+          "total": 10737418240,
+          "expire": 1798761600
+        }
+      }
+    },
+    {
+      "name": "userinfo_compact_case",
+      "comment": "No spaces, mixed case keys, unknown key ignored.",
+      "input": {
+        "subscription_userinfo": "Upload=1;DOWNLOAD=2;Total=3;foo=bar"
+      },
+      "expect": {
+        "userinfo": {
+          "upload": 1,
+          "download": 2,
+          "total": 3
+        }
+      }
+    },
+    {
+      "name": "userinfo_bad_values",
+      "comment": "Negative, non-integer and overflowing values are dropped field by field.",
+      "input": {
+        "subscription_userinfo": "upload=-1; download=abc; total=5; expire=1.7e9; upload=7"
+      },
+      "expect": {
+        "userinfo": {
+          "upload": 7,
+          "total": 5
+        }
+      }
+    },
+    {
+      "name": "userinfo_overflow",
+      "comment": "Values above 2^63-1 are dropped.",
+      "input": {
+        "subscription_userinfo": "total=9223372036854775808; expire=0"
+      },
+      "expect": {
+        "userinfo": {
+          "expire": 0
+        }
+      }
+    },
+    {
+      "name": "userinfo_duplicate_first_wins",
+      "comment": "Duplicate keys: the first valid occurrence wins.",
+      "input": {
+        "subscription_userinfo": "total=10; total=20"
+      },
+      "expect": {
+        "userinfo": {
+          "total": 10
+        }
+      }
+    },
+    {
+      "name": "userinfo_empty",
+      "comment": "Empty header.",
+      "input": {
+        "subscription_userinfo": ""
+      },
+      "expect": {
+        "userinfo": {}
+      }
+    },
+    {
+      "name": "interval_hours",
+      "comment": "Hours to seconds.",
+      "input": {
+        "profile_update_interval": "12"
+      },
+      "expect": {
+        "refresh_sec": 43200
+      }
+    },
+    {
+      "name": "interval_clamp_high",
+      "comment": "Clamped to 24 h.",
+      "input": {
+        "profile_update_interval": "48"
+      },
+      "expect": {
+        "refresh_sec": 86400
+      }
+    },
+    {
+      "name": "interval_one_hour",
+      "comment": "Smallest integer value (above the 15 min floor).",
+      "input": {
+        "profile_update_interval": " 1 "
+      },
+      "expect": {
+        "refresh_sec": 3600
+      }
+    },
+    {
+      "name": "interval_zero",
+      "comment": "Zero is invalid.",
+      "input": {
+        "profile_update_interval": "0"
+      },
+      "expect": {
+        "error": "err_bad_header"
+      }
+    },
+    {
+      "name": "interval_fraction",
+      "comment": "Fractions are invalid.",
+      "input": {
+        "profile_update_interval": "0.5"
+      },
+      "expect": {
+        "error": "err_bad_header"
+      }
+    },
+    {
+      "name": "interval_text",
+      "comment": "Text is invalid.",
+      "input": {
+        "profile_update_interval": "daily"
+      },
+      "expect": {
+        "error": "err_bad_header"
+      }
+    }
+  ]
+}

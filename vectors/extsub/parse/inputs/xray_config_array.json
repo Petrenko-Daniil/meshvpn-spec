@@ -1,0 +1,58 @@
+[
+  {
+    "remarks": "cfg-a",
+    "outbounds": [
+      {
+        "protocol": "trojan",
+        "tag": "proxy",
+        "settings": {
+          "servers": [
+            {
+              "address": "a.example.net",
+              "port": 443,
+              "password": "pa"
+            }
+          ]
+        },
+        "streamSettings": {
+          "security": "tls",
+          "tlsSettings": {
+            "serverName": "a.example.net"
+          }
+        }
+      },
+      {
+        "protocol": "freedom",
+        "tag": "direct"
+      }
+    ]
+  },
+  {
+    "remarks": "cfg-b",
+    "outbounds": [
+      {
+        "protocol": "trojan",
+        "tag": "proxy",
+        "settings": {
+          "servers": [
+            {
+              "address": "b.example.net",
+              "port": 443,
+              "password": "pb"
+            }
+          ]
+        },
+        "streamSettings": {
+          "security": "tls",
+          "tlsSettings": {
+            "serverName": "b.example.net"
+          }
+        }
+      },
+      {
+        "protocol": "blackhole",
+        "tag": "block"
+      }
+    ]
+  }
+]

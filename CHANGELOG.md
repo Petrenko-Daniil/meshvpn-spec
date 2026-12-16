@@ -19,6 +19,14 @@ Entry format:
 
 ## Unreleased (v0-draft)
 
+### External subscription parser fixtures
+- Suites: `extsub/parse/payloads`, `extsub/parse/headers`, `extsub/parse/source_url` (new, with
+  input files under `vectors/extsub/parse/inputs/`).
+- Compatibility: **additive** (new suites; no existing encoding changes).
+- Defined by: `spec/extsub/README.md` §5 (ADR-0032 §13, proposed); details the spec leaves open
+  (normalized endpoint JSON, per-entry error codes, `awg://` grammar, detection order, header and
+  source-URL rules) are pinned in `vectors/extsub/parse/README.md` and marked as gaps there.
+
 ### External subscriptions: crypto and record vectors (ADR-0032 accepted)
 - Suites: `vectors/extsub/secrets.json`, `item.json`, `provider.json`, `hwid.json`, `encoding.json`
   (new; generator `vectors/extsub/gen_reference.py`, independent reader `read_reference.py`).

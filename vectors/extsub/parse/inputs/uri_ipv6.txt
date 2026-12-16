@@ -1,0 +1,5 @@
+vless://11111111-2222-4333-8444-555555555551@[2001:db8::1]:443?security=tls&sni=sni.example.net#V6
+vless://11111111-2222-4333-8444-555555555551@[::1]:443?security=tls&sni=sni.example.net#V6Loop
+vless://11111111-2222-4333-8444-555555555551@[::ffff:127.0.0.1]:443?security=tls&sni=sni.example.net#Mapped
+vless://11111111-2222-4333-8444-555555555551@[fd00::1]:443?security=tls&sni=sni.example.net#ULA
+vless://11111111-2222-4333-8444-555555555551@[ff02::1]:443?security=tls&sni=sni.example.net#Multicast

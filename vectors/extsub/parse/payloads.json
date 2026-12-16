@@ -1,0 +1,1711 @@
+{
+  "suite": "extsub/parse/payloads",
+  "version": 1,
+  "spec": "spec/extsub/README.md §5; spec/vectors/extsub/parse/README.md",
+  "generator": "spec/vectors/extsub/parse/gen_fixtures.py (hand-written expectations)",
+  "description": "Subscription payload parsing: format detection, normalized endpoints, per-entry errors and document-level limits.",
+  "cases": [
+    {
+      "name": "uri_plain_all_protocols",
+      "comment": "Plain URI list: every MVP scheme, comment and blank lines ignored, fragment is the label.",
+      "input": {
+        "file": "inputs/uri_plain_all_protocols.txt"
+      },
+      "expect": {
+        "format": "uri_list",
+        "endpoints": [
+          {
+            "protocol": "vless",
+            "server": "vless-r.example.net",
+            "port": 443,
+            "name": "Reality NL",
+            "uuid": "11111111-2222-4333-8444-555555555551",
+            "flow": "xtls-rprx-vision",
+            "transport": {
+              "type": "tcp"
+            },
+            "tls": {
+              "security": "reality",
+              "sni": "www.example.net",
+              "fingerprint": "chrome",
+              "public_key": "IiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiI",
+              "short_id": "0a1b2c3d",
+              "spider_x": "/"
+            }
+          },
+          {
+            "protocol": "vless",
+            "server": "192.0.2.10",
+            "port": 8443,
+            "name": "WS",
+            "uuid": "11111111-2222-4333-8444-555555555552",
+            "transport": {
+              "type": "ws",
+              "host": "cdn.example.net",
+              "path": "/ws?ed=2048"
+            },
+            "tls": {
+              "security": "tls",
+              "sni": "cdn.example.net",
+              "alpn": [
+                "h2",
+                "http/1.1"
+              ],
+              "fingerprint": "firefox"
+            }
+          },
+          {
+            "protocol": "vless",
+            "server": "xhttp.example.net",
+            "port": 443,
+            "name": "XHTTP",
+            "uuid": "11111111-2222-4333-8444-555555555553",
+            "transport": {
+              "type": "xhttp",
+              "path": "/xh",
+              "mode": "packet-up"
+            },
+            "tls": {
+              "security": "reality",
+              "sni": "www.example.net",
+              "fingerprint": "chrome",
+              "public_key": "IiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiI"
+            },
+            "extra": {
+              "extra": "{\"xPaddingBytes\":\"100-1000\"}",
+              "pqv": "x"
+            }
+          },
+          {
+            "protocol": "trojan",
+            "server": "trojan.example.net",
+            "port": 443,
+            "name": "Trojan gRPC",
+            "password": "p@ss/word",
+            "transport": {
+              "type": "grpc",
+              "service_name": "svc",
+              "mode": "multi"
+            },
+            "tls": {
+              "security": "tls",
+              "sni": "trojan.example.net"
+            }
+          },
+          {
+            "protocol": "hysteria2",
+            "server": "hy2.example.net",
+            "port": 8443,
+            "name": "HY2",
+            "password": "secret-auth",
+            "tls": {
+              "security": "tls",
+              "sni": "hy2.example.net"
+            }
+          },
+          {
+            "protocol": "hysteria2",
+            "server": "198.51.100.7",
+            "port": 443,
+            "name": "Hy2 hop",
+            "password": "user:pass",
+            "tls": {
+              "security": "tls",
+              "sni": "hy.example.net",
+              "pin_sha256": [
+                "abababababababababababababababababababababababababababababababab"
+              ]
+            },
+            "hysteria2": {
+              "obfs": "salamander",
+              "obfs_password": "obfspw",
+              "ports": "443,20000-30000"
+            },
+            "extra": {
+              "upmbps": "100"
+            }
+          },
+          {
+            "protocol": "shadowsocks",
+            "server": "ss.example.net",
+            "port": 8388,
+            "name": "SS AEAD",
+            "method": "aes-256-gcm",
+            "password": "sspass"
+          },
+          {
+            "protocol": "shadowsocks",
+            "server": "2001:db8::5",
+            "port": 8389,
+            "name": "SS2022",
+            "method": "2022-blake3-aes-256-gcm",
+            "password": "MzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzM="
+          },
+          {
+            "protocol": "shadowsocks",
+            "server": "192.0.2.20",
+            "port": 8390,
+            "name": "Legacy",
+            "method": "chacha20-ietf-poly1305",
+            "password": "legacy-pw"
+          },
+          {
+            "protocol": "vmess",
+            "server": "vmess.example.net",
+            "port": 443,
+            "name": "VMess WS",
+            "uuid": "11111111-2222-4333-8444-555555555554",
+            "method": "auto",
+            "transport": {
+              "type": "ws",
+              "host": "vmess.example.net",
+              "path": "/vm"
+            },
+            "tls": {
+              "security": "tls",
+              "sni": "vmess.example.net"
+            },
+            "extra": {
+              "custom": "kept"
+            }
+          },
+          {
+            "protocol": "tuic",
+            "server": "tuic.example.net",
+            "port": 443,
+            "name": "TUIC",
+            "uuid": "11111111-2222-4333-8444-555555555555",
+            "password": "tuicpw",
+            "tls": {
+              "security": "tls",
+              "sni": "tuic.example.net",
+              "alpn": [
+                "h3"
+              ]
+            },
+            "tuic": {
+              "congestion_control": "bbr",
+              "udp_relay_mode": "native"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "base64_std_wrapped",
+      "comment": "Standard base64 with padding, wrapped at 76 columns, CRLF-free.",
+      "input": {
+        "file": "inputs/base64_std_wrapped.txt"
+      },
+      "expect": {
+        "format": "base64_uri_list",
+        "endpoints": [
+          {
+            "protocol": "vless",
+            "server": "vless-r.example.net",
+            "port": 443,
+            "name": "Reality NL",
+            "uuid": "11111111-2222-4333-8444-555555555551",
+            "flow": "xtls-rprx-vision",
+            "transport": {
+              "type": "tcp"
+            },
+            "tls": {
+              "security": "reality",
+              "sni": "www.example.net",
+              "fingerprint": "chrome",
+              "public_key": "IiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiI",
+              "short_id": "0a1b2c3d",
+              "spider_x": "/"
+            }
+          },
+          {
+            "protocol": "vless",
+            "server": "192.0.2.10",
+            "port": 8443,
+            "name": "WS",
+            "uuid": "11111111-2222-4333-8444-555555555552",
+            "transport": {
+              "type": "ws",
+              "host": "cdn.example.net",
+              "path": "/ws?ed=2048"
+            },
+            "tls": {
+              "security": "tls",
+              "sni": "cdn.example.net",
+              "alpn": [
+                "h2",
+                "http/1.1"
+              ],
+              "fingerprint": "firefox"
+            }
+          },
+          {
+            "protocol": "vless",
+            "server": "xhttp.example.net",
+            "port": 443,
+            "name": "XHTTP",
+            "uuid": "11111111-2222-4333-8444-555555555553",
+            "transport": {
+              "type": "xhttp",
+              "path": "/xh",
+              "mode": "packet-up"
+            },
+            "tls": {
+              "security": "reality",
+              "sni": "www.example.net",
+              "fingerprint": "chrome",
+              "public_key": "IiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiI"
+            },
+            "extra": {
+              "extra": "{\"xPaddingBytes\":\"100-1000\"}",
+              "pqv": "x"
+            }
+          },
+          {
+            "protocol": "trojan",
+            "server": "trojan.example.net",
+            "port": 443,
+            "name": "Trojan gRPC",
+            "password": "p@ss/word",
+            "transport": {
+              "type": "grpc",
+              "service_name": "svc",
+              "mode": "multi"
+            },
+            "tls": {
+              "security": "tls",
+              "sni": "trojan.example.net"
+            }
+          },
+          {
+            "protocol": "hysteria2",
+            "server": "hy2.example.net",
+            "port": 8443,
+            "name": "HY2",
+            "password": "secret-auth",
+            "tls": {
+              "security": "tls",
+              "sni": "hy2.example.net"
+            }
+          },
+          {
+            "protocol": "hysteria2",
+            "server": "198.51.100.7",
+            "port": 443,
+            "name": "Hy2 hop",
+            "password": "user:pass",
+            "tls": {
+              "security": "tls",
+              "sni": "hy.example.net",
+              "pin_sha256": [
+                "abababababababababababababababababababababababababababababababab"
+              ]
+            },
+            "hysteria2": {
+              "obfs": "salamander",
+              "obfs_password": "obfspw",
+              "ports": "443,20000-30000"
+            },
+            "extra": {
+              "upmbps": "100"
+            }
+          },
+          {
+            "protocol": "shadowsocks",
+            "server": "ss.example.net",
+            "port": 8388,
+            "name": "SS AEAD",
+            "method": "aes-256-gcm",
+            "password": "sspass"
+          },
+          {
+            "protocol": "shadowsocks",
+            "server": "2001:db8::5",
+            "port": 8389,
+            "name": "SS2022",
+            "method": "2022-blake3-aes-256-gcm",
+            "password": "MzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzM="
+          },
+          {
+            "protocol": "shadowsocks",
+            "server": "192.0.2.20",
+            "port": 8390,
+            "name": "Legacy",
+            "method": "chacha20-ietf-poly1305",
+            "password": "legacy-pw"
+          },
+          {
+            "protocol": "vmess",
+            "server": "vmess.example.net",
+            "port": 443,
+            "name": "VMess WS",
+            "uuid": "11111111-2222-4333-8444-555555555554",
+            "method": "auto",
+            "transport": {
+              "type": "ws",
+              "host": "vmess.example.net",
+              "path": "/vm"
+            },
+            "tls": {
+              "security": "tls",
+              "sni": "vmess.example.net"
+            },
+            "extra": {
+              "custom": "kept"
+            }
+          },
+          {
+            "protocol": "tuic",
+            "server": "tuic.example.net",
+            "port": 443,
+            "name": "TUIC",
+            "uuid": "11111111-2222-4333-8444-555555555555",
+            "password": "tuicpw",
+            "tls": {
+              "security": "tls",
+              "sni": "tuic.example.net",
+              "alpn": [
+                "h3"
+              ]
+            },
+            "tuic": {
+              "congestion_control": "bbr",
+              "udp_relay_mode": "native"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "base64_urlsafe_nopad_crlf",
+      "comment": "URL-safe base64 without padding of a CRLF-separated list.",
+      "input": {
+        "file": "inputs/base64_urlsafe_nopad_crlf.txt"
+      },
+      "expect": {
+        "format": "base64_uri_list",
+        "endpoints": [
+          {
+            "protocol": "vless",
+            "server": "vless-r.example.net",
+            "port": 443,
+            "name": "Reality NL",
+            "uuid": "11111111-2222-4333-8444-555555555551",
+            "flow": "xtls-rprx-vision",
+            "transport": {
+              "type": "tcp"
+            },
+            "tls": {
+              "security": "reality",
+              "sni": "www.example.net",
+              "fingerprint": "chrome",
+              "public_key": "IiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiI",
+              "short_id": "0a1b2c3d",
+              "spider_x": "/"
+            }
+          },
+          {
+            "protocol": "hysteria2",
+            "server": "hy2.example.net",
+            "port": 8443,
+            "name": "HY2",
+            "password": "secret-auth",
+            "tls": {
+              "security": "tls",
+              "sni": "hy2.example.net"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "gzip_uri_list",
+      "comment": "A gzip body (magic 1f 8b) is inflated before detection.",
+      "input": {
+        "file": "inputs/gzip_uri_list.bin"
+      },
+      "expect": {
+        "format": "uri_list",
+        "endpoints": [
+          {
+            "protocol": "hysteria2",
+            "server": "hy2.example.net",
+            "port": 8443,
+            "name": "HY2",
+            "password": "secret-auth",
+            "tls": {
+              "security": "tls",
+              "sni": "hy2.example.net"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "uri_rejections",
+      "comment": "One defect per entry; every bad entry is reported, the valid tail survives.",
+      "input": {
+        "file": "inputs/uri_rejections.txt"
+      },
+      "expect": {
+        "format": "uri_list",
+        "endpoints": [
+          {
+            "protocol": "vless",
+            "server": "tail.example.net",
+            "port": 443,
+            "name": "Tail",
+            "uuid": "11111111-2222-4333-8444-555555555555",
+            "transport": {
+              "type": "tcp"
+            },
+            "tls": {
+              "security": "tls",
+              "sni": "tail.example.net"
+            }
+          }
+        ],
+        "errors": [
+          {
+            "kind": "line",
+            "index": 2,
+            "code": "no_tls",
+            "name": "NoTLS"
+          },
+          {
+            "kind": "line",
+            "index": 3,
+            "code": "forbidden_address",
+            "name": "Loop"
+          },
+          {
+            "kind": "line",
+            "index": 4,
+            "code": "forbidden_address",
+            "name": "Expires 2027-01-01"
+          },
+          {
+            "kind": "line",
+            "index": 5,
+            "code": "forbidden_address",
+            "name": "RFC1918"
+          },
+          {
+            "kind": "line",
+            "index": 6,
+            "code": "forbidden_address",
+            "name": "LinkLocal"
+          },
+          {
+            "kind": "line",
+            "index": 7,
+            "code": "forbidden_address",
+            "name": "CGNAT"
+          },
+          {
+            "kind": "line",
+            "index": 8,
+            "code": "forbidden_address",
+            "name": "Localhost"
+          },
+          {
+            "kind": "line",
+            "index": 9,
+            "code": "bad_host",
+            "name": "DecimalIP"
+          },
+          {
+            "kind": "line",
+            "index": 10,
+            "code": "insecure_tls",
+            "name": "Insecure"
+          },
+          {
+            "kind": "line",
+            "index": 11,
+            "code": "weak_cipher",
+            "name": "RC4"
+          },
+          {
+            "kind": "line",
+            "index": 12,
+            "code": "sip003_plugin",
+            "name": "Plugin"
+          },
+          {
+            "kind": "line",
+            "index": 13,
+            "code": "bad_credentials",
+            "name": "ShortKey"
+          },
+          {
+            "kind": "line",
+            "index": 14,
+            "code": "vmess_alterid",
+            "name": "AlterID"
+          },
+          {
+            "kind": "line",
+            "index": 15,
+            "code": "malformed_uri"
+          },
+          {
+            "kind": "line",
+            "index": 16,
+            "code": "unsupported_protocol"
+          },
+          {
+            "kind": "line",
+            "index": 17,
+            "code": "unsupported_protocol",
+            "name": "Socks"
+          },
+          {
+            "kind": "line",
+            "index": 18,
+            "code": "unsupported_protocol"
+          },
+          {
+            "kind": "line",
+            "index": 19,
+            "code": "not_uri"
+          },
+          {
+            "kind": "line",
+            "index": 20,
+            "code": "bad_credentials",
+            "name": "BadUUID"
+          },
+          {
+            "kind": "line",
+            "index": 21,
+            "code": "bad_port",
+            "name": "BadPort"
+          },
+          {
+            "kind": "line",
+            "index": 22,
+            "code": "unsupported_transport",
+            "name": "KCP"
+          },
+          {
+            "kind": "line",
+            "index": 23,
+            "code": "bad_key",
+            "name": "BadPBK"
+          },
+          {
+            "kind": "line",
+            "index": 24,
+            "code": "bad_param",
+            "name": "BadFlow"
+          },
+          {
+            "kind": "line",
+            "index": 25,
+            "code": "unsupported_security",
+            "name": "TrojanReality"
+          },
+          {
+            "kind": "line",
+            "index": 26,
+            "code": "bad_param",
+            "name": "BadObfs"
+          },
+          {
+            "kind": "line",
+            "index": 27,
+            "code": "bad_port",
+            "name": "NoPort"
+          }
+        ]
+      }
+    },
+    {
+      "name": "uri_insecure_allowed",
+      "comment": "allow_insecure_tls keeps the entry and sets warning bit 1.",
+      "input": {
+        "file": "inputs/uri_insecure_allowed.txt",
+        "options": {
+          "allow_insecure_tls": true
+        }
+      },
+      "expect": {
+        "format": "uri_list",
+        "endpoints": [
+          {
+            "protocol": "trojan",
+            "server": "tr.example.net",
+            "port": 443,
+            "name": "I",
+            "password": "pw",
+            "transport": {
+              "type": "tcp"
+            },
+            "tls": {
+              "security": "tls",
+              "sni": "tr.example.net",
+              "insecure": true
+            }
+          }
+        ],
+        "warnings": 2
+      }
+    },
+    {
+      "name": "uri_dedup_keeps_first",
+      "comment": "Duplicates (equal except the label) collapse to the first occurrence.",
+      "input": {
+        "file": "inputs/uri_dedup_keeps_first.txt"
+      },
+      "expect": {
+        "format": "uri_list",
+        "endpoints": [
+          {
+            "protocol": "vless",
+            "server": "dup.example.net",
+            "port": 443,
+            "name": "First",
+            "uuid": "11111111-2222-4333-8444-555555555551",
+            "transport": {
+              "type": "tcp"
+            },
+            "tls": {
+              "security": "tls",
+              "sni": "sni.example.net"
+            }
+          },
+          {
+            "protocol": "vless",
+            "server": "dup.example.net",
+            "port": 443,
+            "name": "Other",
+            "uuid": "11111111-2222-4333-8444-555555555551",
+            "transport": {
+              "type": "tcp"
+            },
+            "tls": {
+              "security": "tls",
+              "sni": "sni.example.net",
+              "fingerprint": "chrome"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "uri_ipv6",
+      "comment": "IPv6 literals: documentation range accepted; loopback, IPv4-mapped loopback, ULA and multicast rejected.",
+      "input": {
+        "file": "inputs/uri_ipv6.txt"
+      },
+      "expect": {
+        "format": "uri_list",
+        "endpoints": [
+          {
+            "protocol": "vless",
+            "server": "2001:db8::1",
+            "port": 443,
+            "name": "V6",
+            "uuid": "11111111-2222-4333-8444-555555555551",
+            "transport": {
+              "type": "tcp"
+            },
+            "tls": {
+              "security": "tls",
+              "sni": "sni.example.net"
+            }
+          }
+        ],
+        "errors": [
+          {
+            "kind": "line",
+            "index": 2,
+            "code": "forbidden_address",
+            "name": "V6Loop"
+          },
+          {
+            "kind": "line",
+            "index": 3,
+            "code": "forbidden_address",
+            "name": "Mapped"
+          },
+          {
+            "kind": "line",
+            "index": 4,
+            "code": "forbidden_address",
+            "name": "ULA"
+          },
+          {
+            "kind": "line",
+            "index": 5,
+            "code": "forbidden_address",
+            "name": "Multicast"
+          }
+        ]
+      }
+    },
+    {
+      "name": "uri_overlay_prefix",
+      "comment": "forbidden_prefixes (the network overlay prefix) are rejected like private ranges.",
+      "input": {
+        "file": "inputs/uri_overlay_prefix.txt",
+        "options": {
+          "forbidden_prefixes": [
+            "203.0.113.0/24"
+          ]
+        }
+      },
+      "expect": {
+        "format": "uri_list",
+        "endpoints": [
+          {
+            "protocol": "vless",
+            "server": "198.51.100.5",
+            "port": 443,
+            "name": "Public",
+            "uuid": "11111111-2222-4333-8444-555555555551",
+            "transport": {
+              "type": "tcp"
+            },
+            "tls": {
+              "security": "tls",
+              "sni": "sni.example.net"
+            }
+          }
+        ],
+        "errors": [
+          {
+            "kind": "line",
+            "index": 1,
+            "code": "forbidden_address",
+            "name": "Overlay"
+          }
+        ]
+      }
+    },
+    {
+      "name": "uri_label_sanitize",
+      "comment": "Labels: ANSI escapes, C0/C1 and bidi controls stripped, trimmed, truncated to 64 runes; an empty label is omitted.",
+      "input": {
+        "file": "inputs/uri_label_sanitize.txt"
+      },
+      "expect": {
+        "format": "uri_list",
+        "endpoints": [
+          {
+            "protocol": "vless",
+            "server": "a.example.net",
+            "port": 443,
+            "name": "Red Name",
+            "uuid": "11111111-2222-4333-8444-555555555551",
+            "transport": {
+              "type": "tcp"
+            },
+            "tls": {
+              "security": "tls",
+              "sni": "sni.example.net"
+            }
+          },
+          {
+            "protocol": "vless",
+            "server": "b.example.net",
+            "port": 443,
+            "name": "★★★★★★★★★★★★★★★★★★★★★★★★★★★★★★★★★★★★★★★★★★★★★★★★★★★★★★★★★★★★★★★★",
+            "uuid": "11111111-2222-4333-8444-555555555551",
+            "transport": {
+              "type": "tcp"
+            },
+            "tls": {
+              "security": "tls",
+              "sni": "sni.example.net"
+            }
+          },
+          {
+            "protocol": "vless",
+            "server": "c.example.net",
+            "port": 443,
+            "uuid": "11111111-2222-4333-8444-555555555551",
+            "transport": {
+              "type": "tcp"
+            },
+            "tls": {
+              "security": "tls",
+              "sni": "sni.example.net"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "uri_line_too_long",
+      "comment": "A line over max_line_bytes is skipped and reported.",
+      "input": {
+        "file": "inputs/uri_line_too_long.txt",
+        "options": {
+          "limits": {
+            "max_line_bytes": 200
+          }
+        }
+      },
+      "expect": {
+        "format": "uri_list",
+        "endpoints": [
+          {
+            "protocol": "hysteria2",
+            "server": "hy2.example.net",
+            "port": 8443,
+            "name": "HY2",
+            "password": "secret-auth",
+            "tls": {
+              "security": "tls",
+              "sni": "hy2.example.net"
+            }
+          }
+        ],
+        "errors": [
+          {
+            "kind": "line",
+            "index": 1,
+            "code": "line_too_long"
+          }
+        ]
+      }
+    },
+    {
+      "name": "uri_engine_unsupported",
+      "comment": "Protocols outside engine_protocols go to `unsupported` with warning bit 3.",
+      "input": {
+        "file": "inputs/uri_engine_unsupported.txt",
+        "options": {
+          "engine_protocols": [
+            "vless",
+            "trojan",
+            "hysteria2",
+            "shadowsocks"
+          ]
+        }
+      },
+      "expect": {
+        "format": "uri_list",
+        "endpoints": [
+          {
+            "protocol": "vless",
+            "server": "vless-r.example.net",
+            "port": 443,
+            "name": "Reality NL",
+            "uuid": "11111111-2222-4333-8444-555555555551",
+            "flow": "xtls-rprx-vision",
+            "transport": {
+              "type": "tcp"
+            },
+            "tls": {
+              "security": "reality",
+              "sni": "www.example.net",
+              "fingerprint": "chrome",
+              "public_key": "IiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiI",
+              "short_id": "0a1b2c3d",
+              "spider_x": "/"
+            }
+          }
+        ],
+        "unsupported": [
+          {
+            "protocol": "vmess",
+            "server": "vmess.example.net",
+            "port": 443,
+            "name": "VMess WS",
+            "uuid": "11111111-2222-4333-8444-555555555554",
+            "method": "auto",
+            "transport": {
+              "type": "ws",
+              "host": "vmess.example.net",
+              "path": "/vm"
+            },
+            "tls": {
+              "security": "tls",
+              "sni": "vmess.example.net"
+            },
+            "extra": {
+              "custom": "kept"
+            }
+          }
+        ],
+        "warnings": 8
+      }
+    },
+    {
+      "name": "awg_and_wireguard_uris",
+      "comment": "awg://, wireguard:// and wg:// links; address is required.",
+      "input": {
+        "file": "inputs/awg_and_wireguard_uris.txt"
+      },
+      "expect": {
+        "format": "uri_list",
+        "endpoints": [
+          {
+            "protocol": "awg",
+            "server": "awg.example.net",
+            "port": 51820,
+            "name": "AWG link",
+            "wireguard": {
+              "private_key": "ERERERERERERERERERERERERERERERERERERERERERE=",
+              "public_key": "+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/s=",
+              "addresses": [
+                "10.8.3.2/32"
+              ],
+              "mtu": 1280,
+              "jc": 3,
+              "jmin": 50,
+              "jmax": 1000,
+              "h1": "1",
+              "h2": "2",
+              "h3": "3",
+              "h4": "4",
+              "i1": "<r 10>"
+            }
+          },
+          {
+            "protocol": "wireguard",
+            "server": "198.51.100.20",
+            "port": 51820,
+            "name": "WG link",
+            "wireguard": {
+              "private_key": "ERERERERERERERERERERERERERERERERERERERERERE=",
+              "public_key": "EhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhI=",
+              "preshared_key": "ExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExM=",
+              "addresses": [
+                "10.8.4.2/32",
+                "fd00:4::2/128"
+              ],
+              "reserved": [
+                0,
+                0,
+                7
+              ],
+              "keepalive": 15
+            }
+          }
+        ],
+        "errors": [
+          {
+            "kind": "line",
+            "index": 3,
+            "code": "bad_param",
+            "name": "No address"
+          }
+        ]
+      }
+    },
+    {
+      "name": "wg_conf",
+      "comment": "WireGuard .conf: DNS, PostUp, Table and AllowedIPs are stripped.",
+      "input": {
+        "file": "inputs/wg_conf.conf"
+      },
+      "expect": {
+        "format": "wg_conf",
+        "endpoints": [
+          {
+            "protocol": "wireguard",
+            "server": "wg.example.net",
+            "port": 51820,
+            "wireguard": {
+              "private_key": "ERERERERERERERERERERERERERERERERERERERERERE=",
+              "public_key": "EhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhI=",
+              "preshared_key": "ExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExM=",
+              "addresses": [
+                "10.8.0.2/32",
+                "fd00:8::2/128"
+              ],
+              "mtu": 1380,
+              "keepalive": 25
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "awg_conf",
+      "comment": "AmneziaWG .conf: AWG scalars make the protocol awg; unknown keys kept as extra.",
+      "input": {
+        "file": "inputs/awg_conf.conf"
+      },
+      "expect": {
+        "format": "wg_conf",
+        "endpoints": [
+          {
+            "protocol": "awg",
+            "server": "2001:db8::9",
+            "port": 51820,
+            "wireguard": {
+              "private_key": "ERERERERERERERERERERERERERERERERERERERERERE=",
+              "public_key": "EhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhI=",
+              "addresses": [
+                "10.8.1.2/32"
+              ],
+              "jc": 4,
+              "jmin": 40,
+              "jmax": 70,
+              "s1": 15,
+              "s2": 32,
+              "h1": "1234567891",
+              "h2": "1234567892",
+              "h3": "1234567893",
+              "h4": "1234567894",
+              "i1": "<b 0xc0ffee><r 16>"
+            },
+            "extra": {
+              "interface.ListenPort": "51000"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "wg_conf_bad_peers",
+      "comment": "Errors are per [Peer]; the valid peer survives.",
+      "input": {
+        "file": "inputs/wg_conf_bad_peers.conf"
+      },
+      "expect": {
+        "format": "wg_conf",
+        "endpoints": [
+          {
+            "protocol": "wireguard",
+            "server": "c.example.net",
+            "port": 51820,
+            "wireguard": {
+              "private_key": "ERERERERERERERERERERERERERERERERERERERERERE=",
+              "public_key": "EhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhI=",
+              "addresses": [
+                "10.8.2.2/32"
+              ]
+            }
+          }
+        ],
+        "errors": [
+          {
+            "kind": "peer",
+            "index": 0,
+            "code": "bad_key"
+          },
+          {
+            "kind": "peer",
+            "index": 1,
+            "code": "forbidden_address"
+          }
+        ]
+      }
+    },
+    {
+      "name": "singbox_config",
+      "comment": "sing-box config: non-proxy sections and outbounds ignored; per-outbound rejections.",
+      "input": {
+        "file": "inputs/singbox_config.json"
+      },
+      "expect": {
+        "format": "singbox_json",
+        "endpoints": [
+          {
+            "protocol": "vless",
+            "server": "sb.example.net",
+            "port": 443,
+            "name": "sb-reality",
+            "uuid": "11111111-2222-4333-8444-555555555551",
+            "flow": "xtls-rprx-vision",
+            "transport": {
+              "type": "tcp"
+            },
+            "tls": {
+              "security": "reality",
+              "sni": "www.example.net",
+              "fingerprint": "chrome",
+              "public_key": "IiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiI",
+              "short_id": "ab12"
+            },
+            "extra": {
+              "packet_encoding": "xudp"
+            }
+          },
+          {
+            "protocol": "vmess",
+            "server": "192.0.2.30",
+            "port": 443,
+            "name": "sb-vmess",
+            "uuid": "11111111-2222-4333-8444-555555555552",
+            "method": "auto",
+            "transport": {
+              "type": "ws",
+              "host": "vm.example.net",
+              "path": "/vm"
+            },
+            "tls": {
+              "security": "tls",
+              "sni": "vm.example.net",
+              "alpn": [
+                "http/1.1"
+              ]
+            },
+            "extra": {
+              "transport.max_early_data": "2048"
+            }
+          },
+          {
+            "protocol": "trojan",
+            "server": "tr.example.net",
+            "port": 443,
+            "name": "sb-trojan",
+            "password": "trpw",
+            "transport": {
+              "type": "grpc",
+              "service_name": "grpcsvc"
+            },
+            "tls": {
+              "security": "tls",
+              "sni": "tr.example.net"
+            },
+            "extra": {
+              "multiplex": "{\"enabled\":true}"
+            }
+          },
+          {
+            "protocol": "shadowsocks",
+            "server": "ss.example.net",
+            "port": 8388,
+            "name": "sb-ss",
+            "method": "2022-blake3-aes-128-gcm",
+            "password": "RERERERERERERERERERERA=="
+          },
+          {
+            "protocol": "hysteria2",
+            "server": "hy.example.net",
+            "port": 443,
+            "name": "sb-hy2",
+            "password": "hypw",
+            "tls": {
+              "security": "tls",
+              "sni": "hy.example.net",
+              "alpn": [
+                "h3"
+              ]
+            },
+            "hysteria2": {
+              "obfs": "salamander",
+              "obfs_password": "obfs",
+              "ports": "20000-30000"
+            },
+            "extra": {
+              "up_mbps": "50"
+            }
+          },
+          {
+            "protocol": "tuic",
+            "server": "tuic.example.net",
+            "port": 443,
+            "name": "sb-tuic",
+            "uuid": "11111111-2222-4333-8444-555555555553",
+            "password": "tpw",
+            "tls": {
+              "security": "tls",
+              "sni": "tuic.example.net"
+            },
+            "tuic": {
+              "congestion_control": "cubic"
+            }
+          },
+          {
+            "protocol": "wireguard",
+            "server": "198.51.100.9",
+            "port": 51820,
+            "name": "sb-wg",
+            "wireguard": {
+              "private_key": "ERERERERERERERERERERERERERERERERERERERERERE=",
+              "public_key": "EhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhI=",
+              "preshared_key": "ExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExM=",
+              "addresses": [
+                "10.7.0.2/32",
+                "fd00:7::2/128"
+              ],
+              "mtu": 1408,
+              "reserved": [
+                1,
+                2,
+                3
+              ]
+            }
+          }
+        ],
+        "errors": [
+          {
+            "kind": "outbound",
+            "index": 8,
+            "code": "unsupported_protocol",
+            "name": "sb-socks"
+          },
+          {
+            "kind": "outbound",
+            "index": 9,
+            "code": "chaining",
+            "name": "sb-chain"
+          },
+          {
+            "kind": "outbound",
+            "index": 10,
+            "code": "file_path",
+            "name": "sb-file"
+          },
+          {
+            "kind": "outbound",
+            "index": 11,
+            "code": "no_tls",
+            "name": "sb-plain"
+          },
+          {
+            "kind": "outbound",
+            "index": 12,
+            "code": "forbidden_address",
+            "name": "sb-loop"
+          }
+        ]
+      }
+    },
+    {
+      "name": "singbox_single_outbound",
+      "comment": "A single sing-box outbound object.",
+      "input": {
+        "file": "inputs/singbox_single_outbound.json"
+      },
+      "expect": {
+        "format": "singbox_json",
+        "endpoints": [
+          {
+            "protocol": "trojan",
+            "server": "tr.example.net",
+            "port": 443,
+            "name": "sb-trojan",
+            "password": "trpw",
+            "transport": {
+              "type": "grpc",
+              "service_name": "grpcsvc"
+            },
+            "tls": {
+              "security": "tls",
+              "sni": "tr.example.net"
+            },
+            "extra": {
+              "multiplex": "{\"enabled\":true}"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "singbox_outbound_array",
+      "comment": "A top-level array of sing-box outbounds.",
+      "input": {
+        "file": "inputs/singbox_outbound_array.json"
+      },
+      "expect": {
+        "format": "singbox_json",
+        "endpoints": [
+          {
+            "protocol": "shadowsocks",
+            "server": "ss.example.net",
+            "port": 8388,
+            "name": "sb-ss",
+            "method": "2022-blake3-aes-128-gcm",
+            "password": "RERERERERERERERERERERA=="
+          },
+          {
+            "protocol": "wireguard",
+            "server": "198.51.100.9",
+            "port": 51820,
+            "name": "sb-wg",
+            "wireguard": {
+              "private_key": "ERERERERERERERERERERERERERERERERERERERERERE=",
+              "public_key": "EhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhI=",
+              "preshared_key": "ExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExM=",
+              "addresses": [
+                "10.7.0.2/32",
+                "fd00:7::2/128"
+              ],
+              "mtu": 1408,
+              "reserved": [
+                1,
+                2,
+                3
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "xray_config",
+      "comment": "Xray config: freedom/blackhole/dns ignored; proxySettings and dialerProxy rejected as chaining.",
+      "input": {
+        "file": "inputs/xray_config.json"
+      },
+      "expect": {
+        "format": "xray_json",
+        "endpoints": [
+          {
+            "protocol": "vless",
+            "server": "xr.example.net",
+            "port": 443,
+            "name": "xr-reality",
+            "uuid": "11111111-2222-4333-8444-555555555551",
+            "flow": "xtls-rprx-vision",
+            "transport": {
+              "type": "tcp"
+            },
+            "tls": {
+              "security": "reality",
+              "sni": "www.example.net",
+              "fingerprint": "chrome",
+              "public_key": "IiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiI",
+              "spider_x": "/"
+            }
+          },
+          {
+            "protocol": "vless",
+            "server": "192.0.2.40",
+            "port": 443,
+            "name": "xr-xhttp",
+            "uuid": "11111111-2222-4333-8444-555555555552",
+            "transport": {
+              "type": "xhttp",
+              "host": "xh.example.net",
+              "path": "/x"
+            },
+            "tls": {
+              "security": "tls",
+              "sni": "xh.example.net",
+              "alpn": [
+                "h2"
+              ],
+              "fingerprint": "chrome"
+            },
+            "extra": {
+              "mux": "{\"enabled\":false}"
+            }
+          },
+          {
+            "protocol": "vmess",
+            "server": "vm.example.net",
+            "port": 80,
+            "name": "xr-vmess",
+            "uuid": "11111111-2222-4333-8444-555555555553",
+            "method": "chacha20-poly1305",
+            "transport": {
+              "type": "ws",
+              "host": "vm.example.net",
+              "path": "/v"
+            }
+          },
+          {
+            "protocol": "trojan",
+            "server": "tr.example.net",
+            "port": 443,
+            "name": "xr-trojan",
+            "password": "trpw",
+            "transport": {
+              "type": "tcp"
+            },
+            "tls": {
+              "security": "tls",
+              "sni": "tr.example.net"
+            }
+          },
+          {
+            "protocol": "shadowsocks",
+            "server": "198.51.100.3",
+            "port": 8388,
+            "name": "xr-ss",
+            "method": "aes-128-gcm",
+            "password": "sspw"
+          },
+          {
+            "protocol": "wireguard",
+            "server": "wg.example.net",
+            "port": 51820,
+            "name": "xr-wg",
+            "wireguard": {
+              "private_key": "ERERERERERERERERERERERERERERERERERERERERERE=",
+              "public_key": "EhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhI=",
+              "addresses": [
+                "10.9.0.2/32"
+              ],
+              "mtu": 1420,
+              "keepalive": 25
+            }
+          }
+        ],
+        "errors": [
+          {
+            "kind": "outbound",
+            "index": 9,
+            "code": "chaining",
+            "name": "xr-chain"
+          },
+          {
+            "kind": "outbound",
+            "index": 10,
+            "code": "chaining",
+            "name": "xr-dialer"
+          },
+          {
+            "kind": "outbound",
+            "index": 11,
+            "code": "unsupported_protocol",
+            "name": "xr-socks"
+          },
+          {
+            "kind": "outbound",
+            "index": 12,
+            "code": "vmess_alterid",
+            "name": "xr-legacy"
+          }
+        ]
+      }
+    },
+    {
+      "name": "xray_config_array",
+      "comment": "A top-level array of Xray configs (panel export).",
+      "input": {
+        "file": "inputs/xray_config_array.json"
+      },
+      "expect": {
+        "format": "xray_json",
+        "endpoints": [
+          {
+            "protocol": "trojan",
+            "server": "a.example.net",
+            "port": 443,
+            "name": "proxy",
+            "password": "pa",
+            "transport": {
+              "type": "tcp"
+            },
+            "tls": {
+              "security": "tls",
+              "sni": "a.example.net"
+            }
+          },
+          {
+            "protocol": "trojan",
+            "server": "b.example.net",
+            "port": 443,
+            "name": "proxy",
+            "password": "pb",
+            "transport": {
+              "type": "tcp"
+            },
+            "tls": {
+              "security": "tls",
+              "sni": "b.example.net"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "json_remote_include",
+      "comment": "Provider/remote include keys reject the whole document.",
+      "input": {
+        "file": "inputs/json_remote_include.json"
+      },
+      "expect": {
+        "error": "err_remote_include"
+      }
+    },
+    {
+      "name": "json_invalid",
+      "comment": "Truncated JSON.",
+      "input": {
+        "file": "inputs/json_invalid.json"
+      },
+      "expect": {
+        "error": "err_invalid_json"
+      }
+    },
+    {
+      "name": "json_nesting_depth",
+      "comment": "17 nested containers exceed the depth limit of 16.",
+      "input": {
+        "file": "inputs/json_nesting_depth.json"
+      },
+      "expect": {
+        "error": "err_nesting_depth"
+      }
+    },
+    {
+      "name": "json_nesting_depth_ok",
+      "comment": "Exactly 16 nested containers are accepted.",
+      "input": {
+        "file": "inputs/json_nesting_depth_ok.json"
+      },
+      "expect": {
+        "format": "singbox_json",
+        "endpoints": []
+      }
+    },
+    {
+      "name": "json_no_outbounds",
+      "comment": "JSON without outbounds is not a subscription.",
+      "input": {
+        "file": "inputs/json_no_outbounds.json"
+      },
+      "expect": {
+        "error": "err_unknown_format"
+      }
+    },
+    {
+      "name": "empty_body",
+      "comment": "Whitespace only.",
+      "input": {
+        "file": "inputs/empty_body.txt"
+      },
+      "expect": {
+        "format": "empty",
+        "endpoints": []
+      }
+    },
+    {
+      "name": "unknown_text",
+      "comment": "Text that is neither a URI list nor base64.",
+      "input": {
+        "file": "inputs/unknown_text.txt"
+      },
+      "expect": {
+        "error": "err_unknown_format"
+      }
+    },
+    {
+      "name": "html_page",
+      "comment": "An HTML error page.",
+      "input": {
+        "file": "inputs/html_page.html"
+      },
+      "expect": {
+        "error": "err_unknown_format"
+      }
+    },
+    {
+      "name": "clash_yaml",
+      "comment": "Clash YAML is not an MVP format.",
+      "input": {
+        "file": "inputs/clash_yaml.yaml"
+      },
+      "expect": {
+        "error": "err_unknown_format"
+      }
+    },
+    {
+      "name": "base64_not_text",
+      "comment": "Base64 that decodes to binary.",
+      "input": {
+        "file": "inputs/base64_not_text.txt"
+      },
+      "expect": {
+        "error": "err_unknown_format"
+      }
+    },
+    {
+      "name": "limit_body",
+      "comment": "Body over max_body_bytes.",
+      "input": {
+        "file": "inputs/limit_body.txt",
+        "options": {
+          "limits": {
+            "max_body_bytes": 32
+          }
+        }
+      },
+      "expect": {
+        "error": "err_response_too_large"
+      }
+    },
+    {
+      "name": "limit_decoded",
+      "comment": "Base64 payload decoding to more than max_decoded_bytes.",
+      "input": {
+        "file": "inputs/limit_decoded.txt",
+        "options": {
+          "limits": {
+            "max_decoded_bytes": 64
+          }
+        }
+      },
+      "expect": {
+        "error": "err_decoded_too_large"
+      }
+    },
+    {
+      "name": "limit_entries",
+      "comment": "More raw candidate entries than max_entries.",
+      "input": {
+        "file": "inputs/limit_entries.txt",
+        "options": {
+          "limits": {
+            "max_entries": 3
+          }
+        }
+      },
+      "expect": {
+        "error": "err_too_many_entries"
+      }
+    },
+    {
+      "name": "limit_endpoints_truncate",
+      "comment": "More endpoints than max_endpoints: tail truncated, warning bit 2.",
+      "input": {
+        "file": "inputs/limit_endpoints_truncate.txt",
+        "options": {
+          "limits": {
+            "max_endpoints": 2
+          }
+        }
+      },
+      "expect": {
+        "format": "uri_list",
+        "endpoints": [
+          {
+            "protocol": "hysteria2",
+            "server": "hy2.example.net",
+            "port": 8443,
+            "name": "HY2",
+            "password": "secret-auth",
+            "tls": {
+              "security": "tls",
+              "sni": "hy2.example.net"
+            }
+          },
+          {
+            "protocol": "tuic",
+            "server": "tuic.example.net",
+            "port": 443,
+            "name": "TUIC",
+            "uuid": "11111111-2222-4333-8444-555555555555",
+            "password": "tuicpw",
+            "tls": {
+              "security": "tls",
+              "sni": "tuic.example.net",
+              "alpn": [
+                "h3"
+              ]
+            },
+            "tuic": {
+              "congestion_control": "bbr",
+              "udp_relay_mode": "native"
+            }
+          }
+        ],
+        "truncated": 1,
+        "warnings": 4
+      }
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+[
+  {
+    "type": "shadowsocks",
+    "tag": "sb-ss",
+    "server": "ss.example.net",
+    "server_port": 8388,
+    "method": "2022-blake3-aes-128-gcm",
+    "password": "RERERERERERERERERERERA=="
+  },
+  {
+    "type": "direct",
+    "tag": "d"
+  },
+  {
+    "type": "wireguard",
+    "tag": "sb-wg",
+    "server": "198.51.100.9",
+    "server_port": 51820,
+    "local_address": [
+      "10.7.0.2/32",
+      "fd00:7::2/128"
+    ],
+    "private_key": "ERERERERERERERERERERERERERERERERERERERERERE=",
+    "peer_public_key": "EhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhI=",
+    "pre_shared_key": "ExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExM=",
+    "reserved": [
+      1,
+      2,
+      3
+    ],
+    "mtu": 1408
+  }
+]

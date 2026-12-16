@@ -1,0 +1,228 @@
+{
+  "log": {
+    "level": "warn"
+  },
+  "dns": {
+    "servers": [
+      {
+        "address": "tls://dns.example.net"
+      }
+    ]
+  },
+  "inbounds": [
+    {
+      "type": "mixed",
+      "listen": "127.0.0.1",
+      "listen_port": 2080
+    }
+  ],
+  "outbounds": [
+    {
+      "type": "selector",
+      "tag": "proxy",
+      "outbounds": [
+        "sb-reality",
+        "sb-vmess"
+      ]
+    },
+    {
+      "type": "vless",
+      "tag": "sb-reality",
+      "server": "sb.example.net",
+      "server_port": 443,
+      "uuid": "11111111-2222-4333-8444-555555555551",
+      "flow": "xtls-rprx-vision",
+      "packet_encoding": "xudp",
+      "tls": {
+        "enabled": true,
+        "server_name": "www.example.net",
+        "utls": {
+          "enabled": true,
+          "fingerprint": "chrome"
+        },
+        "reality": {
+          "enabled": true,
+          "public_key": "IiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiI",
+          "short_id": "ab12"
+        }
+      }
+    },
+    {
+      "type": "vmess",
+      "tag": "sb-vmess",
+      "server": "192.0.2.30",
+      "server_port": 443,
+      "uuid": "11111111-2222-4333-8444-555555555552",
+      "security": "auto",
+      "alter_id": 0,
+      "tls": {
+        "enabled": true,
+        "server_name": "vm.example.net",
+        "alpn": [
+          "http/1.1"
+        ]
+      },
+      "transport": {
+        "type": "ws",
+        "path": "/vm",
+        "headers": {
+          "Host": "vm.example.net"
+        },
+        "max_early_data": 2048
+      }
+    },
+    {
+      "type": "trojan",
+      "tag": "sb-trojan",
+      "server": "tr.example.net",
+      "server_port": 443,
+      "password": "trpw",
+      "tls": {
+        "enabled": true,
+        "server_name": "tr.example.net"
+      },
+      "transport": {
+        "type": "grpc",
+        "service_name": "grpcsvc"
+      },
+      "multiplex": {
+        "enabled": true
+      }
+    },
+    {
+      "type": "shadowsocks",
+      "tag": "sb-ss",
+      "server": "ss.example.net",
+      "server_port": 8388,
+      "method": "2022-blake3-aes-128-gcm",
+      "password": "RERERERERERERERERERERA=="
+    },
+    {
+      "type": "hysteria2",
+      "tag": "sb-hy2",
+      "server": "hy.example.net",
+      "server_port": 443,
+      "server_ports": [
+        "20000:30000"
+      ],
+      "password": "hypw",
+      "up_mbps": 50,
+      "obfs": {
+        "type": "salamander",
+        "password": "obfs"
+      },
+      "tls": {
+        "enabled": true,
+        "server_name": "hy.example.net",
+        "alpn": [
+          "h3"
+        ]
+      }
+    },
+    {
+      "type": "tuic",
+      "tag": "sb-tuic",
+      "server": "tuic.example.net",
+      "server_port": 443,
+      "uuid": "11111111-2222-4333-8444-555555555553",
+      "password": "tpw",
+      "congestion_control": "cubic",
+      "tls": {
+        "enabled": true,
+        "server_name": "tuic.example.net"
+      }
+    },
+    {
+      "type": "wireguard",
+      "tag": "sb-wg",
+      "server": "198.51.100.9",
+      "server_port": 51820,
+      "local_address": [
+        "10.7.0.2/32",
+        "fd00:7::2/128"
+      ],
+      "private_key": "ERERERERERERERERERERERERERERERERERERERERERE=",
+      "peer_public_key": "EhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhI=",
+      "pre_shared_key": "ExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExM=",
+      "reserved": [
+        1,
+        2,
+        3
+      ],
+      "mtu": 1408
+    },
+    {
+      "type": "socks",
+      "tag": "sb-socks",
+      "server": "socks.example.net",
+      "server_port": 1080
+    },
+    {
+      "type": "vless",
+      "tag": "sb-chain",
+      "server": "chain.example.net",
+      "server_port": 443,
+      "uuid": "11111111-2222-4333-8444-555555555554",
+      "detour": "sb-trojan",
+      "tls": {
+        "enabled": true,
+        "server_name": "chain.example.net"
+      }
+    },
+    {
+      "type": "trojan",
+      "tag": "sb-file",
+      "server": "file.example.net",
+      "server_port": 443,
+      "password": "x",
+      "tls": {
+        "enabled": true,
+        "certificate_path": "/etc/ca.pem"
+      }
+    },
+    {
+      "type": "vless",
+      "tag": "sb-plain",
+      "server": "plain.example.net",
+      "server_port": 443,
+      "uuid": "11111111-2222-4333-8444-555555555555"
+    },
+    {
+      "type": "vless",
+      "tag": "sb-loop",
+      "server": "127.0.0.1",
+      "server_port": 443,
+      "uuid": "11111111-2222-4333-8444-555555555555",
+      "tls": {
+        "enabled": true
+      }
+    },
+    {
+      "type": "direct",
+      "tag": "direct"
+    },
+    {
+      "type": "block",
+      "tag": "block"
+    },
+    {
+      "type": "dns",
+      "tag": "dns-out"
+    },
+    {
+      "type": "urltest",
+      "tag": "auto",
+      "outbounds": [
+        "sb-reality"
+      ]
+    }
+  ],
+  "route": {
+    "rule_set": [
+      {
+        "type": "remote",
+        "url": "https://rules.example.net/x.srs"
+      }
+    ]
+  }
+}
