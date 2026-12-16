@@ -499,7 +499,7 @@ Input: the chain (a valid AUM path from Genesis to its head, `core/chain`), the 
 decided by the storage rule of `spec/proto/authority/README.md` §4.1 (decode, network, author
 signature under a key from any known AUM); everything below is evaluation and never removes an op
 from the set. Each op copy gets the status of the **first** failing check strictly in the order `0`, `1-2a`..`1-2f`,
-`3` (`unsupported_body` before `no_scope`), `4`, `5`, `6`, `7`, else `ok`; an op (`op_hash`) is
+`3` (`unsupported_body` before `no_scope`), `4`, `5`, `6`, `7`, `8`, else `ok`; an op (`op_hash`) is
 **valid** if one of its copies is `ok`. Invalid ops are stored, not applied; the status is recomputed
 whenever the inputs change.
 
