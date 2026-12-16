@@ -19,6 +19,26 @@ Entry format:
 
 ## Unreleased (v0-draft)
 
+### Resource layer: client and holder telemetry endpoint (proposed, draft)
+- Suites: none yet (reference vectors for `authority/telemetry` are deferred to a separate commit
+  after ADR-0032 is accepted).
+- Compatibility: **additive** to released suites (new draft endpoint and state records; no existing
+  suite or encoding changed).
+- Defined by: `spec/proto/authority/README.md` §2.3, §6.1–§6.3, §10; `spec/extsub/README.md` §1,
+  §4.5; `docs/adr/0032-external-subscriptions.md` §11, §14; `docs/adr/0033-policy-groups-quotas.md`
+  §4.2.
+  Adds canonical CBOR `SubmitTelemetry` (`POST /v1/telemetry`, `Version = 1`) with `device`
+  (`bundle_token`) and `node` (mTLS `Node.sign_key`) authentication; per-path/resource quality
+  samples (RTT p50/p95, loss ppm / success class / failure classes, momentary throughput buckets,
+  monitoring tier/profile), per-seat/resource traffic volume (`UpBytes`, `DownBytes`, `ProbeBytes`,
+  `DemandBps`), and `OwnDegraded`; strict privacy (no destinations, in-memory IP→cohort
+  `(country, ASN)` lookup, 60 s timestamp coarsening, k-anonymity `>= 5` devices); replay
+  protection (`Seq` + aligned `IntervalStart`/`IntervalEnd`), size caps (32 KiB req / 4 KiB resp),
+  rate limits; untrusted client aggregation into `tele/<id>/<cohort>` (`TeleCohort`, MAD-filtered
+  median, device weight `<= 1/5`) and `usage/res/<id>/<period>/...` (`SeatUsage`,
+  `DirectUsageAttribution` with 0.8 threshold over 3 windows); and retention (14 d raw / 180 d
+  aggregates).
+
 ### Resource layer: owner decisions of 2026-12-16 (proposed, draft)
 - Suites: none yet (same deferral as the entry below).
 - Compatibility: **additive** to released suites; changes the unreleased draft below:

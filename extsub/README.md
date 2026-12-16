@@ -25,7 +25,7 @@ Periodic refreshes and counters never enter the Config Log (`docs/CONTROL_PLANE.
 | Config Log (`spec/oplog`) | `8 SeatLease` | admin, hosted admin service key, or `allocator_node` (`res:lease`) | sticky binding `(resource, seat_idx, lease_epoch)` to one holder (device slot or gateway node), beneficiary, state, cooldown, sealed synthetic profile |
 | Config Log (`spec/oplog`) | `9 Group`, `10 ResourcePolicy`, `11 QuotaPool` | admin (`users:write`, `res:policy`) | groups, access and lending policy, quota pools (ADR-0033) |
 | State Gossip (`CONTROL_PLANE` §6) | `res/<id>/snap` | fetcher authority or admin | encrypted `ExternalSubSnapshot` (§4.3) |
-| State Gossip | `pace/<id>`, `usage/res/<id>/<period>/<seat>`, `mon/<id>/<seat>`, `seat/<id>/<seat>`, `tele/<id>/<cohort>` | authorities, gateways, holders | pacing state, trusted usage, monitoring state, telemetry aggregates (§4.5) |
+| State Gossip | `pace/<id>`, `usage/res/<id>/<period>/<seat>`, `usage/res/<id>/<period>/attr`, `mon/<id>/<seat>`, `seat/<id>/<seat>`, `tele/<id>/<cohort>` | authorities, gateways, holders | pacing state, trusted/attributed usage, monitoring state, drain confirmations, telemetry aggregates (§4.5, `spec/proto/authority/README.md` §10.6) |
 | `NetworkBundle` (`spec/bundle`) | `16 NodeExtCreds` (node) / `12 DeviceCreds` (device) | authority issuer key / owner (`bundle:issue`) | per-seat credentials sealed solely to the holder |
 
 `<id>` is the lowercase hex of the 16-byte `resource_id`; `<seat>` is the decimal `seat_idx`;
@@ -273,9 +273,12 @@ type SeatDrain struct {
 }
 ```
 
-`tele/<id>/<cohort>` aggregates (median over ≥ 5 devices, ADR-0032 §14) use the fields of
-`MonState` 4–7 plus a device count; `<cohort>` is `CC/AS<n>/<network_type>`. Their exact schema and
-the client report (`POST /v1/telemetry`) are specified with the authority API in a later draft.
+`tele/<id>/<cohort>` (`TeleCohort`, published when `DeviceCount >= 5`, ADR-0032 §14) and
+`usage/res/<id>/<period>/attr` (`DirectUsageAttribution`) are produced by authorities from
+`POST /v1/telemetry` reports and provider deltas; `<cohort>` is `CC/AS<n>` or
+`CC/AS<n>/<network_type>`. Their canonical CBOR schemas, aggregation, privacy, and retention rules
+are defined in `spec/proto/authority/README.md` §10 (`v0-draft`, proposed ADR-0032; vectors
+pending).
 
 ## 5. Parser contract
 

@@ -2,6 +2,8 @@
 
 > **Status: v0-draft** (2026-12-15). Contract C2 / authority HTTP API (`docs/ARCHITECTURE.md` §3). Until the volunteer migration milestone this format may change without a new ADR, following the v0-draft rules (`spec/CHANGELOG.md`): vectors regenerated in a separate commit, an entry in `spec/CHANGELOG.md`, and a clarification here. When text and vectors disagree, the vectors win and the text is fixed.
 >
+> **Draft addition (§10):** `SubmitTelemetry` (`POST /v1/telemetry`) is **draft** (`v0-draft`, part of proposed [ADR-0032](../../../docs/adr/0032-external-subscriptions.md)), with no reference vectors yet.
+>
 > Defined by: [ADR-0031](../../../docs/adr/0031-authority-sync-v1.md), [ADR-0003](../../../docs/adr/0003-control-plane-crdt.md), [ADR-0004](../../../docs/adr/0004-secrets-and-credentials.md), [ADR-0016](../../../docs/adr/0016-canonical-cbor-rules.md), [ADR-0017](../../../docs/adr/0017-key-admission-and-signature-free-identity.md), [ADR-0021](../../../docs/adr/0021-aum-wire-format.md), [ADR-0027](../../../docs/adr/0027-control-plane-order-and-bundle.md), `spec/oplog/README.md`, `spec/bundle/README.md`, `docs/CONTROL_PLANE.md` §3–5, §8–9.
 > Vectors: `spec/vectors/authority/`. Implementation: `core/sync`, `core/cmd/meshctl`, `server/` (`meshd`), `client/` (`meshvpn`).
 
@@ -64,6 +66,7 @@ Five caller classes exist; native control-plane endpoints authenticate callers a
 | `GetBundle` | `POST /v1/bundle` | **node** (own `node_id` only), **device** (own `device_id` via `bundle_token`), **admin** (any audience) | Reject cross-node/cross-device requests with `403 forbidden` |
 | `GetSubscription` | `GET /v1/sub/{token}` | **anonymous-with-token** (`sub_token`) | Also accepts `GET /v1/sub` with `Authorization: Bearer <token>` |
 | `Health` | `GET /v1/health` | Unauthenticated (or any authenticated caller) | Anonymous callers get only `{Version, OK}`; authenticated callers (admin, peer authority, node mTLS) also get `network_id`, `authority_id`, `time_hlc`, `chain_head`, `ops_digest`, protocol range (§4.6) |
+| `SubmitTelemetry` *(proposed, ADR-0032)* | `POST /v1/telemetry` | **device** (`bundle_token`), **node** (mTLS `Node.sign_key`) | Canonical CBOR quality & traffic report (§10); `SenderID` must match authenticated identity |
 
 Note on `GetBundle` for devices: because `Device` in `spec/oplog/README.md` §5 holds only an X25519 `box_key` (no Ed25519 key) and `UserToken` is post-MVP (ADR-0027), `device` authenticates with a `sub_secret[g]`-derived `bundle_token` so unauthenticated callers cannot enumerate `device_id`s or scrape `ClientView.Entries` IP addresses. How the device obtains and refreshes the token: §5.4.
 
@@ -489,6 +492,8 @@ Self-contained bootstrap artifact handed out-of-band to a native client (`meshvp
 | Max `GetBundle` request body | 4 KiB | — |
 | Max `GetBundle` response body | 8 MiB | Accommodates `NetworkBundle` up to 8 MiB |
 | Max `GetSubscription` response body | 1 MiB | — |
+| Max `SubmitTelemetry` request body *(proposed)* | 32 KiB | `Paths` ≤ 64 items, `Usage` ≤ 128 items (§10.4) |
+| Max `SubmitTelemetry` response body *(proposed)* | 4 KiB | — |
 | TLS handshake / header read timeout | 10 s / 5 s | — |
 | Request timeout (`SubmitOp`/`SyncDigest`/`Health`) | 15 s | `SyncOps` / `GetBundle` / `GetSubscription`: 30 s |
 
@@ -501,6 +506,7 @@ Self-contained bootstrap artifact handed out-of-band to a native client (`meshvp
 | `GetBundle` | 30 req/min (burst 5) | `Audience` (`node_id` or `device_id`) |
 | `GetSubscription` | 30 req/min (burst 5) per token; 120 req/min per source IP | `sub_token` + source IP |
 | `Health` | 60 req/min (burst 15) | source IP |
+| `SubmitTelemetry` *(proposed)* | 12 req/h (burst 3) for device; 60 req/h (burst 10) for node | `device_id` / `node_id` (plus in-memory IP guard, §10.4) |
 
 Exceeding a rate limit returns `HTTP 429 Too Many Requests` with `Retry-After` header and `ErrorResponse{Code: "rate_limited"}`.
 
@@ -512,9 +518,10 @@ Exceeding a rate limit returns `HTTP 429 Too Many Requests` with `Retry-After` h
 | `401` | `unauthorized` | Missing or invalid mTLS certificate or bearer token |
 | `403` | `forbidden` | Valid identity lacks endpoint/audience permission, or node/device/key is revoked |
 | `404` | `not_found` | Unknown subscription token, unknown audience, or unknown path |
+| `409` | `stale_seq`, `replay`, `overlapping_interval` (returned as `SubmitTelemetryResponse`) | Monotonic sequence or interval replay check failed (§10.4) |
 | `413` | `payload_too_large` | Request body exceeds endpoint limit |
 | `415` | `unsupported_media_type` | `Content-Type` is not `application/cbor` on CBOR POST endpoints |
-| `422` | `rejected` (returned as `SubmitOpResponse` on `SubmitOp`) | Signed `Op` or `AUM` failed semantic validation |
+| `422` | `rejected` (returned as `SubmitOpResponse` on `SubmitOp`; `bad_interval` / `clock_skew` as `SubmitTelemetryResponse` on `SubmitTelemetry`) | Signed `Op`, `AUM`, or telemetry interval failed semantic validation |
 | `429` | `rate_limited` | Rate limit exceeded |
 | `503` | `unavailable` | Authority starting up, shutting down, or store unavailable |
 
@@ -586,3 +593,161 @@ python3 -I spec/vectors/authority/gen_reference.py          # rewrite spec/vecto
 python3 -I spec/vectors/authority/gen_reference.py --check  # exit 1 if any file differs
 python3 -I spec/vectors/authority/read_reference.py         # exit 1 if any case does not re-verify
 ```
+
+---
+
+## 10. Client and Holder Telemetry (`POST /v1/telemetry`, proposed, draft)
+
+> **Status: draft (`v0-draft`, proposed).** Part of [ADR-0032](../../../docs/adr/0032-external-subscriptions.md) (§11, §14) and [ADR-0033](../../../docs/adr/0033-policy-groups-quotas.md) (§4.2). No test vectors exist yet; `authority/telemetry` vectors will be added in a separate commit after ADR-0032 is accepted.
+
+### 10.1. Scope
+
+`SubmitTelemetry` (`POST /v1/telemetry`) receives privacy-minimized, per-interval path/resource quality and seat traffic-volume reports from:
+
+- native client devices (`meshvpn`) over server-authenticated TLS 1.3;
+- gateway / holder nodes (`meshd`) over Ed25519 mTLS.
+
+Before the native client MVP, the `meshmon` tester collector uses the same report format (ADR-0032 §14). All requests and responses use `Content-Type: application/cbor` (`Accept: application/cbor`) and canonical CBOR per [ADR-0016](../../../docs/adr/0016-canonical-cbor-rules.md) and §3.
+
+### 10.2. Authentication and authorization
+
+| Caller | Credential | Verified against | Constraints |
+|---|---|---|---|
+| **device** (`SenderKind = 1`) | `Authorization: Bearer <bundle_token>` (§5.4) | `sub_secret[g]` (accepting `g`, and `g - 1` during `g_grace`); `Device` unrevoked and parent `User.status == active (1)` | `SenderID` (`1..32` B) MUST equal the token's `device_id`, else `403 forbidden` |
+| **node** (`SenderKind = 2`) | Ed25519 mTLS client cert (`Node.sign_key`, §2.3) | Non-revoked `Node` entity in current oplog state | `SenderID` (`32` B) MUST equal the mTLS `node_id`, else `403 forbidden` |
+
+Missing or expired/unknown tokens return `401 unauthorized`; revoking a `Device` or suspending its `User` terminates telemetry acceptance immediately (`401`/`403`).
+
+### 10.3. Schemas
+
+```go
+type SubmitTelemetryRequest struct {
+    Version       uint8                // 1, req: always 1
+    NetworkID     []byte               // 2, req: 32 bytes
+    SenderKind    uint8                // 3, req: 1 device | 2 node
+    SenderID      []byte               // 4, req: device_id (1..32 B) or node_id (32 B)
+    Seq           uint64               // 5, req: 1..2^63-1, strictly monotonic per (SenderKind, SenderID)
+    IntervalStart uint64               // 6, req: Unix seconds, IntervalStart % 60 == 0
+    IntervalEnd   uint64               // 7, req: Unix seconds, IntervalEnd % 60 == 0, > IntervalStart
+    OwnDegraded   bool                 // 8, opt: true when sender's own paths are suspect/failed or no_path
+    Paths         []PathQualitySample  // 9, opt: <= 64 items, sorted by (TargetKind, TargetID, SeatIdx)
+    Usage         []SeatTrafficSample  // 10, opt: <= 128 items, sorted by (ResourceID, SeatIdx, Consumer)
+}
+
+type PathQualitySample struct {
+    TargetKind        uint8                // 1, req: 1 resource_seat | 2 native_path
+    TargetID          []byte               // 2, req: 16 B resource_id (holders) or 1..32 B LogicalNode.Ref / provider_domain_id
+    SeatIdx           uint16               // 3, opt: 0..65534; allowed iff TargetKind == 1 and sender holds the seat
+    Tier              uint8                // 4, req: 1 T0 | 2 T1 | 3 T2 (monitoring tier, ADR-0032 §11)
+    Profile           uint8                // 5, opt: 1 standard (default when omitted) | 2 frugal (ADR-0032 §11)
+    RTTp50Ms          uint32               // 6, opt: median RTT in milliseconds
+    RTTp95Ms          uint32               // 7, opt: 95th-percentile RTT in milliseconds (>= RTTp50Ms when both set)
+    LossPPM           uint32               // 8, opt: 0..1_000_000, loss/failure ratio in ppm
+    SuccessClass      uint8                // 9, opt: 1 ok | 2 partial | 3 degraded | 4 failed
+    SuccessCount      uint32               // 10, opt: successful connections and probes in interval
+    Failures          []FailureClassCount  // 11, opt: <= 16 items, failure counts by class, sorted by Class
+    ThroughputBuckets []ThroughputBucket   // 12, opt: <= 8 items, momentary goodput histogram, sorted by Bucket
+}
+
+type FailureClassCount struct {
+    Class uint8   // 1, req: 1 timeout | 2 rst | 3 ip_block | 4 sni_block | 5 fp_block
+                  //         | 6 volume_freeze | 7 udp_blackhole | 8 throttle | 9 auth_failed | 10 other
+    Count uint32  // 2, req: >= 1
+}
+
+type ThroughputBucket struct { // instantaneous live-flow or probe goodput histogram (kbps, no floats)
+    Bucket uint8   // 1, req: 0 (< 128) | 1 (128..511) | 2 (512..2047) | 3 (2048..10239)
+                   //         | 4 (10240..51199) | 5 (51200..199999) | 6 (>= 200000) kbps
+    Count  uint32  // 2, req: >= 1, number of momentary samples in this bucket
+}
+
+type SeatTrafficSample struct {
+    ResourceID []byte  // 1, req: 16-byte resource_id (or 1..32 B LogicalNode.Ref / provider_domain_id if SeatIdx omitted)
+    SeatIdx    uint16  // 2, opt: 0..65534; present when reporting for a held seat
+    Consumer   []byte  // 3, opt: 1..32 B (omitted for direct device; uid_N 16 B or node_id 32 B for gateway breakdown)
+    UpBytes    uint64  // 4, req: bytes uploaded in [IntervalStart, IntervalEnd)
+    DownBytes  uint64  // 5, req: bytes downloaded in [IntervalStart, IntervalEnd)
+    ProbeBytes uint64  // 6, opt: monitoring probe bytes included in UpBytes + DownBytes (<= UpBytes + DownBytes)
+    DemandBps  uint64  // 7, opt: EWMA offered rate before shaping in bytes/s (input to core/quota.Pace, ADR-0033 §4.2)
+}
+
+type SubmitTelemetryResponse struct {
+    Version          uint8   // 1, req: always 1
+    Status           uint8   // 2, req: 1 accepted | 2 duplicate | 3 rejected
+    AcceptedSeq      uint64  // 3, req: highest accepted Seq for (SenderKind, SenderID) at this authority
+    ServerTime       uint64  // 4, req: authority current Unix seconds
+    NextMinIntervalS uint32  // 5, opt: server-advised minimum batch interval in seconds
+    Reason           string  // 6, opt: error code; req iff Status == 3, forbidden otherwise
+}
+```
+
+### 10.4. Replay protection, cadence, size caps, and rate limits
+
+1. **Interval and clock skew:** `IntervalStart` and `IntervalEnd` MUST be multiples of `60`, with `0 < IntervalEnd - IntervalStart <= 3600` and `|IntervalEnd - authority_now| <= 600` s (`422`, `SubmitTelemetryResponse{Status: 3, Reason: "bad_interval" | "clock_skew"}`).
+2. **Replay protection (`Seq` + `Interval`):** Each authority retains `(last_seq, last_interval_end, last_req_hash)` per `(SenderKind, SenderID)` across the raw retention window (14 days):
+   - exact retry (`Seq == last_seq` and matching BLAKE2b-256 of the canonical request bytes) → HTTP `200`, `Status = 2` (`duplicate`);
+   - `Seq <= last_seq` with a different payload → HTTP `409`, `Status = 3`, `Reason = "stale_seq"` (or `"replay"`);
+   - `IntervalStart < last_interval_end` → HTTP `409`, `Status = 3`, `Reason = "overlapping_interval"`.
+   - When failing over between live authorities, a sender keeps incrementing its local monotonic `Seq`, so the new authority sees `Seq > last_seq` without requiring synchronous cross-authority state.
+3. **Reporting cadence:** Clients batch reports every **900 s** (15 min) in `T0` and every **300 s** (5 min) in `T1`/`T2` (ADR-0032 §14).
+4. **Size caps:** Request body ≤ **32 KiB** (`413 payload_too_large`), `Paths` ≤ `64`, `Usage` ≤ `128`; response body ≤ **4 KiB**; request timeout `15 s`.
+5. **Rate limits:** Default token buckets: **12 req/h** (burst `3`) per `device_id`; **60 req/h** (burst `10`) per `node_id`; plus an in-memory per-source-IP DDoS guard (`120 req/min`, burst `20`) with zero IP persistence. Excess returns `HTTP 429` (`Retry-After` + `ErrorResponse{Code: "rate_limited"}`).
+
+### 10.5. Privacy invariants
+
+- **No destinations:** Reports NEVER carry destination IPs, domain names, `eTLD+1` baselines (`CLIENT.md` §5.7), URLs, SNIs, or DNS queries.
+- **No hardware identifiers:** Reports NEVER carry MAC addresses, hostnames, interface names, Wi-Fi SSIDs, or BSSIDs.
+- **No client IP stored:** Authorities derive a coarse cohort `(country, ASN)` (optionally with `network_type` when known, written `CC/AS<n>` or `CC/AS<n>/<network_type>`) **server-side in memory** from the TLS peer IP via an offline IP→ASN database (`ROUTING.md` §7) and discard the peer IP immediately. Reverse proxies / CDNs in front of an authority MUST disable access-log IP retention.
+- **Coarsened time and k-anonymity:** Timestamps are rounded to 60 s boundaries. Cohort quality aggregates require **≥ 5 distinct devices** (`DeviceCount >= 5`); smaller cohorts roll up (`CC/AS<n>/<network_type> → CC/AS<n> → CC → global`) and are never exposed below threshold.
+
+### 10.6. Trust model, `StateRecord` aggregation, and retention
+
+Client reports (`SenderKind = 1`) are **untrusted** (ADR-0032 §14):
+
+1. **Trusted accounting wins:** Gateway node (`SenderKind = 2`) counters and provider counters (`ExternalSubSnapshot.QuotaUpload + QuotaDownload`) are authoritative. Client byte reports never overwrite gateway counters and in `direct` delivery only **split** the provider delta among active seats.
+2. **Median quality with bounded weight:** Cohort quality is aggregated per `(resource_id, cohort)` only when `DeviceCount >= 5`, capping each `device_id` to at most one vote per window (weight `≤ 1/5`) and removing outliers via MAD (Median Absolute Deviation) before taking the median.
+3. **Hint isolation:** One user's reports affect only that user's own hints (such as `OwnDegraded` for reclaiming a lent `direct` seat), never another user's routing view.
+4. **Revocation:** Revoking `Device` or suspending `User` ends telemetry acceptance immediately (§10.2).
+
+Authorities materialize accepted reports into State Gossip `StateRecord`s (`spec/extsub/README.md` §4.5, `<id>` = lowercase hex of 16-byte `resource_id`, `<period>` = decimal Unix second of period start):
+
+- **`tele/<id>/<cohort>` (`TeleCohort`):** Published when `DeviceCount >= 5` in the aggregation window. Uses the quality fields of `MonState` 4–7 plus `DeviceCount`, `OwnDegraded`, and `Failures`:
+
+```go
+type TeleCohort struct {
+    Version     uint8                // 1, req: always 1
+    ResourceID  []byte               // 2, req: 16 bytes
+    Cohort      string               // 3, req: "CC/AS<n>" or "CC/AS<n>/<network_type>"
+    WindowEnd   uint64               // 4, req: Unix seconds (WindowEnd % 60 == 0)
+    DeviceCount uint32               // 5, req: >= 5 distinct devices
+    RTTp50Ms    uint32               // 6, opt: MAD-filtered median RTT (ms)
+    RTTp95Ms    uint32               // 7, opt: MAD-filtered p95 RTT (ms)
+    SuccessPPM  uint32               // 8, opt: 0..1_000_000, median success ratio
+    Goodput     uint64               // 9, opt: median instantaneous goodput (bytes/s, derived from ThroughputBuckets)
+    OwnDegraded bool                 // 10, opt: true when cohort quorum indicates own paths degraded (ADR-0032 §7/§11)
+    Failures    []FailureClassCount  // 11, opt: aggregated failure classes, sorted by Class
+}
+```
+
+- **`usage/res/<id>/<period>/<seat>` (`SeatUsage`) and `usage/res/<id>/<period>/attr` (`DirectUsageAttribution`):**
+  - For **`gateway`** seats, the holding gateway node's `SeatUsage` (`spec/extsub/README.md` §4.5: `Up`, `Down`, `Probe`, `Consumers[]`, `LastActive`) is authoritative.
+  - For **`direct`** seats, over each 15-minute window, let `Δ_provider` be the non-negative delta of `(QuotaUpload + QuotaDownload)` from `ExternalSubSnapshot` (`res/<id>/snap`), `C_s = UpBytes + DownBytes` reported by active seat `s`'s holder, and `Σ_client = Σ_s C_s`:
+    - when `Σ_client >= 0.8 × Δ_provider` (or `Δ_provider == 0`), each active seat `s` receives attributed bytes `floor(Δ_provider × C_s / Σ_client)` (with remainder distributed deterministically by `seat_idx asc`) in `usage/res/<id>/<period>/<seat>` (`SeatUsage`), and `ShortfallStreak` resets to `0`;
+    - when `Σ_client < 0.8 × Δ_provider` for **≥ 3 consecutive windows** (`ShortfallStreak >= 3`), the authority sets `Unreliable = true` (`attribution_unreliable`), raises an operator alert, and splits `Δ_provider` equally across the `N_active` active seats (`Δ_provider / N_active`).
+  - `core/quota.Pace` (`pace/<id>`, ADR-0033 §4.2) consumes `U = max(provider_used, Σ trusted gateway counters + attributed direct usage)` and per-consumer `DemandBps`.
+
+```go
+// usage/res/<id>/<period>/attr — written by authorities for direct resources.
+type DirectUsageAttribution struct {
+    Version         uint8   // 1, req: always 1
+    ResourceID      []byte  // 2, req: 16 bytes
+    PeriodStart     uint64  // 3, req: Unix seconds
+    WindowEnd       uint64  // 4, req: Unix seconds
+    ProviderDelta   uint64  // 5, req: delta of provider (upload + download) in window, bytes
+    ClientSum       uint64  // 6, req: sum of client-reported (UpBytes + DownBytes) in window, bytes
+    ShortfallStreak uint16  // 7, req: consecutive windows with ClientSum < 0.8 * ProviderDelta
+    Unreliable      bool    // 8, opt: true iff ShortfallStreak >= 3 (attribution_unreliable)
+}
+```
+
+**Retention (ADR-0032 §14):** Raw accepted reports (and per-sender replay state / device hints) are retained for **14 days** and then purged; anonymized cohort aggregates (`tele/<id>/<cohort>`) and period usage summaries (`usage/res/<id>/<period>/...`) are retained for **180 days** and then purged.
