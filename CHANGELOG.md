@@ -19,6 +19,15 @@ Entry format:
 
 ## Unreleased (v0-draft)
 
+### External subscriptions: endpoint mapping, `dedup_key` and `cred_hash` (#8)
+- Suites: `extsub/parse/dedup` (new, separate commit).
+- Compatibility: **additive**; defines what the draft left open (no existing suite changes).
+- Defined by: `spec/extsub/README.md` §4.3. Maps a normalized parser endpoint to
+  `ExternalEndpoint` (`Creds` keys `uuid`, `password`, `method`, `private_key`, `public_key`,
+  `psk`, `obfs_password`; `Transport` keys are dotted normalized-JSON paths, `extra` dropped),
+  pins the `dedup_key` inputs (`path_or_sid` = path, else gRPC service name, else Reality short
+  id) and `cred_hash = BLAKE2b-256(L("ext-cred") ‖ sorted lp(key) ‖ lp(value))`.
+
 ### External subscription parser fixtures
 - Suites: `extsub/parse/payloads`, `extsub/parse/headers`, `extsub/parse/source_url` (new, with
   input files under `vectors/extsub/parse/inputs/`).
