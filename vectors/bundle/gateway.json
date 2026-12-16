@@ -1,0 +1,110 @@
+{
+  "suite": "bundle/gateway",
+  "version": 1,
+  "spec": "spec/bundle/README.md; ADR-0016, ADR-0020, ADR-0021, ADR-0027, ADR-0030, ADR-0032",
+  "generator": "spec/vectors/bundle/gen_reference.py",
+  "description": "Gateway logical exits (spec/bundle/README.md §4.2.3, ADR-0032 §6). kind derive: from (resource_id, seat_idx) ext_ref, ext_inbound, ext_path = BLAKE2b-256(L(name) || lp(resource_id) || u64(seat_idx))[0:16] with names ext-exit, ext-exit-in, ext-exit-path; ext_addr = 0xfd || BLAKE2b-256(L(\"ext-exit-addr\") || ...)[0:15]; ext_port 1080; outbound_tag = \"ext-\" || hex(ext_ref) (NodeExtOutbound field 6). kind records: canonical CBOR of the LogicalNode and the CandidatePath a device gets for a delivered seat held by gateway_ref (standing 1 = field 8 omitted; exit_trust absent = field 9 omitted).",
+  "cases": [
+    {
+      "name": "derive-seat-0",
+      "comment": "README §4.2.3 derivations of seat 0",
+      "input": {
+        "kind": "derive",
+        "resource_id": "e6f91cfa6aabe60914526a648e844359",
+        "seat_idx": 0
+      },
+      "expect": {
+        "ext_ref": "de9c47fcbee756be7be9cca95b816119",
+        "ext_inbound": "02390c163c0c9894071cd8179c716141",
+        "ext_path": "e07ca42305ca3b670a4e3bd18047c14a",
+        "ext_addr": "fdb07774f94bc5506d549757ab1bc727",
+        "ext_port": 1080,
+        "outbound_tag": "ext-de9c47fcbee756be7be9cca95b816119"
+      }
+    },
+    {
+      "name": "derive-seat-1",
+      "comment": "README §4.2.3 derivations of seat 1",
+      "input": {
+        "kind": "derive",
+        "resource_id": "e6f91cfa6aabe60914526a648e844359",
+        "seat_idx": 1
+      },
+      "expect": {
+        "ext_ref": "6e4e7ae92dfedc5726e616b2cb0a6703",
+        "ext_inbound": "a03a178a82b104f048490223aaae74a3",
+        "ext_path": "152fe86883e26830b493e186548be631",
+        "ext_addr": "fd4b1b5975e84d6740e36950526be800",
+        "ext_port": 1080,
+        "outbound_tag": "ext-6e4e7ae92dfedc5726e616b2cb0a6703"
+      }
+    },
+    {
+      "name": "derive-seat-65534",
+      "comment": "README §4.2.3 derivations of seat 65534",
+      "input": {
+        "kind": "derive",
+        "resource_id": "e6f91cfa6aabe60914526a648e844359",
+        "seat_idx": 65534
+      },
+      "expect": {
+        "ext_ref": "6c1ffca1760404b73795f66019ba55d6",
+        "ext_inbound": "e3e672097aa1725e489fd4df6e2375a7",
+        "ext_path": "6f7d1d407065caf77e13c049f72e25fd",
+        "ext_addr": "fd673bb851d34cd7832e4289e474541c",
+        "ext_port": 1080,
+        "outbound_tag": "ext-6c1ffca1760404b73795f66019ba55d6"
+      }
+    },
+    {
+      "name": "derive-other-resource-seat-0",
+      "comment": "README §4.2.3 derivations of seat 0",
+      "input": {
+        "kind": "derive",
+        "resource_id": "3f8b87d19cbea312edd8431887c4b666",
+        "seat_idx": 0
+      },
+      "expect": {
+        "ext_ref": "06a07bb3ee67b22cf7cbb6c70b838783",
+        "ext_inbound": "10149675c648be947d2107ed8386f71f",
+        "ext_path": "970fdb04081650d8d98373aae6665907",
+        "ext_addr": "fdb5f422ecdcf61b81d0a70511cd22ba",
+        "ext_port": 1080,
+        "outbound_tag": "ext-06a07bb3ee67b22cf7cbb6c70b838783"
+      }
+    },
+    {
+      "name": "records-reserve",
+      "comment": "README §4.2.3 item 2: seat whose beneficiary is the device's user: standing 2, exit_trust 80",
+      "input": {
+        "kind": "records",
+        "gateway_ref": "7335",
+        "resource_id": "e6f91cfa6aabe60914526a648e844359",
+        "seat_idx": 1,
+        "provider_domain_id": "b3d74f4bd6dbda586d11c7693e99490a",
+        "standing": 2,
+        "exit_trust": 80
+      },
+      "expect": {
+        "logical_node": "a701506e4e7ae92dfedc5726e616b2cb0a67030250fd4b1b5975e84d6740e36950526be8000381a30150a03a178a82b104f048490223aaae74a30219043803a10165736f636b7305050750b3d74f4bd6dbda586d11c7693e99490a0802091850",
+        "candidate_path": "a40150152fe86883e26830b493e186548be6310242733503506e4e7ae92dfedc5726e616b2cb0a67030481506e4e7ae92dfedc5726e616b2cb0a6703"
+      }
+    },
+    {
+      "name": "records-normal",
+      "comment": "README §4.2.3 item 2: seat of another user: standing omitted, exit_trust unset (resource field 33 absent); provider_domain_id from the resource id (no provider label)",
+      "input": {
+        "kind": "records",
+        "gateway_ref": "7334",
+        "resource_id": "3f8b87d19cbea312edd8431887c4b666",
+        "seat_idx": 65534,
+        "provider_domain_id": "f2f34968264b7cff1feaad7b9a9f2fa4",
+        "standing": 1
+      },
+      "expect": {
+        "logical_node": "a50150277b07c3b02b7fcad74ecc358f4527ab0250fd6f9501f5674852919e375dc94f0ffa0381a30150fedf0709f49375f70a8fb9dba73a8c9e0219043803a10165736f636b7305050750f2f34968264b7cff1feaad7b9a9f2fa4",
+        "candidate_path": "a40150eedd03d52ccd36b4b8c0dad79b079aa0024273340350277b07c3b02b7fcad74ecc358f4527ab048150277b07c3b02b7fcad74ecc358f4527ab"
+      }
+    }
+  ]
+}

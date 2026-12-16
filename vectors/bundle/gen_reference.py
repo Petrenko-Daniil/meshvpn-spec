@@ -6,12 +6,13 @@ Writes (next to this script):
 - verify.json     signed bundles + recipient context -> result of spec §6 (code or ok)
 - clientview.json standalone views / ViewFixtures -> §6.1 checks and §7 effective view
 - project.json    network model -> ClientView by the §9 projection rule (both projection variants)
+- gateway.json    gateway logical exits (§4.2.3): seat derivations and the projected records
 
 Independent of any Go implementation (AGENTS.md section 4): Python standard library only.
 Primitives are reused from sibling generators that self-test them on RFC vectors:
 canonical CBOR checks (cbor/), Ed25519 with ZIP 215 and the AUM chain model (chain/),
-X25519 + XChaCha20-Poly1305 sealed box v2 (sealedbox/). The bundle model below follows
-spec/bundle/README.md §6 check by check, so every code is the first failing check.
+X25519 + XChaCha20-Poly1305 sealed box v2 (sealedbox/), NodeExtOutbound (extsub/). The bundle
+model below follows spec/bundle/README.md §6 check by check, so every code is the first failing check.
 read_reference.py re-verifies every case from the bytes with separately written code.
 
 Deterministic: fixed public seeds, fixed times, no randomness, no clock.
@@ -42,6 +43,7 @@ def _load(name, rel):
 CB = _load("bundle_cbor_ref", "../cbor/gen_reference.py")
 CH = _load("bundle_chain_ref", "../chain/gen_reference.py")
 SB = _load("bundle_sealedbox_ref", "../sealedbox/gen_reference.py")
+EX = _load("bundle_extsub_ref", "../extsub/gen_reference.py")  # NodeExtOutbound (spec/extsub §4.4)
 
 enc, dec, blake, label, lp, u64 = CH.enc, CH.dec, CH.blake, CH.label, CH.lp, CH.u64
 
@@ -65,8 +67,11 @@ SCHEMAS = {
                       11: ("view", "ClientView", False), 12: ("device_creds", "bytes", False),
                       13: ("mirrors", ["text"], False), 14: ("node_keys", ["NodeKeyBox"], False),
                       15: ("node_slots", "NodeSlots", False),
+                      16: ("node_ext_creds", ["NodeExtCredBox"], False),
                       23: ("signatures", "sigs", True)},
     "NodeKeyBox": {1: ("generation", "u64", True), 2: ("box", "bytes", True)},
+    "NodeExtCredBox": {1: ("resource_id", "bytes", True), 2: ("seat_idx", "u16", True),
+                       3: ("box", "bytes", True)},
     "NodeSlots": {1: ("secret_gen", "u64", True), 2: ("g_rotated_at", "u64", False),
                   3: ("g_grace", "u64", False), 4: ("slots", ["NodeSlot"], True)},
     "NodeSlot": {1: ("uid", "bytes", True), 2: ("slot", "u64", True), 3: ("cred_gen", "u64", True),
@@ -87,7 +92,9 @@ SCHEMAS = {
                    6: ("transport", "Transport", True), 7: ("not_after", "u64", False)},
     "LogicalNode": {1: ("ref", "bytes", True), 2: ("overlay", "bytes", True),
                     3: ("inbounds", ["OverlayInbound"], False), 4: ("region", "text", False),
-                    5: ("caps", "u64", False), 6: ("tags", ["text"], False)},
+                    5: ("caps", "u64", False), 6: ("tags", ["text"], False),
+                    7: ("provider", "bytes", False), 8: ("standing", "u8", False),
+                    9: ("exit_trust", "u8", False)},
     "OverlayInbound": {1: ("ref", "bytes", True), 2: ("port", "u16", True),
                        3: ("transport", "Transport", True)},
     "Transport": {1: ("protocol", "text", True), 2: ("params", "params", False)},
@@ -236,6 +243,10 @@ def static_checks(recs, top):
             raise Fail("bad_length")
         if name == "LogicalNode" and len(m[2]) not in (4, 16):
             raise Fail("bad_length")
+        if name == "LogicalNode" and 7 in m and not 1 <= len(m[7]) <= 32:
+            raise Fail("bad_length")
+        if name == "NodeExtCredBox" and len(m[1]) != 16:
+            raise Fail("bad_length")
         if name == "NodeCred" and (not 1 <= len(m[1]) <= 32 or len(m.get(4, b"1234")) != 4 or
                                    len(m.get(5, b"0123456789abcdef")) != 16):
             raise Fail("bad_length")
@@ -274,10 +285,12 @@ def static_checks(recs, top):
             raise Fail("bad_value")
         if name == "ExitClass" and not m[2]:
             raise Fail("bad_value")
+        if name == "LogicalNode" and (m.get(8, 1) not in (1, 2) or m.get(9, 0) > 100):
+            raise Fail("bad_value")
     if top == "NetworkBundle":
         b = recs[0][1]
         kind = b[3][1]
-        if kind == 1 and (11 not in b or 12 not in b or 10 in b or 14 in b or 15 in b):
+        if kind == 1 and (11 not in b or 12 not in b or 10 in b or 14 in b or 15 in b or 16 in b):
             raise Fail("bad_fields")
         if kind == 2 and (11 in b or 12 in b):
             raise Fail("bad_fields")
@@ -439,6 +452,28 @@ def check_node_slots(ns, node_keys):
         raise Fail("bad_node_slots")
 
 
+def check_node_ext_creds(m, node_sk):
+    """README §6.5 (node audience, field 16): order, then per box open and decode."""
+    boxes = m[16]
+    if not ascending([(x[1], x[2]) for x in boxes]):
+        raise Fail("bad_order")
+    out = []
+    for x in boxes:
+        try:
+            pt = SB.sealedbox_open(node_sk, x[3], "node-ext-creds", m[2], m[3][2], m[4])
+        except Exception:
+            raise Fail("node_ext_creds_open_failed")
+        try:
+            o = EX.decode(pt, "NodeExtOutbound")
+        except EX.Fail:
+            raise Fail("bad_node_ext_creds")
+        if o[2] != x[1] or o[3] != x[2]:
+            raise Fail("bad_node_ext_creds")
+        out.append({"resource_id": x[1].hex(), "seat_idx": x[2], "plaintext": pt.hex(),
+                    "outbound": EX.describe("NodeExtOutbound", o)})
+    return out
+
+
 def verify(raw, ctx):
     """Returns the expect dict of a verify case."""
     try:
@@ -510,6 +545,9 @@ def verify(raw, ctx):
                 node_keys_out.append({"generation": nk[1], "key": kpt.hex()})
         if m[3][1] == NODE and 15 in m:
             check_node_slots(m[15], m.get(14))
+        ext_out = None
+        if m[3][1] == NODE and 16 in m:
+            ext_out = check_node_ext_creds(m, ctx["node_sk"])
         result = "ok"
         loc = ctx.get("local")
         if loc:
@@ -534,6 +572,8 @@ def verify(raw, ctx):
         out["effective"] = effective(m[11], ctx["now"], creds)
     if node_keys_out is not None:
         out["node_keys"] = node_keys_out
+    if ext_out is not None:
+        out["node_ext_creds"] = ext_out
     return out
 
 
@@ -821,6 +861,86 @@ def seal_knode(key_bytes, gen, network_id=None, node_id=NODE_ID, pk=None):
     return box
 
 
+# ---- gateway logical exits (README §4.2.3, §5.3, §6.5; ADR-0032) -----------------------
+
+EXT_PORT = 1080
+CAP_UDP, CAP_EXIT = 1, 4
+
+
+def ext_ids(resource_id, seat_idx):
+    """README §4.2.3: (ext_ref, ext_inbound, ext_path, ext_addr) of a gateway seat."""
+    tail = lp(resource_id) + u64(seat_idx)
+    ext_ref = blake(label("ext-exit") + tail)[:16]
+    ext_in = blake(label("ext-exit-in") + tail)[:16]
+    ext_path = blake(label("ext-exit-path") + tail)[:16]
+    ext_addr = b"\xfd" + blake(label("ext-exit-addr") + tail)[:15]
+    return ext_ref, ext_in, ext_path, ext_addr
+
+
+def outbound_tag(resource_id, seat_idx):
+    return "ext-" + ext_ids(resource_id, seat_idx)[0].hex()
+
+
+def gateway_records(gateway_ref, resource_id, seat_idx, provider, standing=1, exit_trust=None):
+    """README §4.2.3 item 2: the LogicalNode and CandidatePath a device gets for a delivered seat."""
+    ext_ref, ext_in, ext_path, ext_addr = ext_ids(resource_id, seat_idx)
+    node = {1: ext_ref, 2: ext_addr, 3: [{1: ext_in, 2: EXT_PORT, 3: {1: "socks"}}], 5: CAP_EXIT | CAP_UDP,
+            7: provider}
+    if standing == 2:
+        node[8] = 2
+    if exit_trust:
+        node[9] = exit_trust
+    path = {1: ext_path, 2: gateway_ref, 3: ext_ref, 4: [ext_ref]}
+    return node, path
+
+
+GW_RES_A = seed("gateway resource a")[:16]   # fake 16-byte Resource entity ids
+GW_RES_B = seed("gateway resource b")[:16]
+GW_PROVIDER_A = EX.provider_domain_id("acme-vpn.example", GW_RES_A)
+GW_PROVIDER_B = EX.provider_domain_id(None, GW_RES_B)
+GW_PROFILE = {1: 1, 2: "123e4567-e89b-42d3-a456-426614174000", 3: "v2rayN/7.12.7", 6: "server-gw"}
+
+
+def ext_outbound(resource_id, seat_idx, provider, lease_epoch=3, not_after=None, endpoints=None, **over):
+    """NodeExtOutbound (spec/extsub §4.4) the issuer seals for the gateway node."""
+    m = {1: 1, 2: resource_id, 3: seat_idx, 4: lease_epoch, 5: provider,
+         6: outbound_tag(resource_id, seat_idx),
+         7: EX.endpoints() if endpoints is None else endpoints,
+         8: not_after if not_after is not None else hlc(MS + 30 * DAY)}
+    for k, v in over.items():
+        f = int(k[1:])
+        if v is None:
+            m.pop(f, None)
+        else:
+            m[f] = v
+    return m
+
+
+def seal_ext(plaintext, seq, network_id=None, node_id=None, pk=None, tag=""):
+    esk = seed("esk node-ext-creds %d %s" % (seq, tag))
+    _, _, _, box = SB.sealedbox_seal(esk, pk or NODE_PK, "node-ext-creds", network_id or NETWORK_ID,
+                                     node_id or NODE_ID, seq, plaintext)
+    return box
+
+
+def ext_box(resource_id, seat_idx, plaintext=None, seq=7, **kw):
+    """NodeExtCredBox; plaintext defaults to the canonical NodeExtOutbound of the seat."""
+    if plaintext is None:
+        prov = GW_PROVIDER_A if resource_id == GW_RES_A else GW_PROVIDER_B
+        plaintext = enc(ext_outbound(resource_id, seat_idx, prov))
+    return {1: resource_id, 2: seat_idx,
+            3: seal_ext(plaintext, seq, tag="%s/%d" % (resource_id.hex(), seat_idx), **kw)}
+
+
+def ext_boxes(seq=7):
+    """Two boxes sorted by (ResourceID, SeatIdx)."""
+    return sorted([ext_box(GW_RES_A, 0, seq=seq),
+                   ext_box(GW_RES_B, 65534, plaintext=enc(ext_outbound(
+                       GW_RES_B, 65534, GW_PROVIDER_B, lease_epoch=11, endpoints=EX.endpoints()[:1],
+                       f9=GW_PROFILE)), seq=seq)],
+                  key=lambda x: (x[1], x[2]))
+
+
 UID_S1 = bytes.fromhex("00112233445566778899aabbccddeeff")  # fake uid_N values
 UID_S2 = bytes.fromhex("f0e1d2c3b4a5968778695a4b3c2d1e0f")
 T_ROT = 1765411200  # Unix seconds, 2025-12-11T00:00:00Z
@@ -844,6 +964,15 @@ def node_slots(secret_gen=1, slots=None, **top):
     return m
 
 
+def gateway_view(standing=2, exit_trust=80):
+    """Logical bucket-a view plus the gateway exit of seat (resource a, 1) held by entry node s5."""
+    v = project("logical", BUCKET_A, DEVICE_ID)
+    node, path = gateway_records(b"s5", GW_RES_A, 1, GW_PROVIDER_A, standing, exit_trust)
+    v[5] = sorted(v[5] + [node], key=lambda n: n[1])
+    v[6] = sorted(v.get(6, []) + [path], key=lambda p: p[1])
+    return v
+
+
 def placeholder_op(n):
     """Opaque stand-in for an Op record (the oplog encoding was not fixed when this suite was written)."""
     return enc({1: 1, 2: NETWORK_ID, 4: n, 9: {1: "placeholder op", 2: n}})
@@ -855,7 +984,7 @@ def sorted_ops(ops):
 
 def bundle(seq=7, view=None, creds=None, kind=DEVICE, aud=DEVICE_ID, chain=None, signers=("issuer",),
            created=None, not_after=None, ops=None, snapshots=None, mirrors=None, node_keys=None,
-           node_slots=None, extra=None, sealed=None, post=None):
+           node_slots=None, node_ext_creds=None, extra=None, sealed=None, post=None):
     chain = CHAIN if chain is None else chain
     m = {1: 1, 2: NETWORK_ID, 3: {1: kind, 2: aud}, 4: seq,
          5: created if created is not None else hlc(MS),
@@ -875,6 +1004,8 @@ def bundle(seq=7, view=None, creds=None, kind=DEVICE, aud=DEVICE_ID, chain=None,
         m[14] = node_keys
     if node_slots:
         m[15] = node_slots
+    if node_ext_creds:
+        m[16] = node_ext_creds
     if extra:
         m.update(extra)
     if post:
@@ -927,10 +1058,10 @@ def djs(t, v):
     return v
 
 
-def write(suite, description, cases):
+def write(suite, description, cases, spec=SPEC):
     names = [c["name"] for c in cases]
     assert len(set(names)) == len(names), suite
-    doc = {"suite": suite, "version": 1, "spec": SPEC, "generator": GEN, "description": description,
+    doc = {"suite": suite, "version": 1, "spec": spec, "generator": GEN, "description": description,
            "cases": cases}
     OUTPUTS[suite.split("/")[1] + ".json"] = json.dumps(doc, indent=2, ensure_ascii=False) + "\n"
 
@@ -1074,12 +1205,69 @@ def gen_encoding():
             slots=[{1: UID_S1, 2: 0, 3: 0, 6: 0, 11: []}]))), "non_canonical_record")
     bad("node-keys-empty", "NetworkBundle.node_keys written as [] instead of omitted", "NetworkBundle",
         enc(bundle(kind=NODE, aud=NODE_ID, post=lambda m: m.__setitem__(14, []))), "non_canonical_record")
+
+    # ADR-0032 gateway fields: NetworkBundle field 16, LogicalNode fields 7-9.
+    nbx = bundle(kind=NODE, aud=NODE_ID, ops=[placeholder_op(3)], node_ext_creds=ext_boxes())
+    signed_case("bundle-node-ext-creds", "gateway node bundle with NodeExtCreds (field 16): two NodeExtCredBox "
+                "sorted by (resource_id, seat_idx), each a node-ext-creds sealed box of a NodeExtOutbound",
+                "NetworkBundle", nbx, "bundle")
+    xpt = enc(ext_outbound(GW_RES_A, 0, GW_PROVIDER_A))
+    xbox = ext_box(GW_RES_A, 0)[3]
+    cases.append({"name": "node-ext-creds-box", "comment": "sealed box v2 with purpose node-ext-creds: "
+                  "recipient_id = node_id, generation = bundle seq, plaintext = canonical NodeExtOutbound "
+                  "(spec/extsub §4.4) of seat (resource a, 0); esk is a fixed test value",
+                  "input": {"record": "node-ext-creds-box", "network_id": NETWORK_ID.hex(), "node_id": NODE_ID.hex(),
+                            "seq": 7, "node_sk": NODE_SK.hex(), "box": xbox.hex()},
+                  "expect": {"aad": SB.sealedbox_aad("node-ext-creds", NETWORK_ID, NODE_ID, 7).hex(),
+                             "node_pk": NODE_PK.hex(), "plaintext": xpt.hex()}})
+    gv = gateway_view()
+    check_view(gv)
+    plain_case("clientview-gateway-exit", "logical view of bucket-a plus the gateway logical exit of seat "
+               "(resource a, 1) held by entry node s5 (README §4.2.3): LogicalNode with provider, standing 2 "
+               "(reserve), exit_trust 80 and a socks overlay inbound; CandidatePath s5 -> ext_ref",
+               "ClientView", gv)
+    gi = [i for i, n in enumerate(gv[5]) if 7 in n][0]
+
+    def gw_node(**over):
+        n = dict(gv[5][gi])
+        for k, val in over.items():
+            n[int(k[1:])] = val
+        nodes = list(gv[5])
+        nodes[gi] = n
+        return enc(with_(gv, {5: nodes}))
+    bad("logical-node-provider-empty", "LogicalNode.provider written as h'' (an empty optional field)",
+        "ClientView", gw_node(f7=b""), "non_canonical_record")
+    bad("logical-node-provider-33", "LogicalNode.provider of 33 bytes", "ClientView",
+        gw_node(f7=bytes(range(33))), "bad_length")
+    bad("logical-node-standing-zero", "LogicalNode.standing 0 written explicitly (an empty optional field)",
+        "ClientView", gw_node(f8=0), "non_canonical_record")
+    bad("logical-node-standing-3", "LogicalNode.standing 3 (only 1 normal, 2 reserve)", "ClientView",
+        gw_node(f8=3), "bad_value")
+    bad("logical-node-exit-trust-101", "LogicalNode.exit_trust above 100", "ClientView",
+        gw_node(f9=101), "bad_value")
+    bad("logical-node-length-before-value", "provider of 33 bytes and standing 3: all length checks run "
+        "before any value check (§6 step 1c before 1d)", "ClientView", gw_node(f7=bytes(33), f8=3), "bad_length")
+    bad("logical-node-standing-u8", "LogicalNode.standing 256 is a type error (uint8)", "ClientView",
+        gw_node(f8=256), "type")
+    for n in (15, 17):
+        bx = ext_boxes()
+        bx[0] = with_(bx[0], {1: GW_RES_A[:n] if n < 16 else GW_RES_A + b"\x00"})
+        bad("node-ext-cred-resource-id-%d" % n, "NodeExtCredBox.resource_id of %d bytes" % n, "NetworkBundle",
+            enc(bundle(kind=NODE, aud=NODE_ID, node_ext_creds=bx)), "bad_length")
+    bx = ext_boxes()
+    bx[0] = with_(bx[0], {2: 65536})
+    bad("node-ext-cred-seat-u16", "NodeExtCredBox.seat_idx 65536 is a type error (uint16)", "NetworkBundle",
+        enc(bundle(kind=NODE, aud=NODE_ID, node_ext_creds=bx)), "type")
+    bad("node-ext-creds-empty", "NetworkBundle.node_ext_creds written as [] instead of omitted", "NetworkBundle",
+        enc(bundle(kind=NODE, aud=NODE_ID, post=lambda m: m.__setitem__(16, []))), "non_canonical_record")
     write("bundle/encoding",
           "Canonical encoding of the bundle records (spec/bundle/README.md §2-5). input.record names the "
           "schema, input.cbor is the encoding. For signed records expect.unsigned is the encoding without "
           "field 23, hash = BLAKE2b-256(unsigned), sig_msg = L(label) || hash with label bundle or "
           "edge-snapshot. expect.decoded is a named JSON view (bytes as hex, unknown fields as raw CBOR "
-          "hex). record sealedbox: AAD and plaintext of a device-creds box (ADR-0020). expect.error: the "
+          "hex). record sealedbox: AAD and plaintext of a device-creds box (ADR-0020); records k-node-box and "
+          "node-ext-creds-box: the same for purposes k-node (generation = g) and node-ext-creds (generation = "
+          "bundle seq). expect.error: the "
           "first failing check of §6 step 1 (core/cbor codes, type, non_canonical_record, ...).", cases)
 
 
@@ -1361,13 +1549,77 @@ def gen_verify():
     fork = CHAIN + [sign_aum(aum(CH.NOOP, path[-1], 4), "root")]
     case("chain-diverged", "bundle head on another branch than the local head", bundle(seq=9, chain=fork),
          dctx(local={"seq": 8, "bundle_hash": blake(b"b8"), "chain": lpath}), "chain_diverged")
+
+    # ADR-0032 gateway credentials (§5.3, §6.5).
+    xb = ext_boxes()
+    case("valid-node-ext-creds", "gateway node bundle with NodeExtCreds opened by node_sk (purpose "
+         "node-ext-creds, generation = seq 7): seats (resource a, 0) and (resource b, 65534)",
+         bundle(kind=NODE, aud=NODE_ID, ops=[placeholder_op(1)], node_ext_creds=xb), nctx, "ok")
+    case("valid-node-ext-creds-full", "gateway node bundle with NodeKeys [0, 1], NodeSlots and NodeExtCreds "
+         "(checked in this order, §6 step 7c)",
+         bundle(kind=NODE, aud=NODE_ID, node_keys=nk01, node_slots=node_slots(), node_ext_creds=xb), nctx, "ok")
+    case("device-with-node-ext-creds", "gateway external credentials never go to a device audience",
+         bundle(node_ext_creds=xb), dctx(), "bad_fields")
+    case("node-ext-creds-unsorted", "NodeExtCreds not strictly ascending by (resource_id, seat_idx)",
+         bundle(kind=NODE, aud=NODE_ID, node_ext_creds=list(reversed(xb))), nctx, "bad_order")
+    a1 = ext_box(GW_RES_A, 1)
+    case("node-ext-creds-seat-order", "same resource, seat 1 before seat 0",
+         bundle(kind=NODE, aud=NODE_ID, node_ext_creds=[a1, xb[0] if xb[0][1] == GW_RES_A else xb[1]]),
+         nctx, "bad_order")
+    case("node-ext-creds-duplicate", "one (resource_id, seat_idx) twice",
+         bundle(kind=NODE, aud=NODE_ID, node_ext_creds=[a1, a1]), nctx, "bad_order")
+    case("node-ext-creds-wrong-sk", "node-ext-creds box sealed for another node key",
+         bundle(kind=NODE, aud=NODE_ID, node_ext_creds=[ext_box(GW_RES_A, 0, pk=OTHER_NODE_PK)]),
+         nctx, "node_ext_creds_open_failed")
+    case("node-ext-creds-from-older-bundle", "box sealed with seq 6 in the AAD moved into bundle seq 7",
+         bundle(kind=NODE, aud=NODE_ID, node_ext_creds=[ext_box(GW_RES_A, 0, seq=6)]),
+         nctx, "node_ext_creds_open_failed")
+    case("node-ext-creds-wrong-network", "box bound to another network_id",
+         bundle(kind=NODE, aud=NODE_ID, node_ext_creds=[ext_box(GW_RES_A, 0, network_id=blake(b"other-net"))]),
+         nctx, "node_ext_creds_open_failed")
+    case("node-ext-creds-other-node-id", "box bound to another node_id (recipient_id) for the same key",
+         bundle(kind=NODE, aud=NODE_ID, node_ext_creds=[ext_box(GW_RES_A, 0, node_id=blake(b"other-node"))]),
+         nctx, "node_ext_creds_open_failed")
+    case("node-ext-creds-k-node-purpose", "box sealed with purpose k-node instead of node-ext-creds",
+         bundle(kind=NODE, aud=NODE_ID, node_ext_creds=[{1: GW_RES_A, 2: 0, 3: seal_knode(
+             enc(ext_outbound(GW_RES_A, 0, GW_PROVIDER_A)), 7)}]), nctx, "node_ext_creds_open_failed")
+    case("node-ext-creds-resource-mismatch", "plaintext resource_id differs from the box entry",
+         bundle(kind=NODE, aud=NODE_ID, node_ext_creds=[ext_box(GW_RES_A, 0, plaintext=enc(
+             ext_outbound(GW_RES_B, 0, GW_PROVIDER_B)))]), nctx, "bad_node_ext_creds")
+    case("node-ext-creds-seat-mismatch", "plaintext seat_idx 1 under box seat_idx 0",
+         bundle(kind=NODE, aud=NODE_ID, node_ext_creds=[ext_box(GW_RES_A, 0, plaintext=enc(
+             ext_outbound(GW_RES_A, 1, GW_PROVIDER_A)))]), nctx, "bad_node_ext_creds")
+    case("node-ext-creds-version-2", "plaintext NodeExtOutbound with version 2",
+         bundle(kind=NODE, aud=NODE_ID, node_ext_creds=[ext_box(GW_RES_A, 0, plaintext=enc(
+             ext_outbound(GW_RES_A, 0, GW_PROVIDER_A, f1=2)))]), nctx, "bad_node_ext_creds")
+    xpt = enc(ext_outbound(GW_RES_A, 0, GW_PROVIDER_A))
+    assert xpt[1:3] == b"\x01\x01"
+    case("node-ext-creds-non-minimal", "plaintext with version written as 0x1801 (not canonical CBOR)",
+         bundle(kind=NODE, aud=NODE_ID, node_ext_creds=[ext_box(GW_RES_A, 0, plaintext=bytes(
+             [xpt[0], 0x01, 0x18, 0x01]) + xpt[3:])]), nctx, "bad_node_ext_creds")
+    case("node-ext-creds-empty-profile", "plaintext with an empty optional field (profile written as {})",
+         bundle(kind=NODE, aud=NODE_ID, node_ext_creds=[ext_box(GW_RES_A, 0, plaintext=enc(
+             ext_outbound(GW_RES_A, 0, GW_PROVIDER_A, f9={})))]), nctx, "bad_node_ext_creds")
+    case("node-ext-creds-bad-tag", "plaintext outbound_tag with a space (spec/extsub §4.4 value rule)",
+         bundle(kind=NODE, aud=NODE_ID, node_ext_creds=[ext_box(GW_RES_A, 0, plaintext=enc(
+             ext_outbound(GW_RES_A, 0, GW_PROVIDER_A, f6="ext 00")))]), nctx, "bad_node_ext_creds")
+    case("node-ext-creds-garbage", "plaintext is not a NodeExtOutbound record",
+         bundle(kind=NODE, aud=NODE_ID, node_ext_creds=[ext_box(GW_RES_A, 0, plaintext=b"\x01\x02")]),
+         nctx, "bad_node_ext_creds")
+    case("node-ext-creds-after-node-slots", "an invalid NodeSlots is reported before an unopenable "
+         "NodeExtCreds box (§6 step 7c order)",
+         bundle(kind=NODE, aud=NODE_ID, node_keys=nk01, node_slots=node_slots(2),
+                node_ext_creds=[ext_box(GW_RES_A, 0, seq=6)]), nctx, "bad_node_slots")
     write("bundle/verify",
           "NetworkBundle verification (spec/bundle/README.md §6) from bytes. input.bundle is the encoded bundle; "
           "the recipient context is pinned_network_id, audience_kind (1 device, 2 node), audience_id, now (HLC), "
           "device_sk (X25519, device audience) and optional local state {seq, bundle_hash, chain = aum_hash path "
           "from genesis to the local head}. expect.error is the first failing check (with chain_error for "
           "bad_chain); otherwise expect.result is ok or duplicate, with bundle_hash, chain_head, issuer (key_id of "
-          "the first authorized valid signature) and for devices view (canonical CBOR of field 11), creds "
+          "the first authorized valid signature), for node bundles with field 14 node_keys [{generation, key}] "
+          "and with field 16 node_ext_creds [{resource_id, seat_idx, plaintext (opened NodeExtOutbound), "
+          "outbound (its named JSON form as in spec/vectors/extsub/encoding.json)}] (node_sk is the node's "
+          "X25519 key), and for devices view (canonical CBOR of field 11), creds "
           "(opened DeviceCreds plaintext) and effective (§7 at now: entry refs, path ids with estimate kept or "
           "not, edges, cred targets; refs as hex).", cases)
 
@@ -1563,6 +1815,45 @@ def gen_project():
           "that must not occur anywhere in the view bytes.", cases)
 
 
+# ---- gateway.json --------------------------------------------------------------------
+
+def gen_gateway():
+    cases = []
+    for name, rid, seat in (("seat-0", GW_RES_A, 0), ("seat-1", GW_RES_A, 1),
+                            ("seat-65534", GW_RES_A, 65534), ("other-resource-seat-0", GW_RES_B, 0)):
+        ext_ref, ext_in, ext_path, ext_addr = ext_ids(rid, seat)
+        assert len(ext_addr) == 16 and ext_addr[0] == 0xFD
+        cases.append({"name": "derive-" + name, "comment": "README §4.2.3 derivations of seat %d" % seat,
+                      "input": {"kind": "derive", "resource_id": rid.hex(), "seat_idx": seat},
+                      "expect": {"ext_ref": ext_ref.hex(), "ext_inbound": ext_in.hex(), "ext_path": ext_path.hex(),
+                                 "ext_addr": ext_addr.hex(), "ext_port": EXT_PORT,
+                                 "outbound_tag": outbound_tag(rid, seat)}})
+    for name, comment, gw, rid, seat, prov, standing, trust in (
+            ("records-reserve", "seat whose beneficiary is the device's user: standing 2, exit_trust 80",
+             b"s5", GW_RES_A, 1, GW_PROVIDER_A, 2, 80),
+            ("records-normal", "seat of another user: standing omitted, exit_trust unset (resource field 33 "
+             "absent); provider_domain_id from the resource id (no provider label)",
+             b"s4", GW_RES_B, 65534, GW_PROVIDER_B, 1, None)):
+        node, path = gateway_records(gw, rid, seat, prov, standing, trust)
+        for rec, m in (("LogicalNode", node), ("CandidatePath", path)):
+            _, recs = decode(enc(m), rec)
+            static_checks(recs, rec)
+        inp = {"kind": "records", "gateway_ref": gw.hex(), "resource_id": rid.hex(), "seat_idx": seat,
+               "provider_domain_id": prov.hex(), "standing": standing}
+        if trust is not None:
+            inp["exit_trust"] = trust
+        cases.append({"name": name, "comment": "README §4.2.3 item 2: " + comment, "input": inp,
+                      "expect": {"logical_node": enc(node).hex(), "candidate_path": enc(path).hex()}})
+    write("bundle/gateway",
+          "Gateway logical exits (spec/bundle/README.md §4.2.3, ADR-0032 §6). kind derive: from (resource_id, "
+          "seat_idx) ext_ref, ext_inbound, ext_path = BLAKE2b-256(L(name) || lp(resource_id) || "
+          "u64(seat_idx))[0:16] with names ext-exit, ext-exit-in, ext-exit-path; ext_addr = 0xfd || "
+          "BLAKE2b-256(L(\"ext-exit-addr\") || ...)[0:15]; ext_port 1080; outbound_tag = \"ext-\" || "
+          "hex(ext_ref) (NodeExtOutbound field 6). kind records: canonical CBOR of the LogicalNode and the "
+          "CandidatePath a device gets for a delivered seat held by gateway_ref (standing 1 = field 8 omitted; "
+          "exit_trust absent = field 9 omitted).", cases, spec=SPEC + ", ADR-0032")
+
+
 # ---- main -------------------------------------------------------------------------
 
 def main():
@@ -1575,6 +1866,7 @@ def main():
     gen_verify()
     gen_clientview()
     gen_project()
+    gen_gateway()
     fail = False
     for name, text in OUTPUTS.items():
         path = os.path.join(OUT, name)
