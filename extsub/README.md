@@ -204,6 +204,12 @@ type NodeExtOutbound struct {
 }
 ```
 
+For a gateway seat the issuer sets `OutboundTag = "ext-" ‖ hex(ext_ref)`, `Endpoints` to the
+`Endpoints` of the resource's latest snapshot, and `NotAfter` as in `spec/bundle/README.md` §4.2.3.
+The gateway runs one outbound per seat, from the first endpoint (in `Ref` order) whose protocol and
+transport its engine supports, bound to one fixed local address; an endpoint it cannot run is skipped
+and reported, never silently replaced by another seat's endpoint.
+
 ### 4.5. Resource state records (`StateRecord`, ADR-0032 §16, ADR-0033 §4)
 
 Plain (not encrypted); they carry no credentials and no user identifiers other than `uid_N`.

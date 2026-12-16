@@ -19,6 +19,16 @@ Entry format:
 
 ## Unreleased (v0-draft)
 
+### Gateway logical exits (ADR-0032 §6, #8)
+- Suites: `bundle/encoding`, `bundle/verify`, `bundle/project` (cases for `NetworkBundle` field
+  `16 NodeExtCreds`, `LogicalNode` fields `7 Provider` / `8 Standing`, and the gateway exit
+  projection; separate commit).
+- Compatibility: **additive** (new optional fields and a new projection convention; existing
+  encodings stay valid).
+- Defined by: `spec/bundle/README.md` §4.2.3 (new), §9 rule 8, `Transport.Protocol` `"socks"` for the
+  inner hop; `spec/extsub/README.md` §4.4 (`OutboundTag`, `Endpoints`, `NotAfter`, one outbound per
+  seat). Derives `ext_ref`, `ext_inbound`, `ext_path`, `ext_addr` from `(resource_id, seat_idx)`.
+
 ### External subscriptions: crypto and record vectors (ADR-0032 accepted)
 - Suites: `vectors/extsub/secrets.json`, `item.json`, `provider.json`, `hwid.json`, `encoding.json`
   (new; generator `vectors/extsub/gen_reference.py`, independent reader `read_reference.py`).
