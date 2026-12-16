@@ -10,6 +10,7 @@ are `example.net` names or documentation ranges, all keys and UUIDs are fake.
 | `extsub/parse/payloads` | `payloads.json` + `inputs/*` | payload → normalized endpoints |
 | `extsub/parse/headers` | `headers.json` | `subscription-userinfo`, `profile-update-interval` |
 | `extsub/parse/source_url` | `source_url.json` | syntactic source-URL check (no DNS) |
+| `extsub/parse/dedup` | `dedup.json` | normalized endpoint → `ExternalEndpoint`, `dedup_key` (`dedup`), `Ref` (`spec/extsub` §4.3) |
 
 This file pins details that `spec/extsub/README.md` §5 leaves open. Items marked **(gap)** are
 choices made here that the spec text should confirm.

@@ -19,6 +19,7 @@ Python 3 standard library only.
 
 import base64
 import gzip
+import hashlib
 import json
 import os
 import sys
@@ -814,6 +815,106 @@ SOURCE_URL_CASES = [
 ]
 
 
+# ---------------------------------------------------------------------------
+# ExternalEndpoint mapping, dedup_key and Ref (spec/extsub/README.md §4.3)
+
+CRED_PATHS = [("uuid", ("uuid",)), ("password", ("password",)), ("method", ("method",)),
+              ("private_key", ("wireguard", "private_key")),
+              ("public_key", ("wireguard", "public_key")),
+              ("psk", ("wireguard", "preshared_key")),
+              ("obfs_password", ("hysteria2", "obfs_password"))]
+CORE_KEYS = {"protocol", "server", "port", "name", "extra"}
+
+
+def to_external(e):
+    cred_src = {path for _, path in CRED_PATHS}
+    creds = {}
+    for key, path in CRED_PATHS:
+        v = e
+        for k in path:
+            v = v.get(k) if isinstance(v, dict) else None
+        if v:
+            creds[key] = v
+    transport = {}
+
+    def put(key, v):
+        if v in (None, "", 0, False, [], {}):
+            return
+        if isinstance(v, list):
+            v = ",".join(str(x) for x in v)
+        transport[key] = v
+
+    for k, v in e.items():
+        if k in CORE_KEYS or (k,) in cred_src:
+            continue
+        if isinstance(v, dict):
+            for k2, v2 in v.items():
+                if (k, k2) not in cred_src:
+                    put(k + "." + k2, v2)
+        else:
+            put(k, v)
+    out = {"protocol": e["protocol"], "host": e["server"], "port": e["port"]}
+    if e.get("name"):
+        out["label"] = e["name"]
+    if transport:
+        out["transport"] = dict(sorted(transport.items()))
+    out["creds"] = dict(sorted(creds.items()))
+    return out
+
+
+def lp(b):
+    return len(b).to_bytes(2, "big") + b
+
+
+def L(name):
+    return lp(("meshvpn/v1/" + name).encode())
+
+
+def blake(b):
+    return hashlib.blake2b(b, digest_size=32).digest()
+
+
+def dedup_key(x):
+    t = x.get("transport", {})
+    cred = L("ext-cred") + b"".join(lp(k.encode()) + lp(v.encode())
+                                    for k, v in sorted(x["creds"].items(),
+                                                       key=lambda kv: kv[0].encode()))
+    path_or_sid = (t.get("transport.path") or t.get("transport.service_name")
+                   or t.get("tls.short_id") or "")
+    msg = (L("ext-endpoint") + lp(x["protocol"].encode()) + lp(x["host"].encode())
+           + x["port"].to_bytes(8, "big") + lp(t.get("transport.type", "").encode())
+           + lp(t.get("tls.sni", "").encode()) + lp(path_or_sid.encode()) + lp(blake(cred)))
+    return blake(msg)
+
+
+E_VLESS_REALITY_FP = dict(E_VLESS_REALITY, name="Reality NL 2",
+                          tls=dict(E_VLESS_REALITY["tls"], fingerprint="firefox"))
+DEDUP_CASES = [
+    ("vless_reality", "Reality: path_or_sid falls back to the short id.", E_VLESS_REALITY),
+    ("vless_reality_other_label_fp", "Label and fingerprint are outside the key: same Ref as "
+     "vless_reality.", E_VLESS_REALITY_FP),
+    ("vless_ws", "WebSocket path; ALPN list joined with ','.", E_VLESS_WS),
+    ("vless_xhttp", "extra is dropped.", E_VLESS_XHTTP),
+    ("trojan_grpc", "gRPC: path_or_sid is the service name.", E_TROJAN_GRPC),
+    ("hysteria2", "obfs_password is a credential; pin list joined.", E_HYSTERIA2),
+    ("shadowsocks_2022", "No transport, no SNI.", E_SS_2022),
+    ("vmess", "VMess security goes to method.", E_VMESS),
+    ("tuic", "UUID and password both in creds.", E_TUIC),
+    ("wireguard", "Keys in creds; addresses and reserved joined.", AWG_URIS_EXPECT["endpoints"][1]),
+    ("awg", "AWG parameters as uint and text.", AWG_URIS_EXPECT["endpoints"][0]),
+]
+
+
+def dedup_cases():
+    out = []
+    for name, comment, e in DEDUP_CASES:
+        x = to_external(e)
+        k = dedup_key(x)
+        out.append({"name": name, "comment": comment, "input": e,
+                    "expect": {"external": x, "dedup": k.hex(), "ref": k[:16].hex()}})
+    return out
+
+
 def suite(name, desc, cases):
     return {
         "suite": name,
@@ -853,6 +954,11 @@ def render():
     files["source_url.json"] = suite(
         "extsub/parse/source_url",
         "Syntactic validation of a subscription source URL (no DNS, no dialing).", sc)
+
+    files["dedup.json"] = suite(
+        "extsub/parse/dedup",
+        "Normalized endpoint to ExternalEndpoint (Creds, Transport), dedup (= dedup_key) and Ref "
+        "(spec/extsub/README.md §4.3).", dedup_cases())
 
     out = {}
     for path, v in files.items():
