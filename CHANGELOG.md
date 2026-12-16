@@ -19,6 +19,13 @@ Entry format:
 
 ## Unreleased (v0-draft)
 
+### Probe sink over L3 tunnel entries (issue #22)
+- Suites: none (spec text only).
+- Compatibility: **additive** (no wire or vector change; client and node behaviour clarified).
+- Defined by: `spec/bundle/README.md` §4.2.1. On an `awg` path the client dials
+  `(exit.Overlay, Port)` instead of a loopback `ProbeSink.Address`, which an IP tunnel cannot reach;
+  overlay exit nodes answer the sink on their overlay address too.
+
 ### External subscriptions: crypto and record vectors (ADR-0032 accepted)
 - Suites: `vectors/extsub/secrets.json`, `item.json`, `provider.json`, `hwid.json`, `encoding.json`
   (new; generator `vectors/extsub/gen_reference.py`, independent reader `read_reference.py`).

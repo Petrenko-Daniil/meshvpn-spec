@@ -346,6 +346,11 @@ client how to reach it:
   as seen from the exit or a dedicated overlay IP), the client dials `(ProbeSink.Address, Port)`
   through the path under test. If `ProbeSink.Address` is omitted, the client dials
   `(exit.Overlay, Port)` where `exit` is the path's exit `LogicalNode`.
+- **L3 tunnel entries (`awg`):** a loopback `ProbeSink.Address` is not reachable through an IP tunnel
+  (the node's netstack drops loopback-destined packets that arrive on a tunnel interface). On a path
+  whose entry transport is `awg`, the client ignores a loopback `ProbeSink.Address` and dials
+  `(exit.Overlay, Port)`. An exit node that is part of the overlay therefore answers the probe sink
+  on its overlay address as well as on the loopback `ProbeSink.Address`.
 - **Standard path set** (assumed in full when `ProbeSink.Paths` is omitted; sorted bytewise):
   - `GET /bytes/<n>` — deep / throughput probe: returns `200 OK`, `Content-Type: application/octet-stream`,
     `Content-Length: <n>`, exactly `n` bytes (`0 <= n <= 268435456` / 256 MiB; invalid or oversized `n`
