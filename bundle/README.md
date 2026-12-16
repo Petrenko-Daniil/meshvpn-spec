@@ -8,7 +8,7 @@
 > ADR-0017/0021 (signature-free identity, `key_id`, domain-separated signatures), ADR-0020
 > (sealed box v2), ADR-0030 (`k-node` delivery, `ProbeSink`, `Bucket` propagation),
 > ADR-0032 (proposed: `NodeExtCreds` field 16, `LogicalNode.Provider` field 7, `LogicalNode.Standing` field 8),
-> `docs/CLIENT.md` §6.4, §7, §9, §10. Vectors: `spec/vectors/bundle/` (ADR-0032 fields pending a separate commit).
+> `docs/CLIENT.md` §6.4, §7, §9, §10. Vectors: `spec/vectors/bundle/`.
 
 ## 1. What this is
 
@@ -120,7 +120,7 @@ type NodeKeyBox struct {
     Box        []byte  // 2, req: sealed box v2 (ADR-0020, purpose "k-node") encrypting 32-byte K_N[g]
 }
 
-// Proposed by ADR-0032 (v0-draft, vectors pending).
+// Proposed by ADR-0032 (v0-draft).
 type NodeExtCredBox struct {
     ResourceID []byte // 1, req: 16-byte Resource entity id
     SeatIdx    uint16 // 2, req: 0..65534, leased seat index
@@ -487,7 +487,8 @@ delivered seat:
    its connections when it applies the new bundle or when `NotAfter` passes.
 
 `ext_addr` is a synthetic name for routing on `G`: it is never assigned to an interface and never
-leaves `G`. Vectors: `bundle/project` (pending, separate commit).
+leaves `G`. Vectors: `bundle/gateway` (derivations and the projected `LogicalNode` / `CandidatePath`),
+`bundle/encoding` and `bundle/verify` (`NodeExtCreds`, §5.3, §6.5).
 
 ### 4.3. `DeviceCreds` (plaintext of the sealed box)
 
@@ -816,10 +817,11 @@ issuer puts in, not the format.
 
 | Suite | What it pins down |
 |---|---|
-| `bundle/encoding` | Canonical bytes, hashes and signed messages of every record type; sealed box AAD of `device-creds`; decode errors (non-canonical input) |
-| `bundle/verify` | Full §6 verification from bytes: valid bundles, bad signature, unauthorized issuer, wrong network/audience, broken chains, expiry, rollback and its variants, unknown fields preserved, view and creds errors, node keys and node slots (§6.3, §6.4) |
+| `bundle/encoding` | Canonical bytes, hashes and signed messages of every record type, including `NodeExtCreds` (field 16) and `LogicalNode` fields 7–9; sealed box AAD of `device-creds`, `k-node` and `node-ext-creds`; decode errors (non-canonical input, lengths and values of the ADR-0032 fields) |
+| `bundle/verify` | Full §6 verification from bytes: valid bundles, bad signature, unauthorized issuer, wrong network/audience, broken chains, expiry, rollback and its variants, unknown fields preserved, view and creds errors, node keys, node slots and node external credentials (§6.3–§6.5) |
 | `bundle/clientview` | §6.1 view checks and §7 effective view on standalone views (the `ViewFixture` path) |
 | `bundle/project` | §9 projection from a network model for both visibility variants; no public address of a non-entry node in the bytes |
+| `bundle/gateway` | §4.2.3 gateway logical exits: `ext_ref`, `ext_inbound`, `ext_path`, `ext_addr` and the outbound tag of a seat; canonical `LogicalNode` and `CandidatePath` of a delivered seat |
 
 `spec/vectors/bundle/gen_reference.py` generates the vectors; `spec/vectors/bundle/read_reference.py`
 re-verifies every case from the bytes with separately written decoding and checks. Both run in
@@ -833,6 +835,6 @@ python3 -I spec/vectors/bundle/read_reference.py         # exit 1 if any case do
 
 Fixture keys and secrets in the vectors come from public seeds and are fake. The `Op` records in
 the vectors are **placeholders** (`{1: 1, 2: network_id, 4: n, 9: {...}}`), not the full `spec/oplog` format.
-Reference vectors for proposed ADR-0032 fields (`NetworkBundle` field `16 NodeExtCreds`,
-`LogicalNode` fields `7 Provider`, `8 Standing`, `9 ExitTrust`) are not yet generated and will be added in a separate commit once
-ADR-0032 is accepted.
+The ADR-0032 fields (`NetworkBundle` field `16 NodeExtCreds`, `LogicalNode` fields `7 Provider`,
+`8 Standing`, `9 ExitTrust`) and the gateway exit derivations are pinned by `bundle/encoding`,
+`bundle/verify` and `bundle/gateway`; the opened `NodeExtOutbound` follows `spec/extsub` §4.4.

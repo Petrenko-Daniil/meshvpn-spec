@@ -20,9 +20,10 @@ Entry format:
 ## Unreleased (v0-draft)
 
 ### Gateway logical exits (ADR-0032 §6, #8)
-- Suites: `bundle/encoding`, `bundle/verify`, `bundle/project` (cases for `NetworkBundle` field
-  `16 NodeExtCreds`, `LogicalNode` fields `7 Provider` / `8 Standing`, and the gateway exit
-  projection; separate commit).
+- Suites: `bundle/encoding`, `bundle/verify` (cases for `NetworkBundle` field `16 NodeExtCreds`,
+  the `node-ext-creds` sealed box and §6.5, `LogicalNode` fields `7 Provider` / `8 Standing` /
+  `9 ExitTrust`), `bundle/gateway` (new: seat derivations and the projected `LogicalNode` /
+  `CandidatePath`); existing cases unchanged.
 - Compatibility: **additive** (new optional fields and a new projection convention; existing
   encodings stay valid).
 - Defined by: `spec/bundle/README.md` §4.2.3 (new), §9 rule 8, `Transport.Protocol` `"socks"` for the
