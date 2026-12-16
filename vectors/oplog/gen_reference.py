@@ -21,11 +21,13 @@ import importlib.util
 import itertools
 import json
 import os
+import re
 import sys
 
 OUT = os.path.dirname(os.path.abspath(__file__))
 GEN = "spec/vectors/oplog/gen_reference.py"
 SPEC = "spec/oplog/README.md; CONTROL_PLANE §4.3-4.7; ADR-0016, ADR-0018, ADR-0021, ADR-0027, ADR-0030"
+SPEC_RES = "spec/oplog/README.md §5, §5.2-§5.4, §6; ADR-0032, ADR-0033"
 
 
 def _load(name, rel):
@@ -41,6 +43,7 @@ enc, dec, blake, label, sign, verify = CH.enc, CH.dec, CH.blake, CH.label, CH.si
 
 PUT, TOMB, SETADD, SETREM, REVOKE = 1, 2, 3, 4, 5
 NETWORK, NODE, PROFILE, USER, DEVICE, AWGL = 1, 2, 3, 4, 5, 6
+RES, SEAT, GROUP, POLICY, POOL = 7, 8, 9, 10, 11
 DELTA = 300_000
 U63_MAX = (1 << 63) - 1
 
@@ -51,6 +54,11 @@ SCOPES = {
     (USER, PUT): "users:write", (USER, TOMB): "users:write",
     (DEVICE, PUT): "users:write", (DEVICE, TOMB): "users:write", (DEVICE, REVOKE): "users:write",
     (AWGL, PUT): "awg:lease", (AWGL, TOMB): "awg:lease",
+    (RES, PUT): "res:write", (RES, TOMB): "res:write", (RES, REVOKE): "res:write",
+    (SEAT, PUT): "res:lease", (SEAT, TOMB): "res:lease",
+    (GROUP, PUT): "users:write", (GROUP, TOMB): "users:write",
+    (POLICY, PUT): "res:policy", (POLICY, TOMB): "res:policy",
+    (POOL, PUT): "res:policy", (POOL, TOMB): "res:policy",
 }
 
 
@@ -228,6 +236,111 @@ def awg_pub(v):
     return True
 
 
+def uint_in(lo, hi):
+    return lambda v: is_uint(v) and lo <= v <= hi
+
+
+U32 = uint_in(0, (1 << 32) - 1)
+PPM = uint_in(0, 1_000_000)
+TAG_RE = re.compile(r"[a-z0-9._:-]{1,64}")
+PROVIDER_RE = re.compile(r"[a-z0-9._-]{1,64}")
+COHORT_RE = re.compile(r"[A-Z]{2}(/AS[1-9][0-9]{0,9})?")
+
+
+def is_bool(v):
+    return isinstance(v, bool)
+
+
+def text_len(lo, hi):
+    return lambda v: isinstance(v, str) and lo <= len(v.encode()) <= hi
+
+
+def is_tag(v):
+    return isinstance(v, str) and TAG_RE.fullmatch(v) is not None
+
+
+def tag_list(v):
+    return isinstance(v, list) and all(is_tag(x) for x in v) and sorted_strict([x.encode() for x in v])
+
+
+def bytes_list(lo, hi):
+    return lambda v: isinstance(v, list) and all(isinstance(x, bytes) and lo <= len(x) <= hi for x in v) \
+        and sorted_strict(v)
+
+
+def uint_list(v):
+    return isinstance(v, list) and all(is_u63(x) for x in v) and sorted_strict(v)
+
+
+def sealed(v):
+    return isinstance(v, bytes) and len(v) >= 40
+
+
+def record(checks, extra=None):
+    """A §5.3 record: uint keys, known keys checked, unknown keys ignored, then a cross-field rule."""
+    def f(v):
+        if not isinstance(v, dict) or not all(is_uint(k) for k in v):
+            return False
+        if not all(k not in checks or checks[k](x) for k, x in v.items()):
+            return False
+        return extra is None or extra(v)
+    return f
+
+
+SELECTOR = record({1: bytes_list(1, 32), 2: bytes_list(16, 16), 3: bytes_list(1, 32), 4: bytes_list(16, 16),
+                   5: tag_list, 6: uint_in(1, 3)})
+RES_SELECTOR = record({1: bytes_list(16, 16), 2: tag_list, 3: uint_list})
+PERIOD = record({1: is_u63, 2: uint_in(1, 3), 3: uint_in(1, 366)},
+                lambda v: 1 in v and 2 in v and (3 in v) == (v[2] in (2, 3)))
+LEND = record({1: is_bool, 2: SELECTOR, 3: is_bool, 4: U32, 5: is_u63, 6: uint_in(1, 2), 7: U32},
+              lambda v: (7 in v) == (v.get(6, 1) == 2))
+TIER = record({1: U32, 2: U32, 3: U32, 4: U32, 5: is_u63})
+MONITOR = record({1: uint_in(1, 2), 2: TIER, 3: TIER, 4: TIER})
+PACING_DEFAULTS = {1: 700_000, 2: 750_000, 3: 850_000, 4: 950_000}
+PACING = record({1: PPM, 2: PPM, 3: PPM, 4: PPM, 5: uint_in(1, 2), 6: PPM, 7: uint_in(1, (1 << 32) - 1),
+                 8: uint_in(1, (1 << 32) - 1)},
+                lambda v: [v.get(k, d) for k, d in sorted(PACING_DEFAULTS.items())]
+                == sorted(v.get(k, d) for k, d in PACING_DEFAULTS.items()))
+LOAN = record({1: is_bool, 2: U32, 3: U32, 4: U32, 5: U32, 6: U32})
+
+
+def classes(v):
+    return isinstance(v, list) and all(isinstance(x, str) and x for x in v) and sorted_strict([x.encode() for x in v])
+
+
+def shrink_order(v):
+    return isinstance(v, list) and all(is_uint(x) and 1 <= x <= 255 for x in v) and len(set(v)) == len(v)
+
+
+RESOURCE_FIELDS = {
+    1: text_len(1, 64), 2: lambda v: isinstance(v, str) and PROVIDER_RE.fullmatch(v) is not None,
+    3: uint_in(1, 2), 4: uint_in(1, 2), 5: sealed, 6: is_u63, 7: is_u63, 8: uint_in(1, 2), 9: uint_in(1, 3),
+    10: uint_in(1, 65535), 11: b16, 12: uint_in(0, 65535), 13: b32, 14: b16, 15: uint_in(1, 3), 16: PERIOD,
+    17: is_u63, 18: is_u63, 19: uint_in(1, 3), 20: lambda v: isinstance(v, str) and COHORT_RE.fullmatch(v) is not None,
+    21: uint_in(1, 3), 22: is_u63, 23: is_u63, 24: b32, 25: b32, 26: uint_in(900, 86400), 27: is_bool,
+    28: uint_in(1, 3), 29: tag_list, 30: MONITOR, 31: PACING, 32: LOAN, 33: uint_in(0, 100),
+    34: uint_in(0, 65535), 35: uint_in(1, U63_MAX)}
+SEAT_FIELDS = {1: b16, 2: uint_in(0, 65534), 3: is_u63, 4: uint_in(1, 2), 5: ref, 6: is_u63, 7: uint_in(1, 4),
+               8: is_u63, 9: sealed, 10: is_u63, 11: b16, 12: is_u63, 13: is_u63, 14: is_u63}
+GROUP_FIELDS = {1: text_len(1, 64), 2: uint_in(1, 2), 3: uint_in(0, 65535), 4: tag_list}
+POLICY_FIELDS = {1: text_len(1, 64), 2: RES_SELECTOR, 3: SELECTOR, 4: uint_in(1, 3), 5: uint_in(1, 2),
+                 6: uint_in(0, 65535), 7: uint_in(1, 65535), 8: classes, 9: shrink_order, 10: LEND, 11: is_u63,
+                 12: b32, 13: b16}
+POOL_FIELDS = {1: text_len(1, 64), 2: RES_SELECTOR, 3: uint_in(1, 2), 4: b16, 5: SELECTOR, 6: PPM, 7: PPM,
+               8: uint_in(1, 65535), 9: uint_in(1, 3), 10: is_u63, 11: uint_in(1, 2), 12: b32, 13: b16}
+
+
+def creator_id(lbl, creator_key, nonce):
+    return blake(label(lbl) + CH.lp(creator_key) + CH.lp(nonce))[:16]
+
+
+def seat_lease_id(resource, seat_idx, epoch):
+    return blake(label("seat-lease") + CH.lp(resource) + CH.u64(seat_idx) + CH.u64(epoch))
+
+
+CREATOR = {RES: ("resource-id", 13, 14), POLICY: ("policy-id", 12, 13), POOL: ("pool-id", 12, 13)}
+
+
 FIELD_CHECKS = {
     NETWORK: {1: lambda v: isinstance(v, str), 2: lambda v: isinstance(v, str)},
     NODE: {1: b32, 2: b32,
@@ -243,30 +356,77 @@ FIELD_CHECKS = {
     DEVICE: {1: ref, 2: b32, 3: lambda v: is_uint(v) and v in (1, 2, 3, 4), 4: lambda v: isinstance(v, str),
              5: is_u63, 6: is_u63, 7: lambda v: isinstance(v, bool), 8: is_u63},
     AWGL: {1: b32, 2: b16, 3: is_u63, 4: is_u63, 5: b4},
+    RES: RESOURCE_FIELDS, SEAT: SEAT_FIELDS, GROUP: GROUP_FIELDS, POLICY: POLICY_FIELDS, POOL: POOL_FIELDS,
 }
+FIELD_CHECKS[USER].update({5: bytes_list(16, 16), 6: tag_list})
+FIELD_CHECKS[NODE].update({11: bytes_list(16, 16), 12: uint_in(0, 100)})
+
+
+def combos_ok(etype, f):
+    """§6 step 7d: field combinations inside one op."""
+    if etype == USER and 4 in f and 3 not in f or etype == DEVICE and 8 in f and 6 not in f:
+        return False
+    if etype == RES:
+        if 12 in f and 11 not in f or (13 in f) != (14 in f):
+            return False
+        if 10 in f and f.get(9) == 3 or 26 in f and f.get(4) == 2:
+            return False
+    if etype == SEAT:
+        if (4 in f) != (5 in f) or 4 in f and not {1, 2, 3, 7} <= set(f):
+            return False
+        if (6 in f) != (f.get(4) == 1) or (9 in f) != (10 in f):
+            return False
+        if 14 in f and (3 not in f or f[14] >= f[3]):
+            return False
+        if f.get(4) == 2 and len(f[5]) != 32:
+            return False
+    if etype in (POLICY, POOL) and (12 in f) != (13 in f):
+        return False
+    if etype == POOL and 6 in f and 7 in f and f[7] < f[6]:
+        return False
+    return True
+
+
+def ids_ok(etype, eid, f):
+    """§6 step 7e: derived entity ids."""
+    if etype == AWGL and {1, 2, 3, 4} <= set(f) and eid != lease_id(f[1], f[2], f[3], f[4]):
+        return False
+    if etype == SEAT and {1, 2, 3} <= set(f) and eid != seat_lease_id(f[1], f[2], f[3]):
+        return False
+    if etype in CREATOR:
+        lbl, ck, nonce = CREATOR[etype]
+        if ck in f and eid != creator_id(lbl, f[ck], f[nonce]):
+            return False
+    return True
 
 
 def body_ok(op):
     b = op[9]
     etype, eid, action, fields = b[1][1], b[1][2], b[2], b.get(3)
+    # 7a shape
     if action == PUT and not fields or action != PUT and fields is not None:
         return False
+    # 7b entity id
     if etype == NETWORK and eid != op[2]:
         return False
-    if etype == AWGL and len(eid) != 32:
+    if etype in (AWGL, SEAT) and len(eid) != 32 or etype in (RES, GROUP, POLICY, POOL) and len(eid) != 16:
         return False
+    f = fields or {}
+    # 7c fields
     checks = FIELD_CHECKS[etype]
-    if not all(f not in checks or checks[f](v) for f, v in (fields or {}).items()):
+    if not all(k not in checks or checks[k](v) for k, v in f.items()):
         return False
-    # A grace window belongs to the generation change it is written with:
-    # User.cred_grace (4) only together with cred_gen (3), Device.slot_grace (8) with slot_gen (6).
-    if fields and (etype == USER and 4 in fields and 3 not in fields
-                   or etype == DEVICE and 8 in fields and 6 not in fields):
-        return False
-    if etype == AWGL and fields and {1, 2, 3, 4} <= set(fields):
-        if eid != lease_id(fields[1], fields[2], fields[3], fields[4]):
-            return False
-    return True
+    # 7d combinations, 7e derived ids
+    return combos_ok(etype, f) and ids_ok(etype, eid, f)
+
+
+ISSUER_LABEL = re.compile(r"authority ([0-9a-f]{64})")
+
+
+def issuer_node(kd):
+    """node_id of an authority issuer key (README §5.2), else None."""
+    m = ISSUER_LABEL.fullmatch(kd.get(6, "")) if kd.get(3) == CH.SERVICE else None
+    return bytes.fromhex(m.group(1)) if m else None
 
 
 # ---- validation and merge (README §6, §7) ------------------------------------------------
@@ -327,7 +487,8 @@ class Log:
         scope = SCOPES.get((op[9][1][1], op[9][2]))
         if scope is None:
             raise Fail("unsupported_body")
-        if scope not in kd[5]:
+        own_only = scope not in kd[5] and scope.startswith("res:") and scope + "@own" in kd[5]
+        if scope not in kd[5] and not own_only:
             raise Fail("no_scope")
         if 5 in op and op[5] in self.by_hash:
             prev = self.by_hash[op[5]][0]
@@ -339,11 +500,65 @@ class Log:
             raise Fail("future")
         if not body_ok(op):
             raise Fail("bad_body")
+        if own_only and not self.owned(op):
+            raise Fail("not_owner")
+        if op[9][1][1] == SEAT and issuer_node(kd) is not None and not self.allocated(op, issuer_node(kd)):
+            raise Fail("not_allocator")
+
+    # ---- §6 step 8: the op and its Deps only --------------------------------------------
+
+    def dep_puts(self, op, etype, eid=None):
+        """Put ops among Deps (valid by step 5) of entity type etype (and id eid if given)."""
+        out = []
+        for d in op.get(10, []):
+            x = self.by_hash[d][0]
+            if x[9][2] == PUT and x[9][1][1] == etype and (eid is None or x[9][1][2] == eid):
+                out.append(x)
+        return out
+
+    def identity(self, op):
+        """SeatLease fields 1..3 of the op itself or of a Put of the same entity in Deps."""
+        for x in [op] + self.dep_puts(op, SEAT, op[9][1][2]):
+            f = x[9].get(3) or {}
+            if x[9][2] == PUT and {1, 2, 3} <= set(f):
+                return f[1], f[2], f[3]
+        return None
+
+    def resource_dep(self, op, resource, field, value):
+        return any(x[9][3].get(field) == value for x in self.dep_puts(op, RES, resource))
+
+    def owned(self, op):
+        etype, eid, author = op[9][1][1], op[9][1][2], op[3][1]
+        if etype == SEAT:
+            ident = self.identity(op)
+            return ident is not None and self.resource_dep(op, ident[0], 13, author)
+        ck = CREATOR[etype][1]
+        creators = [x for x in [op] + self.dep_puts(op, etype, eid) if x[9][2] == PUT and ck in x[9][3]]
+        if not any(x[9][3][ck] == author for x in creators):
+            return False
+        if etype in (POLICY, POOL) and op[9][2] == PUT and 2 in op[9][3]:
+            sel = op[9][3][2]
+            if 2 in sel or 3 in sel:
+                return False
+            return all(self.resource_dep(op, r, 13, author) for r in sel.get(1, []))
+        return True
+
+    def allocated(self, op, node):
+        ident = self.identity(op)
+        return ident is not None and self.resource_dep(op, ident[0], 24, node)
 
     def statuses(self):
         return [err if op is None else self.status(op) for _, op, err in self.copies]
 
     def state(self):
+        out, revoked = self.visible()
+        st = {1: self.chain.genesis, 2: [{1: t, 2: i, 3: out[(t, i)]} for t, i in sorted(out)]}
+        if revoked:
+            st[3] = [[t, i] for t, i in sorted(revoked)]
+        return enc(st)
+
+    def visible(self):
+        """README §7: {(type, id): visible fields} of existing entities, and the revoked set."""
         ents = {}
         for h in sorted(self.by_hash):
             if not self.valid(h):
@@ -359,19 +574,197 @@ class Log:
                 for f, v in op[9][3].items():
                     if f not in e["fields"] or e["fields"][f][0] < k:
                         e["fields"][f] = (k, v)
-        out, revoked = [], []
-        for (t, i) in sorted(ents):
-            e = ents[(t, i)]
+        out, revoked = {}, set()
+        for (t, i), e in ents.items():
             if e["revoked"]:
-                revoked.append([t, i])
+                revoked.add((t, i))
                 continue
             vis = {f: v for f, (k, v) in e["fields"].items() if e["tomb"] is None or k > e["tomb"]}
             if vis:
-                out.append({1: t, 2: i, 3: vis})
-        st = {1: self.chain.genesis, 2: out}
-        if revoked:
-            st[3] = revoked
-        return enc(st)
+                out[(t, i)] = vis
+        return out, revoked
+
+    # ---- seat projection (README §5.4) ---------------------------------------------------
+
+    def seats(self):
+        vis, _ = self.visible()
+        ops = {h: self.by_hash[h][0] for h in sorted(self.by_hash) if self.valid(h)}
+        by_seat = {}
+        for h, o in ops.items():
+            b = o[9]
+            if b[1][1] != SEAT or b[2] != PUT or 4 not in b[3]:
+                continue
+            rv = vis.get((RES, b[3][1]))
+            if rv is None or rv.get(3) != 1:
+                continue
+            by_seat.setdefault((b[3][1], b[3][2]), {}).setdefault(b[1][2], []).append(h)
+        views, alarms = [], []
+        for seat in sorted(by_seat):
+            view = Seat(self, ops, vis, seat, by_seat[seat], alarms).walk()
+            if view is not None:
+                views.append(view)
+        out = {1: self.chain.genesis, 2: views}
+        if alarms:
+            out[3] = sorted(alarms)
+        return enc(out)
+
+
+def phys(t):
+    return t >> 16
+
+
+def holder_of(f):
+    return (f[4], f[5]) + ((0,) if 6 not in f else (1, f[6]))
+
+
+class Seat:
+    """The walk of README §5.4 over the epochs of one seat."""
+
+    def __init__(self, log, ops, vis, seat, epochs, alarms):
+        self.log, self.ops, self.vis, self.seat, self.alarms = log, ops, vis, seat, alarms
+        self.r, self.idx = seat
+        rv = vis[(RES, self.r)]
+        self.rv = rv
+        self.delivery = rv.get(8, 1)
+        self.p = {"rebind": rv.get(21, 3), "cooldown": rv.get(22, 0),
+                  "dwell": rv.get(23, 604800 if self.delivery == 2 else 0),
+                  "loan": rv.get(32, {}).get(1, False), "max_src": rv.get(34, 2), "period": rv.get(35, 2592000)}
+        self.assign = epochs                                    # lease id -> [op_hash]
+        self.h = {e: min(hs, key=self.ckey) for e, hs in epochs.items()}
+        self.links = {e: self.link_map(e) for e in epochs}
+
+    def f(self, h):
+        return self.ops[h][9][3]
+
+    def anchored(self, h):
+        o = self.ops[h]
+        deps = [self.ops[d] for d in o.get(10, [])]
+        if not any(d[9][2] == PUT and d[9][1][1] == RES and d[9][1][2] == self.r and 3 in d[9][3] for d in deps):
+            return False
+        return all(o[7] > d[7] for d in deps)
+
+    def ckey(self, h):
+        return (0 if self.anchored(h) else 1, self.ops[h][7], h, holder_of(self.f(h)))
+
+    def link_map(self, e):
+        """{P: link(e, P)} over the other epochs P of the seat."""
+        out = {}
+        for d in self.ops[self.h[e]].get(10, []):
+            x = self.ops[d]
+            pid = x[9][1][2]
+            if x[9][1][1] == SEAT and x[9][2] == PUT and pid != e and pid in self.assign \
+                    and x[9][3].get(7) in (2, 3):
+                if pid not in out or order_key(self.ops[out[pid]], out[pid]) < order_key(x, d):
+                    out[pid] = d
+        return out
+
+    def lease(self, e):
+        return self.vis.get((SEAT, e), {})
+
+    def state(self, e):
+        return self.lease(e).get(7, 3)
+
+    def epoch(self, e):
+        return self.f(self.h[e])[3]
+
+    def time(self, e):
+        return self.ops[self.h[e]][7]
+
+    def gone(self, e):
+        f = self.f(self.h[e])
+        if f[4] == 1:
+            dev = self.vis.get((DEVICE, f[5]))
+            return dev is None or dev.get(5) != f[6]
+        return (NODE, f[5]) not in self.vis
+
+    def alarm(self, code, h):
+        self.alarms.append([self.r, self.idx, code, h])
+
+    def sources(self, chain, t):
+        return sum(1 for x in chain[1:] if phys(self.time(x)) > phys(t) - 1000 * self.p["period"])
+
+    def gate(self, n, cur, chain):
+        hn, hc = self.h[n], self.h[cur]
+        fn, fc = self.f(hn), self.f(hc)
+        tn = self.ops[hn][7]
+        link = self.ops[self.links[n][cur]]
+        if self.epoch(n) <= self.epoch(cur):                                   # a
+            return "seat_rebind_blocked"
+        is_return, is_loan = 14 in fc, 14 in fn                                # b
+        if is_return and (len(chain) < 2 or holder_of(fn) != holder_of(self.f(self.h[chain[-2]]))):
+            return "seat_rebind_blocked"
+        if is_loan and not (self.p["loan"] is True and 14 not in fc and fn[14] == self.epoch(cur)
+                            and link[9][3][7] == 3):
+            return "seat_rebind_blocked"
+        special = is_loan or is_return
+        if not special:                                                        # c
+            pol = self.p["rebind"]
+            if pol == 1:
+                return "seat_rebind_blocked"
+            if pol == 2:
+                o = self.ops[hn]
+                kd = self.log.chain.aums[o[6]]["state"].keys[o[3][1]]
+                if not ("res:write" in kd[5] or "res:write@own" in kd[5] and self.rv.get(13) == o[3][1]):
+                    return "seat_rebind_blocked"
+        if tn < self.lease(cur).get(8, 0):                                     # d
+            return "seat_rebind_blocked"
+        if not special and phys(tn) < phys(link[7]) + 1000 * self.p["cooldown"]:
+            return "seat_rebind_blocked"
+        gone = self.gone(cur)
+        if not special and not gone and phys(tn) < phys(self.time(cur)) + 1000 * self.p["dwell"]:   # e
+            return "seat_rebind_blocked"
+        if not gone and self.sources(chain, tn) >= self.p["max_src"]:          # f
+            return "seat_source_budget"
+        return None
+
+    def walk(self):
+        for e, hs in self.assign.items():                                      # 1
+            for h in hs:
+                if h != self.h[e] and holder_of(self.f(h)) != holder_of(self.f(self.h[e])):
+                    self.alarm("seat_conflict", h)
+        key = lambda e: self.ckey(self.h[e])
+        roots = [e for e in self.assign if not self.links[e]]
+        decided = set()
+        if not roots:                                                          # 2
+            for e in self.assign:
+                self.alarm("seat_conflict", self.h[e])
+            return None
+        cur = min(roots, key=key)
+        chain = [cur]
+        decided.update(roots)
+        for e in roots:
+            if e != cur:
+                self.alarm("seat_conflict", self.h[e])
+        while self.state(cur) in (2, 3):                                       # 3
+            ok = []
+            for n in [e for e in self.assign if e not in decided and cur in self.links[e]]:
+                code = self.gate(n, cur, chain)
+                decided.add(n)
+                if code:
+                    self.alarm(code, self.h[n])
+                else:
+                    ok.append(n)
+            if not ok:
+                break
+            w = min(ok, key=key)
+            for e in ok:
+                if e != w:
+                    self.alarm("seat_conflict", self.h[e])
+            chain.append(w)
+            cur = w
+        for e in self.assign:                                                  # 4
+            if e not in decided:
+                self.alarm("seat_rebind_blocked" if cur in self.links[e] else "seat_conflict", self.h[e])
+        f = self.f(self.h[cur])
+        mode = self.rv.get(9, 2)
+        cap = self.rv.get(10, 4 if mode == 2 else 0)
+        shed = mode in (1, 2) and self.idx >= cap
+        not_after = self.lease(cur).get(13)
+        compiled = self.state(cur) in (1, 4) and not self.gone(cur) and self.rv.get(28, 1) == 1 and not shed \
+            and (not_after is None or not_after > phys(self.log.now) // 1000)
+        holder = [f[4], f[5]] + ([f[6]] if 6 in f else [])
+        return {1: self.r, 2: self.idx, 3: self.epoch(cur), 4: cur, 5: self.h[cur], 6: self.state(cur),
+                7: holder, 8: compiled, 9: self.sources(chain, self.time(cur))}
 
 
 # ---- fixtures --------------------------------------------------------------------------
@@ -515,28 +908,34 @@ def js(v):
 OUTPUTS = {}
 
 
-def write(suite, description, cases):
+def write(suite, description, cases, spec=SPEC):
     names = [c["name"] for c in cases]
     assert len(names) == len(set(names)), suite
     OUTPUTS[suite.split("/")[1] + ".json"] = json.dumps({
-        "suite": suite, "version": 1, "spec": SPEC, "generator": GEN,
+        "suite": suite, "version": 1, "spec": spec, "generator": GEN,
         "description": description, "cases": cases}, indent=2, ensure_ascii=False) + "\n"
 
 
-def log_case(name, comment, ops, now=NOW, orders=(), expect=None):
+def log_case(name, comment, ops, now=NOW, orders=(), expect=None, chain=None, aums=None, seats=False):
+    chain, aums = chain or CHAIN, aums or AUMS
     raws = [m if isinstance(m, bytes) else enc(m) for m in ops]
-    log = Log(CHAIN, raws, now)
+    log = Log(chain, raws, now)
     st, statuses = log.state(), log.statuses()
+    proj = log.seats() if seats else None
     if expect is not None:
         assert statuses == expect, (name, statuses)
     for o in orders:
-        alt = Log(CHAIN, [raws[i] for i in o], now)
+        alt = Log(chain, [raws[i] for i in o], now)
         assert alt.state() == st, (name, o)
-    inp = {"aums": [enc(m).hex() for m in AUMS], "ops": [r.hex() for r in raws], "now": now}
+        assert not seats or alt.seats() == proj, (name, o)
+    inp = {"aums": [enc(m).hex() for m in aums], "ops": [r.hex() for r in raws], "now": now}
     if orders:
         inp["orders"] = [list(o) for o in orders]
-    return {"name": name, "comment": comment, "input": inp,
-            "expect": {"statuses": statuses, "state": st.hex(), "digest": blake(st).hex()}}
+    exp = {"statuses": statuses, "state": st.hex(), "digest": blake(st).hex()}
+    if seats:
+        exp["projection"] = proj.hex()
+        exp["projection_digest"] = blake(proj).hex()
+    return {"name": name, "comment": comment, "input": inp, "expect": exp}
 
 
 # ---- encoding.json ---------------------------------------------------------------------
@@ -673,7 +1072,7 @@ def gen_validate():
     one("key-not-expired", "Key NotAfter = Time is still valid",
         s(op(USER, USER_A, PUT, USER_FIELDS, author="nouser", t=5000), "nouser"), "ok")
     one("unsupported-action", "SetAdd is reserved", s(op(USER, USER_A, SETADD, {3: 1})), "unsupported_body")
-    one("unsupported-entity", "Entity type 9 is unknown", s(op(9, b"x", PUT, {1: 1})), "unsupported_body")
+    one("unsupported-entity", "Entity type 12 is unknown", s(op(12, b"x", PUT, {1: 1})), "unsupported_body")
     one("revoke-user", "Revoke is not defined for User", s(op(USER, USER_A, REVOKE)), "unsupported_body")
     one("tombstone-network", "Tombstone is not defined for Network", s(op(NETWORK, GEN_HASH, TOMB)),
         "unsupported_body")
@@ -823,11 +1222,520 @@ def gen_merge():
           "and duplicate gives the same State", cases)
 
 
+# ---- resource layer fixtures (README §5, §5.2-§5.4) -----------------------------------------
+
+for _n in ("resadmin", "delegate", "issuer", "issuer2", "hosted", "adminlabel"):
+    SEEDS[_n] = seed(_n)
+    KID[_n] = CH.key_id(1, CH.public_of(SEEDS[_n]))
+    PUB[_n] = CH.public_of(SEEDS[_n])
+
+NODE_GW = blake(b"gateway node 1 id")
+NODE_GW2 = blake(b"gateway node 2 id")
+
+
+def build_res_chain():
+    """The chain of build_chain() plus H8 resadmin (res:*, users:write, nodes:write), H9 delegate (res:*@own),
+    H10 issuer (authority of NODE_GW), H11 issuer2 (authority of NODE_GW2), H12 hosted admin service key
+    (res:lease), H13 an admin key labelled like an issuer key."""
+    a, hs = list(AUMS), list(H)
+
+    def push(kd):
+        a.append(CH.signed(CH.aum(CH.ADDKEY, hs[-1], key=kd), "root"))
+        hs.append(CH.aum_hash(a[-1]))
+
+    def kd(name, role, weight, scopes, lbl):
+        return CH.keydef(name, role, weight, scopes, lbl, public=PUB[name])
+
+    push(kd("resadmin", CH.ADMIN, 10, ["nodes:write", "res:lease", "res:policy", "res:write", "users:write"],
+            "resource admin"))
+    push(kd("delegate", CH.ADMIN, 10, ["res:lease@own", "res:policy@own", "res:write@own"], "delegate"))
+    push(kd("issuer", CH.SERVICE, 0, ["awg:lease", "bundle:issue", "res:lease"], "authority " + NODE_GW.hex()))
+    push(kd("issuer2", CH.SERVICE, 0, ["awg:lease", "bundle:issue", "res:lease"], "authority " + NODE_GW2.hex()))
+    push(kd("hosted", CH.SERVICE, 0, ["res:lease"], "hosted admin"))
+    push(kd("adminlabel", CH.ADMIN, 10, ["res:lease"], "authority " + NODE_GW.hex()))
+    return a, hs
+
+
+AUMS_R, H_R = build_res_chain()
+HEAD_R = H_R[-1]
+
+
+def mkchain_r():
+    c = CH.Chain()
+    for m in AUMS_R:
+        assert c.add(enc(m)) == "ok"
+    assert c.head() == HEAD_R
+    return c
+
+
+CHAIN_R = mkchain_r()
+T0 = 1_000_000_000                       # ms; seat cases run around this physical time
+NOW_R = (T0 + 40 * 86_400_000) << 16      # 40 days later
+SEALED = blake(b"fake sealed source, not a real ciphertext") + bytes(16)    # 48 bytes
+SEALED_PROFILE = blake(b"fake sealed profile, not a real ciphertext") + bytes(8)
+USER_ID = blake(b"user alice id")[:16]
+GROUP_U = blake(b"group users vip")[:16]
+GROUP_N = blake(b"group nodes eu")[:16]
+DEV1, DEV2, DEV3 = b"dev-1-phone", b"dev-2-laptop", b"dev-3-router"
+
+
+def rop(etype, eid, action, fields=None, **kw):
+    kw.setdefault("th", HEAD_R)
+    kw.setdefault("t", T0)
+    return op(etype, eid, action, fields, **kw)
+
+
+def resource(creator, nonce, extra=None, author="resadmin", t=T0, deps=None):
+    """A Resource Put with a creator-derived id; returns (signed op, resource_id)."""
+    rid = creator_id("resource-id", KID[creator], nonce)
+    f = {1: "backup subscription", 3: 1, 4: 2, 5: SEALED, 6: 0, 9: 1, 10: 2, 13: KID[creator], 14: nonce}
+    f.update(extra or {})
+    f = {k: v for k, v in f.items() if v is not None}
+    return signed(rop(RES, rid, PUT, f, author=author, t=t, deps=deps), author), rid
+
+
+def assign(rid, idx, epoch, holder, state=1, extra=None, author="resadmin", t=T0, deps=None):
+    """A SeatLease assignment: identity, holder, state. holder = (kind, id[, slot])."""
+    f = {1: rid, 2: idx, 3: epoch, 4: holder[0], 5: holder[1], 7: state}
+    if len(holder) > 2:
+        f[6] = holder[2]
+    f.update(extra or {})
+    return signed(rop(SEAT, seat_lease_id(rid, idx, epoch), PUT, f, author=author, t=t, deps=deps), author)
+
+
+def lease_put(rid, idx, epoch, fields, author="resadmin", t=T0, deps=None):
+    return signed(rop(SEAT, seat_lease_id(rid, idx, epoch), PUT, fields, author=author, t=t, deps=deps), author)
+
+
+def hs(*ops):
+    return [op_hash(o) for o in ops]
+
+
+# ---- resources.json ------------------------------------------------------------------------
+
+def gen_resources():
+    cases = []
+
+    def one(name, comment, ops, codes, now=NOW_R):
+        cases.append(log_case(name, comment, ops, now=now, expect=codes, chain=CHAIN_R, aums=AUMS_R))
+
+    n1, n2 = blake(b"nonce 1")[:16], blake(b"nonce 2")[:16]
+    full_fields = {
+        1: "backup subscription", 2: "provider-a.example", 3: 1, 4: 1, 5: SEALED, 6: 0, 7: 3, 8: 2, 9: 1, 10: 3,
+        11: USER_ID, 12: 1, 13: KID["resadmin"], 14: n1, 15: 2, 16: {1: 1_700_000_000, 2: 1},
+        17: 500 * 10**9, 18: 1_800_000_000, 19: 3, 20: "DE/AS64500", 21: 2, 22: 3600, 23: 604800,
+        24: NODE_GW, 25: NODE_GW2, 26: 3600, 27: True, 28: 1, 29: ["geo:de", "tier:backup"],
+        30: {1: 2, 2: {1: 30, 5: 5 << 20}, 4: {1: 60}}, 31: {1: 600_000, 2: 750_000, 5: 1, 6: 50_000},
+        32: {1: True, 2: 600, 3: 1800}, 33: 40, 34: 3, 35: 86400 * 7, 99: "unknown field"}
+    rid1 = creator_id("resource-id", KID["resadmin"], n1)
+    full = s(rop(RES, rid1, PUT, full_fields, author="resadmin"), "resadmin")
+    one("resource-every-field", "Resource Put with every field 1..35 (and an unknown field 99) by a res:write key",
+        [full], ["ok"])
+    r_own, rid_own = resource("delegate", n2, author="delegate")
+    r_adm, rid_adm = resource("resadmin", n2)
+    one("resource-for-delegate", "A full-scope key creates a resource owned by another key (creator_key = delegate)",
+        [resource("delegate", n1)[0]], ["ok"])
+    one("resource-no-scope", "The owner key has no res:write", [resource("owner", n1, author="owner")[0]],
+        ["no_scope"])
+    one("resource-random-id", "Ids without creator fields are random 16 bytes (full scope)",
+        [s(rop(RES, blake(b"random id")[:16], PUT, {1: "r", 3: 1}, author="resadmin"), "resadmin")], ["ok"])
+    one("resource-tombstone-revoke", "Tombstone and Revoke of a Resource need res:write",
+        [s(rop(RES, rid_adm, TOMB, author="resadmin"), "resadmin"), s(rop(RES, rid_adm, REVOKE, author="resadmin"),
+                                                                       "resadmin")], ["ok", "ok"])
+
+    # @own (step 8a)
+    upd_ok = s(rop(RES, rid_own, PUT, {28: 2}, author="delegate", t=T0 + 1, deps=hs(r_own)), "delegate")
+    upd_nodep = s(rop(RES, rid_own, PUT, {28: 2}, author="delegate", t=T0 + 1), "delegate")
+    upd_other = s(rop(RES, rid_adm, PUT, {28: 2}, author="delegate", t=T0 + 1, deps=hs(r_adm)), "delegate")
+    tomb_own = s(rop(RES, rid_own, TOMB, author="delegate", t=T0 + 2, deps=hs(r_own)), "delegate")
+    rev_own = s(rop(RES, rid_own, REVOKE, author="delegate", t=T0 + 3, deps=hs(r_own)), "delegate")
+    one("own-resource", "@own: create own resource; update and tombstone/revoke with the creation op in Deps; "
+        "without it, or on another creator's resource -> not_owner",
+        [r_own, r_adm, upd_ok, upd_nodep, upd_other, tomb_own, rev_own],
+        ["ok", "ok", "ok", "not_owner", "not_owner", "ok", "ok"])
+    one("own-resource-other-creator", "@own key cannot create a resource for another creator",
+        [resource("resadmin", n1, author="delegate")[0]], ["not_owner"])
+    one("own-resource-random-id", "@own key cannot create a random-id resource (no owner)",
+        [s(rop(RES, blake(b"random id")[:16], PUT, {1: "r"}, author="delegate"), "delegate")], ["not_owner"])
+    one("own-bad-body-first", "Step 7 runs before step 8: a malformed @own op is bad_body, not not_owner",
+        [s(rop(RES, rid_adm, PUT, {3: 9}, author="delegate"), "delegate")], ["bad_body"])
+
+    sl_ok = assign(rid_own, 0, 0, (2, NODE_GW), author="delegate", t=T0 + 5, deps=hs(r_own))
+    sl_nodep = assign(rid_own, 0, 1, (2, NODE_GW), author="delegate", t=T0 + 5)
+    sl_other = assign(rid_adm, 0, 0, (2, NODE_GW), author="delegate", t=T0 + 5, deps=hs(r_adm))
+    sl_partial = lease_put(rid_own, 0, 0, {7: 3}, author="delegate", t=T0 + 6, deps=hs(r_own, sl_ok))
+    sl_partial_noid = lease_put(rid_own, 0, 0, {7: 2}, author="delegate", t=T0 + 6, deps=hs(r_own))
+    sl_tomb = signed(rop(SEAT, seat_lease_id(rid_own, 0, 0), TOMB, author="delegate", t=T0 + 7,
+                         deps=hs(r_own, sl_ok)), "delegate")
+    one("own-seat-lease", "@own SeatLease: identity from the op or a same-entity Put in Deps, plus the own "
+        "Resource op in Deps",
+        [r_own, r_adm, sl_ok, sl_nodep, sl_other, sl_partial, sl_partial_noid, sl_tomb],
+        ["ok", "ok", "ok", "not_owner", "not_owner", "ok", "not_owner", "ok"])
+
+    pid_own = creator_id("policy-id", KID["delegate"], n1)
+    pol = {1: "family", 2: {1: [rid_own]}, 3: {1: [USER_ID]}, 4: 1, 5: 1, 6: 10, 7: 2, 12: KID["delegate"], 13: n1}
+    p_ok = s(rop(POLICY, pid_own, PUT, pol, author="delegate", t=T0 + 5, deps=hs(r_own)), "delegate")
+    p_tags = s(rop(POLICY, pid_own, PUT, pol | {2: {1: [rid_own], 2: ["geo:de"]}}, author="delegate", t=T0 + 6,
+                   deps=hs(r_own)), "delegate")
+    p_other = s(rop(POLICY, pid_own, PUT, pol | {2: {1: sorted([rid_own, rid_adm])}}, author="delegate", t=T0 + 7,
+                    deps=hs(r_own, r_adm)), "delegate")
+    p_nodep = s(rop(POLICY, pid_own, PUT, pol, author="delegate", t=T0 + 8), "delegate")
+    p_partial = s(rop(POLICY, pid_own, PUT, {6: 20}, author="delegate", t=T0 + 9, deps=hs(p_ok)), "delegate")
+    qid_own = creator_id("pool-id", KID["delegate"], n2)
+    q_ok = s(rop(POOL, qid_own, PUT, {1: "users", 2: {1: [rid_own]}, 3: 1, 5: {6: 1}, 6: 500_000, 7: 900_000,
+                                      12: KID["delegate"], 13: n2}, author="delegate", t=T0 + 5, deps=hs(r_own)),
+             "delegate")
+    q_kinds = s(rop(POOL, qid_own, PUT, {2: {3: [1]}, 12: KID["delegate"], 13: n2}, author="delegate", t=T0 + 6),
+                "delegate")
+    one("own-policy-pool", "@own policies and pools: resources only by explicit own ids with creation ops in Deps; "
+        "tags, kinds or another creator's resource -> not_owner",
+        [r_own, r_adm, p_ok, p_tags, p_other, p_nodep, p_partial, q_ok, q_kinds],
+        ["ok", "ok", "ok", "not_owner", "not_owner", "not_owner", "ok", "ok", "not_owner"])
+
+    # single-allocator rule (step 8b)
+    r_alloc, rid_alloc = resource("resadmin", blake(b"nonce alloc")[:16], {24: NODE_GW})
+    r_noalloc, rid_noalloc = resource("resadmin", blake(b"nonce noalloc")[:16])
+    a_ok = assign(rid_alloc, 0, 0, (2, NODE_GW), author="issuer", t=T0 + 5, deps=hs(r_alloc))
+    a_nodep = assign(rid_alloc, 0, 1, (2, NODE_GW), author="issuer", t=T0 + 5)
+    a_none = assign(rid_noalloc, 0, 0, (2, NODE_GW), author="issuer", t=T0 + 5, deps=hs(r_noalloc))
+    a_other = assign(rid_alloc, 1, 0, (2, NODE_GW2), author="issuer2", t=T0 + 5, deps=hs(r_alloc))
+    a_tomb = signed(rop(SEAT, seat_lease_id(rid_alloc, 0, 0), TOMB, author="issuer", t=T0 + 6,
+                        deps=hs(r_alloc, a_ok)), "issuer")
+    a_hosted = assign(rid_noalloc, 1, 0, (2, NODE_GW), author="hosted", t=T0 + 5)
+    a_label = assign(rid_noalloc, 2, 0, (2, NODE_GW), author="adminlabel", t=T0 + 5)
+    a_res = s(rop(RES, rid_alloc, PUT, {28: 2}, author="issuer", t=T0 + 5), "issuer")
+    one("allocator", "Issuer keys write leases only with a Resource op naming their node as allocator_node in Deps "
+        "(not_allocator otherwise); the hosted service key and an admin key with an issuer-like label are not "
+        "issuer keys; issuer keys cannot write resources",
+        [r_alloc, r_noalloc, a_ok, a_nodep, a_none, a_other, a_tomb, a_hosted, a_label, a_res],
+        ["ok", "ok", "ok", "not_allocator", "not_allocator", "not_allocator", "ok", "ok", "ok", "no_scope"])
+
+    # groups, membership, tags
+    one("groups-and-tags", "Group of each kind, User.groups/tags, Node.groups/exit_trust",
+        [s(rop(GROUP, GROUP_U, PUT, {1: "vip", 2: 1, 3: 5, 4: ["tier:vip"]})),
+         s(rop(GROUP, GROUP_N, PUT, {1: "eu nodes", 2: 2})),
+         s(rop(USER, USER_ID, PUT, {1: "Alice", 5: [GROUP_U], 6: ["geo:de", "tier:vip"]})),
+         s(rop(NODE, NODE_GW, PUT, {6: "EU", 11: [GROUP_N], 12: 80})),
+         s(rop(GROUP, GROUP_U, TOMB, t=T0 + 1))], ["ok"] * 5)
+    one("group-no-scope", "Group needs users:write", [s(rop(GROUP, GROUP_U, PUT, {1: "g"}, author="delegate"),
+                                                        "delegate")], ["no_scope"])
+    for name, etype, act in (("seat-revoke", SEAT, REVOKE), ("group-revoke", GROUP, REVOKE),
+                             ("policy-revoke", POLICY, REVOKE), ("pool-revoke", POOL, REVOKE)):
+        eid = bytes(32) if etype == SEAT else bytes(16)
+        one(name, "Revoke is not defined for this entity", [s(rop(etype, eid, act, author="resadmin"), "resadmin")],
+            ["unsupported_body"])
+
+    # step 7 body checks
+    rid0 = blake(b"plain resource")[:16]
+    lid = seat_lease_id(rid0, 0, 0)
+    good_seat = {1: rid0, 2: 0, 3: 0, 4: 1, 5: DEV1, 6: 0, 7: 1}
+    pid = blake(b"plain policy")[:16]
+    qid = blake(b"plain pool")[:16]
+    bad = [
+        ("resource-short-id", RES, rid0[:15], {1: "r"}, "Resource id is 16 bytes"),
+        ("resource-label-long", RES, rid0, {1: "x" * 65}, "label 1..64 bytes"),
+        ("resource-label-empty", RES, rid0, {1: ""}, "label 1..64 bytes"),
+        ("resource-provider-upper", RES, rid0, {2: "Provider"}, "provider [a-z0-9._-]"),
+        ("resource-kind-3", RES, rid0, {3: 3}, "kind 1..2"),
+        ("resource-sealed-short", RES, rid0, {5: bytes(39)}, "source_sealed >= 40 bytes"),
+        ("resource-capacity-zero", RES, rid0, {10: 0}, "capacity 1..65535"),
+        ("resource-pool-seats-alone", RES, rid0, {12: 1}, "pool_seats only with owner_user"),
+        ("resource-creator-alone", RES, rid0, {13: KID["resadmin"]}, "creator_key only with id_nonce"),
+        ("resource-creator-mismatch", RES, rid0, {13: KID["resadmin"], 14: n1}, "id must match the derivation"),
+        ("resource-capacity-unlimited", RES, rid0, {9: 3, 10: 5}, "no capacity with capacity_mode unlimited"),
+        ("resource-refresh-inline", RES, rid0, {4: 2, 26: 3600}, "no refresh_sec for inline sources"),
+        ("resource-refresh-low", RES, rid0, {26: 899}, "refresh_sec 900..86400"),
+        ("resource-period-days", RES, rid0, {16: {1: 0, 2: 2}}, "Period.Days required for unit 2"),
+        ("resource-period-month-days", RES, rid0, {16: {1: 0, 2: 1, 3: 30}}, "Period.Days only for unit 2/3"),
+        ("resource-cohort", RES, rid0, {20: "de/AS1"}, "home_cohort grammar"),
+        ("resource-cohort-as0", RES, rid0, {20: "DE/AS0123"}, "ASN without leading zero"),
+        ("resource-tags-unsorted", RES, rid0, {29: ["b:x", "a:x"]}, "tags strictly ascending"),
+        ("resource-tag-space", RES, rid0, {29: ["a b"]}, "tag grammar"),
+        ("resource-pacing-order", RES, rid0, {31: {1: 900_000}}, "Lo <= Target with defaults"),
+        ("resource-pacing-ppm", RES, rid0, {31: {6: 1_000_001}}, "ppm <= 1000000"),
+        ("resource-monitor-tier", RES, rid0, {30: {2: {1: 1 << 32}}}, "TierParams uint32"),
+        ("resource-loan-bool", RES, rid0, {32: {1: 1}}, "LoanParams.Enabled bool"),
+        ("resource-exit-trust", RES, rid0, {33: 101}, "exit_trust 0..100"),
+        ("resource-budget-period", RES, rid0, {35: 0}, "source_period_sec >= 1"),
+        ("seat-short-id", SEAT, lid[:31], {7: 2}, "SeatLease id 32 bytes"),
+        ("seat-wrong-id", SEAT, blake(b"wrong"), good_seat, "id must equal lease_id"),
+        ("seat-holder-alone", SEAT, lid, {4: 2, 5: NODE_GW}, "holder only with identity and state"),
+        ("seat-holder-no-state", SEAT, lid, {k: v for k, v in good_seat.items() if k != 7}, "holder needs state"),
+        ("seat-device-no-slot", SEAT, lid, {k: v for k, v in good_seat.items() if k != 6}, "slot iff device holder"),
+        ("seat-node-slot", SEAT, lid, good_seat | {4: 2, 5: NODE_GW}, "no slot for a node holder"),
+        ("seat-node-short-id", SEAT, lid, {k: v for k, v in good_seat.items() if k != 6} | {4: 2},
+         "node holder id 32 bytes"),
+        ("seat-slot-alone", SEAT, lid, {6: 0}, "slot without holder"),
+        ("seat-profile-no-gen", SEAT, lid, {9: SEALED_PROFILE}, "profile_sealed with secret_gen"),
+        ("seat-gen-no-profile", SEAT, lid, {10: 0}, "secret_gen with profile_sealed"),
+        ("seat-profile-short", SEAT, lid, {9: bytes(39), 10: 0}, "profile_sealed >= 40 bytes"),
+        ("seat-loan-not-less", SEAT, lid, good_seat | {14: 0}, "loan_of_epoch < lease_epoch"),
+        ("seat-loan-alone", SEAT, lid, {14: 0}, "loan_of_epoch only with lease_epoch"),
+        ("seat-idx-max", SEAT, seat_lease_id(rid0, 65535, 0), good_seat | {2: 65535}, "seat_idx 0..65534"),
+        ("seat-state-5", SEAT, lid, {7: 5}, "state 1..4"),
+        ("group-short-id", GROUP, b"g", {1: "g"}, "Group id 16 bytes"),
+        ("group-kind-3", GROUP, GROUP_U, {2: 3}, "kind 1..2"),
+        ("policy-selector-users", POLICY, pid, {3: {1: [b"b", b"a"]}}, "Selector lists strictly ascending"),
+        ("policy-selector-all", POLICY, pid, {3: {6: 4}}, "Selector.All 1..3"),
+        ("policy-resources-len", POLICY, pid, {2: {1: [bytes(15)]}}, "ResourceSelector.Resources 16 bytes"),
+        ("policy-shrink-dup", POLICY, pid, {9: [3, 1, 3]}, "shrink_order without duplicates"),
+        ("policy-classes-empty", POLICY, pid, {8: [""]}, "classes non-empty text"),
+        ("policy-lend-dwell", POLICY, pid, {10: {1: True, 6: 2}}, "LendParams.DwellS required for return 2"),
+        ("policy-max-seats-zero", POLICY, pid, {7: 0}, "max_seats 1..65535"),
+        ("policy-creator-mismatch", POLICY, pid, {12: KID["resadmin"], 13: n1}, "policy id derivation"),
+        ("pool-ceil-below", POOL, qid, {6: 600_000, 7: 500_000}, "ceil_ppm >= guaranteed_ppm"),
+        ("pool-ppm", POOL, qid, {6: 1_000_001}, "guaranteed_ppm <= 1000000"),
+        ("pool-parent-len", POOL, qid, {4: bytes(32)}, "parent 16 bytes"),
+        ("user-groups-len", USER, USER_ID, {5: [bytes(15)]}, "User.groups 16-byte ids"),
+        ("user-tags-unsorted", USER, USER_ID, {6: ["z", "a"]}, "User.tags sorted"),
+        ("node-groups-unsorted", NODE, NODE_GW, {11: [GROUP_U, GROUP_N] if GROUP_U > GROUP_N else [GROUP_N, GROUP_U]},
+         "Node.groups sorted"),
+        ("node-exit-trust", NODE, NODE_GW, {12: 101}, "Node.exit_trust 0..100"),
+    ]
+    for name, etype, eid, fields, comment in bad:
+        author = "owner" if etype in (USER, NODE, GROUP) else "resadmin"
+        one(name, comment, [s(rop(etype, eid, PUT, fields, author=author), author)], ["bad_body"])
+    okb = [
+        ("seat-device-ok", SEAT, lid, good_seat | {9: SEALED_PROFILE, 10: 0, 11: USER_ID, 12: 0, 13: 1_800_000_000}),
+        ("seat-node-ok", SEAT, lid, {k: v for k, v in good_seat.items() if k != 6} | {4: 2, 5: NODE_GW}),
+        ("seat-partial-ok", SEAT, lid, {7: 2, 8: (T0 + 1800_000) << 16}),
+        ("seat-loan-ok", SEAT, seat_lease_id(rid0, 0, 3), good_seat | {3: 3, 14: 2}),
+        ("policy-full-ok", POLICY, pid, {1: "p", 2: {2: ["geo:de"], 3: [1, 2]}, 3: {2: [GROUP_U], 5: ["tier:vip"], 6: 3},
+                                         4: 2, 5: 2, 6: 0, 7: 1, 8: ["bulk", "web"], 9: [6, 1], 10: {1: True, 6: 2, 7: 60},
+                                         11: 1}),
+        ("pool-full-ok", POOL, qid, {1: "q", 2: {1: [rid0]}, 3: 2, 4: blake(b"parent")[:16], 5: {4: [GROUP_N]}, 6: 0,
+                                     7: 1_000_000, 8: 3, 9: 2, 10: 10**9, 11: 2}),
+        ("resource-period-days-ok", RES, rid0, {16: {1: 0, 2: 3, 3: 30}, 20: "DE", 31: {1: 0, 2: 0, 3: 0, 4: 0}}),
+    ]
+    for name, etype, eid, fields in okb:
+        one(name, "Valid " + name.rsplit("-", 1)[0], [s(rop(etype, eid, PUT, fields, author="resadmin"), "resadmin")],
+            ["ok"])
+    write("oplog/resources", "Resource layer: entities 7..11, User/Node fields, @own (not_owner), single allocator "
+          "(not_allocator), step 7 sub-steps; State", cases, spec=SPEC_RES)
+
+
+# ---- seats.json ----------------------------------------------------------------------------
+
+GW, GW2 = (2, NODE_GW), (2, NODE_GW2)
+D1, D2, D3 = (1, DEV1, 0), (1, DEV2, 1), (1, DEV3, 0)
+DAY = 86_400_000
+
+
+def gen_seats():
+    cases = []
+    nonce = blake(b"seat resource nonce")[:16]
+    holders = [s(rop(USER, USER_ID, PUT, {1: "Alice"}, t=T0 - 100)),
+               s(rop(DEVICE, DEV1, PUT, {1: USER_ID, 3: 1, 5: 0, 6: 0}, t=T0 - 100)),
+               s(rop(DEVICE, DEV2, PUT, {1: USER_ID, 3: 3, 5: 1, 6: 0}, t=T0 - 100)),
+               s(rop(DEVICE, DEV3, PUT, {1: USER_ID, 3: 4, 5: 0, 6: 0}, t=T0 - 100)),
+               s(rop(NODE, NODE_GW, PUT, {6: "EU"}, t=T0 - 100)),
+               s(rop(NODE, NODE_GW2, PUT, {6: "US"}, t=T0 - 100))]
+
+    def case(name, comment, build, res_extra=None, now=NOW_R, bad=()):
+        """build(r_op, rid) -> list of case ops; bad = indices (into the case ops) that are not ok."""
+        r_op, rid = resource("resadmin", nonce, res_extra)
+        ops = build(r_op, rid)
+        allops = holders + [r_op] + ops
+        log = Log(CHAIN_R, [enc(m) for m in allops], now)
+        st = log.statuses()
+        want = ["ok"] * (len(holders) + 1) + ["ok" if i not in bad else st[len(holders) + 1 + i]
+                                               for i in range(len(ops))]
+        assert st == want and all(st[len(holders) + 1 + i] != "ok" for i in bad), (name, st)
+        cases.append(log_case(name, comment, allops, now=now, orders=perms(len(allops)), chain=CHAIN_R,
+                              aums=AUMS_R, seats=True))
+
+    def rel(rid, idx, epoch, t, state=3, extra=None, deps=None, author="resadmin"):
+        return lease_put(rid, idx, epoch, {7: state} | (extra or {}), t=t, deps=deps, author=author)
+
+    def chain_of(rid, r, steps, idx=0, author="resadmin"):
+        """steps: [(epoch, holder, t_assign, t_release or None, extra)] linked one after another."""
+        out, prev_rel = [], None
+        for epoch, holder, ta, tr, extra in steps:
+            deps = hs(r) + ([op_hash(prev_rel)] if prev_rel else [])
+            a = assign(rid, idx, epoch, holder, t=ta, deps=deps, extra=extra, author=author)
+            out.append(a)
+            prev_rel = None
+            if tr is not None:
+                prev_rel = rel(rid, idx, epoch, tr, deps=hs(a))
+                out.append(prev_rel)
+        return out
+
+    T = T0
+    case("single", "One anchored epoch held by a gateway node: compiled, no sources used",
+         lambda r, rid: [assign(rid, 0, 0, GW, t=T + 10, deps=hs(r))])
+    case("root-conflict-hlc", "Two unanchored assignments of epoch 0 with different holders: smaller HLC wins",
+         lambda r, rid: [assign(rid, 0, 0, GW, t=T + 20), assign(rid, 0, 0, GW2, t=T + 10)])
+    case("root-conflict-anchored", "An anchored assignment beats an unanchored one with a smaller HLC",
+         lambda r, rid: [assign(rid, 0, 0, GW, t=T + 20, deps=hs(r)), assign(rid, 0, 0, GW2, t=T + 10)])
+    case("root-conflict-hash", "Equal HLC, both unanchored: smaller op_hash wins",
+         lambda r, rid: [assign(rid, 0, 0, GW, t=T + 10), assign(rid, 0, 0, GW2, t=T + 10)])
+    case("root-anchor-needs-later-time", "Deps contain the resource op but Time is not greater: unanchored",
+         lambda r, rid: [assign(rid, 0, 0, GW, t=T, deps=hs(r)), assign(rid, 0, 0, GW2, t=T - 1)])
+    case("repeat-same-holder", "A later assignment of the same epoch and holder is a repetition: no alarm",
+         lambda r, rid: [assign(rid, 0, 0, GW, t=T + 10, deps=hs(r)),
+                         assign(rid, 0, 0, GW, t=T + 30, extra={12: 1})])
+    case("roots-two-epochs", "Two unlinked epochs (0 and 3) of one seat: conflict order decides, the other "
+         "raises seat_conflict",
+         lambda r, rid: [assign(rid, 0, 0, GW, t=T + 10, deps=hs(r)), assign(rid, 0, 3, GW2, t=T + 5, deps=hs(r))])
+    case("rebind-after-release", "Epoch 0 released, epoch 1 linked to the release op: new holder, one source",
+         lambda r, rid: chain_of(rid, r, [(0, GW, T + 10, T + 20, None), (1, GW2, T + 30, None, None)]))
+
+    def reactivated(r, rid):
+        a0 = assign(rid, 0, 0, GW, t=T + 10, deps=hs(r))
+        r0 = rel(rid, 0, 0, T + 20, deps=hs(a0))
+        back = rel(rid, 0, 0, T + 25, state=1, deps=hs(r0))
+        return [a0, r0, back, assign(rid, 0, 1, GW2, t=T + 30, deps=hs(r, r0))]
+    case("rebind-while-active", "Epoch 0 released and set active again (aborted loan): the successor waits, "
+         "seat_rebind_blocked", reactivated)
+    case("rebind-never", "rebind_policy never: no successor",
+         lambda r, rid: chain_of(rid, r, [(0, GW, T + 10, T + 20, None), (1, GW2, T + 30, None, None)]),
+         res_extra={21: 1})
+    case("manual-only", "rebind_policy manual_only: the hosted service key (res:lease) is blocked on seat 0, "
+         "the resource admin (res:write) passes on seat 1",
+         lambda r, rid: chain_of(rid, r, [(0, GW, T + 10, T + 20, None)], idx=0)
+         + [assign(rid, 0, 1, GW2, t=T + 30, author="hosted",
+                   deps=hs(r, rel(rid, 0, 0, T + 20, deps=hs(assign(rid, 0, 0, GW, t=T + 10, deps=hs(r))))))]
+         + chain_of(rid, r, [(0, GW, T + 10, T + 20, None), (1, GW2, T + 30, None, None)], idx=1),
+         res_extra={21: 2})
+
+    def cooldown_until(r, rid):
+        out = []
+        for idx, t1 in ((0, T + 999), (1, T + 1000)):
+            a0 = assign(rid, idx, 0, GW, t=T + 10, deps=hs(r))
+            r0 = rel(rid, idx, 0, T + 20, state=2, extra={8: (T + 1000) << 16}, deps=hs(a0))
+            out += [a0, r0, assign(rid, idx, 1, GW2, t=t1, deps=hs(r, r0))]
+        return out
+    case("cooldown-until", "cooldown_until = T+1000 ms: a successor at T+999 is blocked, at T+1000 it passes",
+         cooldown_until)
+
+    def cooldown_sec(r, rid):
+        out = []
+        for idx, t1 in ((0, T + 20 + 59_999), (1, T + 20 + 60_000)):
+            out += chain_of(rid, r, [(0, GW, T + 10, T + 20, None), (1, GW2, t1, None, None)], idx=idx)
+        return out
+    case("cooldown-sec", "cooldown_sec = 60: the successor needs 60 s after the release op",
+         cooldown_sec, res_extra={22: 60})
+
+    def dwell(r, rid):
+        out = []
+        for idx, t1 in ((0, T + 10 + 604_800_000 - 1), (1, T + 10 + 604_800_000)):
+            out += chain_of(rid, r, [(0, D1 if idx == 0 else D3, T + 10, T + 20, None),
+                                     (1, D2, t1, None, None)], idx=idx)
+        return out
+    case("min-dwell-direct", "direct delivery: min_dwell_sec defaults to 7 days, measured from the holder op",
+         dwell, res_extra={8: 2})
+    case("min-dwell-holder-gone", "The holder of epoch 0 is revoked: min_dwell_sec no longer applies",
+         lambda r, rid: chain_of(rid, r, [(0, D1, T + 10, T + 20, None), (1, D2, T + 30, None, None)])
+         + [s(rop(DEVICE, DEV1, REVOKE, t=T + 25))], res_extra={8: 2})
+    case("min-dwell-huge", "min_dwell_sec = 2^63-1: no overflow, the successor is blocked",
+         lambda r, rid: chain_of(rid, r, [(0, GW, T + 10, T + 20, None), (1, GW2, T + 30, None, None)]),
+         res_extra={23: U63_MAX})
+    steps4 = [(0, GW, T + 10, T + 20, None), (1, GW2, T + 30, T + 40, None), (2, GW, T + 50, T + 60, None),
+              (3, GW2, T + 70, None, None)]
+    case("source-budget", "Default budget of 2 sources per 30 days: the third new epoch raises seat_source_budget",
+         lambda r, rid: chain_of(rid, r, steps4))
+    case("source-budget-window", "source_period_sec = 15: only epochs within 15 s of the new one count",
+         lambda r, rid: chain_of(rid, r, [(0, GW, T + 10, T + 20, None), (1, GW2, T + 10_000, T + 10_010, None),
+                                          (2, GW, T + 20_000, T + 20_010, None), (3, GW2, T + 30_000, None, None)]),
+         res_extra={35: 15})
+    case("source-budget-zero", "max_sources_per_period = 0: the seat never gets a new source",
+         lambda r, rid: chain_of(rid, r, [(0, GW, T + 10, T + 20, None), (1, GW2, T + 30, None, None)]),
+         res_extra={34: 0})
+    case("source-budget-holder-gone", "max_sources_per_period = 0 but the gateway node is revoked: rebind allowed",
+         lambda r, rid: chain_of(rid, r, [(0, GW, T + 10, T + 20, None), (1, GW2, T + 30, None, None)])
+         + [s(rop(NODE, NODE_GW, REVOKE, t=T + 25))], res_extra={34: 0})
+
+    def loan(return_holder=D1, link_state=3, t_return=T + 2000):
+        def build(r, rid):
+            a0 = assign(rid, 0, 0, D1, t=T + 10, deps=hs(r), extra={11: USER_ID})
+            d0 = rel(rid, 0, 0, T + 20, state=4, deps=hs(a0))
+            r0 = rel(rid, 0, 0, T + 30, state=link_state, deps=hs(d0))
+            a1 = assign(rid, 0, 1, D2, t=T + 40, deps=hs(r, r0), extra={11: USER_ID, 13: 2_000_000, 14: 0})
+            d1 = rel(rid, 0, 1, T + 50, state=4, deps=hs(a1))
+            c1 = rel(rid, 0, 1, T + 60, state=2, extra={8: (T + 2000) << 16}, deps=hs(d1))
+            a2 = assign(rid, 0, 2, return_holder, t=t_return, deps=hs(r, c1), extra={11: USER_ID})
+            return [a0, d0, r0, a1, d1, c1, a2]
+        return build
+    loan_res = {8: 2, 32: {1: True}}
+    case("loan", "direct seat lent: drain, release, loan epoch (loan_of_epoch = 0), drain, rest, return to the "
+         "owner device; loans skip min_dwell_sec", loan(), res_extra=loan_res)
+    case("loan-disabled", "Resource.loan not enabled: the loan epoch is blocked", loan(), res_extra={8: 2})
+    case("loan-from-cooldown", "A loan must follow a release (state 3), not a cooldown", loan(link_state=2),
+         res_extra=loan_res)
+    case("loan-return-wrong-holder", "The epoch after a loan must return the seat to the owner's holder",
+         loan(return_holder=D3), res_extra=loan_res)
+    case("loan-early-return", "The return waits for cooldown_until of the loan epoch", loan(t_return=T + 1999),
+         res_extra=loan_res)
+    case("capacity-shed", "capacity_mode fixed, capacity 2: seat 2 is shed (not compiled), seat 1 is compiled",
+         lambda r, rid: [assign(rid, 1, 0, GW, t=T + 10, deps=hs(r)), assign(rid, 2, 0, GW2, t=T + 10, deps=hs(r))])
+    case("capacity-unknown-default", "capacity_mode unknown without capacity: soft cap 4, seat 3 compiled, seat 4 shed",
+         lambda r, rid: [assign(rid, 3, 0, GW, t=T + 10, deps=hs(r)), assign(rid, 4, 0, GW2, t=T + 10, deps=hs(r))],
+         res_extra={9: 2, 10: None})
+    na = phys(NOW_R) // 1000
+    case("not-after", "not_after = now (seconds): not compiled; not_after = now + 1: compiled",
+         lambda r, rid: [assign(rid, 0, 0, GW, t=T + 10, deps=hs(r), extra={13: na}),
+                         assign(rid, 1, 0, GW2, t=T + 10, deps=hs(r), extra={13: na + 1})])
+    case("holder-gone-slot", "Device holder whose slot differs from Device.slot: not compiled",
+         lambda r, rid: [assign(rid, 0, 0, (1, DEV2, 0), t=T + 10, deps=hs(r))])
+    case("resource-paused", "Resource status paused: not compiled", lambda r, rid: [assign(rid, 0, 0, GW, t=T + 10,
+                                                                                             deps=hs(r))],
+         res_extra={28: 2})
+    case("resource-node-traffic", "kind node_traffic has no seats", lambda r, rid: [assign(rid, 0, 0, GW, t=T + 10,
+                                                                                            deps=hs(r))],
+         res_extra={3: 2})
+    case("resource-revoked", "A revoked resource has no seats",
+         lambda r, rid: [assign(rid, 0, 0, GW, t=T + 10, deps=hs(r)),
+                         s(rop(RES, rid, REVOKE, author="resadmin", t=T + 20), "resadmin")])
+
+    def tomb(r, rid):
+        out = chain_of(rid, r, [(0, GW, T + 10, T + 20, None)])
+        t0 = signed(rop(SEAT, seat_lease_id(rid, 0, 0), TOMB, author="resadmin", t=T + 25), "resadmin")
+        a1 = assign(rid, 0, 1, GW2, t=T + 30, deps=hs(r, out[1]))
+        a_only = assign(rid, 1, 0, GW, t=T + 10, deps=hs(r))
+        t1 = signed(rop(SEAT, seat_lease_id(rid, 1, 0), TOMB, author="resadmin", t=T + 25), "resadmin")
+        return out + [t0, a1, a_only, t1]
+    case("tombstoned-epoch", "A tombstoned epoch counts as released and still links its successor (seat 0); "
+         "a tombstoned current epoch is not compiled (seat 1)", tomb)
+
+    def succ_conflict(r, rid):
+        out = chain_of(rid, r, [(0, GW, T + 10, T + 20, None)])
+        return out + [assign(rid, 0, 1, GW2, t=T + 40, deps=hs(r, out[1])),
+                      assign(rid, 0, 2, GW, t=T + 30, deps=hs(out[1]))]
+    case("successor-conflict", "Two successors of one release: the anchored one wins over an unanchored one "
+         "with a smaller HLC", succ_conflict)
+
+    def loser_desc(r, rid):
+        a0 = assign(rid, 0, 0, GW, t=T + 10, deps=hs(r))
+        a5 = assign(rid, 0, 5, GW2, t=T + 5)
+        r5 = rel(rid, 0, 5, T + 6, deps=hs(a5))
+        return [a0, a5, r5, assign(rid, 0, 6, GW2, t=T + 30, deps=hs(r, r5))]
+    case("loser-descendant", "The successor of a losing root raises seat_conflict", loser_desc)
+
+    def cycle(r, rid):
+        ra, rb = rel(rid, 0, 0, T + 5), rel(rid, 0, 1, T + 5)
+        return [ra, rb, assign(rid, 0, 0, GW, t=T + 10, deps=hs(r, rb)), assign(rid, 0, 1, GW2, t=T + 10, deps=hs(r, ra))]
+    case("no-root", "Two epochs linked to each other: no root, both raise seat_conflict, no view", cycle)
+
+    def lower_epoch(r, rid):
+        out = chain_of(rid, r, [(3, GW, T + 10, T + 20, None)])
+        return out + [assign(rid, 0, 1, GW2, t=T + 30, deps=hs(r, out[1]))]
+    case("epoch-not-greater", "A successor with a smaller lease_epoch is blocked", lower_epoch)
+
+    def by_issuer(r, rid):
+        return chain_of(rid, r, [(0, GW, T + 10, T + 20, None), (1, GW2, T + 30, None, None)], author="issuer")
+    case("allocator-chain", "Leases written by the allocator_node's issuer key are projected like any other",
+         by_issuer, res_extra={24: NODE_GW})
+    write("oplog/seats", "Seat projection (README §5.4): chain + op copies + now -> statuses, State, "
+          "SeatProjection and projection_digest; every listed order gives the same projection", cases, spec=SPEC_RES)
+
+
 def main():
     CH.self_test()
     gen_encoding()
     gen_validate()
     gen_merge()
+    gen_resources()
+    gen_seats()
     check = "--check" in sys.argv[1:]
     bad = False
     for name, text in sorted(OUTPUTS.items()):
