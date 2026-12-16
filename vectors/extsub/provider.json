@@ -1,0 +1,69 @@
+{
+  "suite": "extsub/provider",
+  "version": 1,
+  "spec": "spec/extsub/README.md; ADR-0032, ADR-0033",
+  "generator": "spec/vectors/extsub/gen_reference.py",
+  "description": "provider_domain_id = BLAKE2b-256(L(\"ext-provider\") || lp(provider_key))[0:16], provider_key = utf8(Resource.provider) if present and non-empty, else resource_id (spec/extsub §3.3). input.provider absent = field 2 absent.",
+  "cases": [
+    {
+      "name": "label",
+      "comment": "provider label set",
+      "input": {
+        "resource_id": "b92c94c5c499f212ba18ac703998e4d5",
+        "provider": "acme-vpn.example"
+      },
+      "expect": {
+        "provider_key": "61636d652d76706e2e6578616d706c65",
+        "msg": "00176d65736876706e2f76312f6578742d70726f7669646572001061636d652d76706e2e6578616d706c65",
+        "provider_domain_id": "b3d74f4bd6dbda586d11c7693e99490a"
+      }
+    },
+    {
+      "name": "label-shared",
+      "comment": "same label on another resource: same failure domain",
+      "input": {
+        "resource_id": "5ed6cf0949c2404ddeaf5e33f3f15940",
+        "provider": "acme-vpn.example"
+      },
+      "expect": {
+        "provider_key": "61636d652d76706e2e6578616d706c65",
+        "msg": "00176d65736876706e2f76312f6578742d70726f7669646572001061636d652d76706e2e6578616d706c65",
+        "provider_domain_id": "b3d74f4bd6dbda586d11c7693e99490a"
+      }
+    },
+    {
+      "name": "no-label",
+      "comment": "field 2 absent: provider_key = resource_id",
+      "input": {
+        "resource_id": "b92c94c5c499f212ba18ac703998e4d5"
+      },
+      "expect": {
+        "provider_key": "b92c94c5c499f212ba18ac703998e4d5",
+        "msg": "00176d65736876706e2f76312f6578742d70726f76696465720010b92c94c5c499f212ba18ac703998e4d5",
+        "provider_domain_id": "34a7c7d7360a50756a87778c88eb5556"
+      }
+    },
+    {
+      "name": "no-label-2",
+      "comment": "field 2 absent on another resource: distinct domain",
+      "input": {
+        "resource_id": "5ed6cf0949c2404ddeaf5e33f3f15940"
+      },
+      "expect": {
+        "provider_key": "5ed6cf0949c2404ddeaf5e33f3f15940",
+        "msg": "00176d65736876706e2f76312f6578742d70726f766964657200105ed6cf0949c2404ddeaf5e33f3f15940",
+        "provider_domain_id": "ae5e5de539532687b32ff50c7ba7e0fd"
+      }
+    },
+    {
+      "name": "resource-short",
+      "comment": "resource_id of 15 bytes",
+      "input": {
+        "resource_id": "b92c94c5c499f212ba18ac703998e4"
+      },
+      "expect": {
+        "error": "bad_length"
+      }
+    }
+  ]
+}

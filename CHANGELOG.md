@@ -19,6 +19,18 @@ Entry format:
 
 ## Unreleased (v0-draft)
 
+### External subscriptions: crypto and record vectors (ADR-0032 accepted)
+- Suites: `vectors/extsub/secrets.json`, `item.json`, `provider.json`, `hwid.json`, `encoding.json`
+  (new; generator `vectors/extsub/gen_reference.py`, independent reader `read_reference.py`).
+- Compatibility: **additive** (first vectors for `spec/extsub`; no existing suite changed).
+- Defined by: `spec/extsub/README.md` §3.1–§3.3, §4.1–§4.5, §6; ADR-0032 §2, §15.
+  Pins `extsub_secret[g]`, the item AEAD (key, AAD, `nonce ‖ ciphertext` wire) for kinds `source`,
+  `profile`, `snapshot`, the `res/<id>/snap` envelope, `provider_domain_id`, the default HWID with
+  `source_gen`, and canonical CBOR of the §4 records. Clarifies the decode order (CBOR codes, schema,
+  `bad_version`, then value rules in pre-order) and the value rules used as error codes (`bad_length`,
+  `bad_value`, `bad_order`, `auth_failed`, `bad_integer`). Parser fixtures, `dedup_key`, and the
+  `spec/vectors/oplog` / `spec/vectors/bundle` extensions remain pending.
+
 ### Resource layer: client and holder telemetry endpoint (proposed, draft)
 - Suites: none yet (reference vectors for `authority/telemetry` are deferred to a separate commit
   after ADR-0032 is accepted).

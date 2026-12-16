@@ -1,0 +1,775 @@
+{
+  "suite": "extsub/encoding",
+  "version": 1,
+  "spec": "spec/extsub/README.md; ADR-0032, ADR-0033",
+  "generator": "spec/vectors/extsub/gen_reference.py",
+  "description": "Canonical encoding of the spec/extsub §4 records (ADR-0016). input.record names the schema, input.cbor is the encoding; expect.decoded is a named JSON view (bytes as hex, unknown fields as raw CBOR hex under \"unknown\"). Decoding re-encodes byte for byte. expect.error is the first failing check: core/cbor codes and type / non_canonical_record / record_key (schema), then bad_version, then value rules per record in pre-order (bad_length, bad_value, bad_order).",
+  "cases": [
+    {
+      "name": "source-url",
+      "comment": "URL source with UA preset and one allowlisted header",
+      "input": {
+        "record": "ExternalSourcePayload",
+        "cbor": "a4010102783168747470733a2f2f7375622e6578616d706c652e6e65743a383434332f7375622f30313233343536373839616263646566046d76327261794e2f372e31322e3705a16f4163636570742d4c616e677561676562656e"
+      },
+      "expect": {
+        "decoded": {
+          "version": 1,
+          "url": "https://sub.example.net:8443/sub/0123456789abcdef",
+          "user_agent": "v2rayN/7.12.7",
+          "extra_header": {
+            "Accept-Language": "en"
+          }
+        }
+      }
+    },
+    {
+      "name": "source-inline",
+      "comment": "inline payload with file name",
+      "input": {
+        "record": "ExternalSourcePayload",
+        "cbor": "a3010103581923206578616d706c6520696e6c696e65207061796c6f61640a06677375622e747874"
+      },
+      "expect": {
+        "decoded": {
+          "version": 1,
+          "inline_data": "23206578616d706c6520696e6c696e65207061796c6f61640a",
+          "file_name": "sub.txt"
+        }
+      }
+    },
+    {
+      "name": "profile",
+      "comment": "synthetic device profile with the default HWID",
+      "input": {
+        "record": "DeviceProfile",
+        "cbor": "a601010278203533363933663762326239643932376362386164666664346638376232306166036d76327261794e2f372e31322e3704654c696e75780563362e3106697365727665722d6777"
+      },
+      "expect": {
+        "decoded": {
+          "version": 1,
+          "hwid": "53693f7b2b9d927cb8adffd4f87b20af",
+          "user_agent": "v2rayN/7.12.7",
+          "device_os": "Linux",
+          "os_version": "6.1",
+          "device_model": "server-gw"
+        }
+      }
+    },
+    {
+      "name": "profile-uuid",
+      "comment": "HWID in UUID form, no optional fields",
+      "input": {
+        "record": "DeviceProfile",
+        "cbor": "a2010102782431323365343536372d653839622d343264332d613435362d343236363134313734303030"
+      },
+      "expect": {
+        "decoded": {
+          "version": 1,
+          "hwid": "123e4567-e89b-42d3-a456-426614174000"
+        }
+      }
+    },
+    {
+      "name": "snapshot",
+      "comment": "active snapshot: userinfo quota and expiry, ETag, 3 endpoints sorted by ref",
+      "input": {
+        "record": "ExternalSubSnapshot",
+        "cbor": "af01010250b92c94c5c499f212ba18ac703998e4d5031a6b271a800401056922356633612d39632206190e10071a40000000081b0000000500000000091b00000019000000000a1a6b4ea7800b83a8015000d401b54fffa297f94259d9c79d7a2902664564676520410365766c657373046d612e6578616d706c652e6e6574058144c000020b061901bb07a66370626b58200fdff6f76bba0bc6644d7a0d1ca79c136e430820a3d388f6a0f7101afaac8e0263736964440123abcd63736e696f7777772e6578616d706c652e636f6d64666c6f777078746c732d727072782d766973696f6e647479706563746370687365637572697479677265616c69747908a16475756964782430303030303030302d303030302d343030302d383030302d303030303030303030303031a801506483bbe3f5a8f4585520ec0b8b87a1e70369687973746572696132046f6363632e6578616d706c652e6e6574058244c63364095020010db80000000000000000000000090619753007a2646f6266736a73616c616d616e6465726775705f6d627073183208a16870617373776f7264746578616d706c652d70617373776f72642d63636309624e4ca701508a462e069a6563c44c395b1ca435aeeb026745646765204242036674726f6a616e046c3139382e35312e3130302e37061920fb07a463736e696f63646e2e6578616d706c652e6e65746470617468632f7773647479706562777367616c706e5f6832f508a16870617373776f7264736578616d706c652d70617373776f72642d62620c020d010f011001"
+      },
+      "expect": {
+        "decoded": {
+          "version": 1,
+          "resource_id": "b92c94c5c499f212ba18ac703998e4d5",
+          "fetched_at": 1797724800,
+          "health": 1,
+          "etag": "\"5f3a-9c\"",
+          "update_interval_s": 3600,
+          "quota_upload": 1073741824,
+          "quota_download": 21474836480,
+          "quota_total": 107374182400,
+          "expire_at": 1800316800,
+          "endpoints": [
+            {
+              "ref": "00d401b54fffa297f94259d9c79d7a29",
+              "label": "Edge A",
+              "protocol": "vless",
+              "host": "a.example.net",
+              "resolved_ips": [
+                "c000020b"
+              ],
+              "port": 443,
+              "transport": {
+                "flow": "xtls-rprx-vision",
+                "pbk": "0fdff6f76bba0bc6644d7a0d1ca79c136e430820a3d388f6a0f7101afaac8e02",
+                "security": "reality",
+                "sid": "0123abcd",
+                "sni": "www.example.com",
+                "type": "tcp"
+              },
+              "creds": {
+                "uuid": "00000000-0000-4000-8000-000000000001"
+              }
+            },
+            {
+              "ref": "6483bbe3f5a8f4585520ec0b8b87a1e7",
+              "protocol": "hysteria2",
+              "host": "ccc.example.net",
+              "resolved_ips": [
+                "c6336409",
+                "20010db8000000000000000000000009"
+              ],
+              "port": 30000,
+              "transport": {
+                "obfs": "salamander",
+                "up_mbps": 50
+              },
+              "creds": {
+                "password": "example-password-ccc"
+              },
+              "region_hint": "NL"
+            },
+            {
+              "ref": "8a462e069a6563c44c395b1ca435aeeb",
+              "label": "Edge BB",
+              "protocol": "trojan",
+              "host": "198.51.100.7",
+              "port": 8443,
+              "transport": {
+                "alpn_h2": true,
+                "path": "/ws",
+                "sni": "cdn.example.net",
+                "type": "ws"
+              },
+              "creds": {
+                "password": "example-password-bb"
+              }
+            }
+          ],
+          "skipped_invalid": 2,
+          "source_gen": 1,
+          "warnings": 1,
+          "unsupported": 1
+        }
+      }
+    },
+    {
+      "name": "snapshot-minimal",
+      "comment": "banned_suspected, no endpoints (field 11 is required and written as [])",
+      "input": {
+        "record": "ExternalSubSnapshot",
+        "cbor": "a501010250b92c94c5c499f212ba18ac703998e4d5031a6b271a8004050b80"
+      },
+      "expect": {
+        "decoded": {
+          "version": 1,
+          "resource_id": "b92c94c5c499f212ba18ac703998e4d5",
+          "fetched_at": 1797724800,
+          "health": 5,
+          "endpoints": []
+        }
+      }
+    },
+    {
+      "name": "snapshot-unknown-field",
+      "comment": "unknown field 40 is kept (raw CBOR in decoded.unknown)",
+      "input": {
+        "record": "ExternalSubSnapshot",
+        "cbor": "a601010250b92c94c5c499f212ba18ac703998e4d5031a6b271a8004050b80182882016178"
+      },
+      "expect": {
+        "decoded": {
+          "version": 1,
+          "resource_id": "b92c94c5c499f212ba18ac703998e4d5",
+          "fetched_at": 1797724800,
+          "health": 5,
+          "endpoints": [],
+          "unknown": {
+            "40": "82016178"
+          }
+        }
+      }
+    },
+    {
+      "name": "envelope",
+      "comment": "snapshot envelope",
+      "input": {
+        "record": "ExternalSubSnapshotEnvelope",
+        "cbor": "a3010102010358300e82bdb3d3d728f58c16ed073104f956142f79a41da89489890946e14949da64cc0c544d800e5da4648274c3b20bede4"
+      },
+      "expect": {
+        "decoded": {
+          "version": 1,
+          "secret_gen": 1,
+          "ciphertext": "0e82bdb3d3d728f58c16ed073104f956142f79a41da89489890946e14949da64cc0c544d800e5da4648274c3b20bede4"
+        }
+      }
+    },
+    {
+      "name": "node-ext-outbound",
+      "comment": "gateway projection of seat 2 with the synthetic profile",
+      "input": {
+        "record": "NodeExtOutbound",
+        "cbor": "a901010250b92c94c5c499f212ba18ac703998e4d5030204050550b3d74f4bd6dbda586d11c7693e99490a066f6578742d30313233616263642e73320782a8015000d401b54fffa297f94259d9c79d7a2902664564676520410365766c657373046d612e6578616d706c652e6e6574058144c000020b061901bb07a66370626b58200fdff6f76bba0bc6644d7a0d1ca79c136e430820a3d388f6a0f7101afaac8e0263736964440123abcd63736e696f7777772e6578616d706c652e636f6d64666c6f777078746c732d727072782d766973696f6e647479706563746370687365637572697479677265616c69747908a16475756964782430303030303030302d303030302d343030302d383030302d303030303030303030303031a801506483bbe3f5a8f4585520ec0b8b87a1e70369687973746572696132046f6363632e6578616d706c652e6e6574058244c63364095020010db80000000000000000000000090619753007a2646f6266736a73616c616d616e6465726775705f6d627073183208a16870617373776f7264746578616d706c652d70617373776f72642d63636309624e4c081b01a290c29140000009a601010278203533363933663762326239643932376362386164666664346638376232306166036d76327261794e2f372e31322e3704654c696e75780563362e3106697365727665722d6777"
+      },
+      "expect": {
+        "decoded": {
+          "version": 1,
+          "resource_id": "b92c94c5c499f212ba18ac703998e4d5",
+          "seat_idx": 2,
+          "lease_epoch": 5,
+          "provider": "b3d74f4bd6dbda586d11c7693e99490a",
+          "outbound_tag": "ext-0123abcd.s2",
+          "endpoints": [
+            {
+              "ref": "00d401b54fffa297f94259d9c79d7a29",
+              "label": "Edge A",
+              "protocol": "vless",
+              "host": "a.example.net",
+              "resolved_ips": [
+                "c000020b"
+              ],
+              "port": 443,
+              "transport": {
+                "flow": "xtls-rprx-vision",
+                "pbk": "0fdff6f76bba0bc6644d7a0d1ca79c136e430820a3d388f6a0f7101afaac8e02",
+                "security": "reality",
+                "sid": "0123abcd",
+                "sni": "www.example.com",
+                "type": "tcp"
+              },
+              "creds": {
+                "uuid": "00000000-0000-4000-8000-000000000001"
+              }
+            },
+            {
+              "ref": "6483bbe3f5a8f4585520ec0b8b87a1e7",
+              "protocol": "hysteria2",
+              "host": "ccc.example.net",
+              "resolved_ips": [
+                "c6336409",
+                "20010db8000000000000000000000009"
+              ],
+              "port": 30000,
+              "transport": {
+                "obfs": "salamander",
+                "up_mbps": 50
+              },
+              "creds": {
+                "password": "example-password-ccc"
+              },
+              "region_hint": "NL"
+            }
+          ],
+          "not_after": 117815705600000000,
+          "profile": {
+            "version": 1,
+            "hwid": "53693f7b2b9d927cb8adffd4f87b20af",
+            "user_agent": "v2rayN/7.12.7",
+            "device_os": "Linux",
+            "os_version": "6.1",
+            "device_model": "server-gw"
+          }
+        }
+      }
+    },
+    {
+      "name": "pace-state",
+      "comment": "paced mode with two consumers",
+      "input": {
+        "record": "PaceState",
+        "cbor": "a801010250b92c94c5c499f212ba18ac703998e4d5031a6b271a800403051b0000000ba43b7400061b00000014f46b04000882a301502622c5645aaabd68e356ba2fb4a5082b021a0001e848031a000f4240a30150557f1887a85d30190331f3e509a657e4021a0003d090031a001e8480091a6b4ea780"
+      },
+      "expect": {
+        "decoded": {
+          "version": 1,
+          "resource_id": "b92c94c5c499f212ba18ac703998e4d5",
+          "computed_at": 1797724800,
+          "mode": 3,
+          "used_bytes": 50000000000,
+          "forecast": 90000000000,
+          "allowances": [
+            {
+              "consumer": "2622c5645aaabd68e356ba2fb4a5082b",
+              "rate_bps": 125000,
+              "burst_b": 1000000
+            },
+            {
+              "consumer": "557f1887a85d30190331f3e509a657e4",
+              "rate_bps": 250000,
+              "burst_b": 2000000
+            }
+          ],
+          "period_end": 1800316800
+        }
+      }
+    },
+    {
+      "name": "pace-state-free",
+      "comment": "free mode, no allowances",
+      "input": {
+        "record": "PaceState",
+        "cbor": "a601010250b92c94c5c499f212ba18ac703998e4d5031a6b271a8004010500091a6b4ea780"
+      },
+      "expect": {
+        "decoded": {
+          "version": 1,
+          "resource_id": "b92c94c5c499f212ba18ac703998e4d5",
+          "computed_at": 1797724800,
+          "mode": 1,
+          "used_bytes": 0,
+          "period_end": 1800316800
+        }
+      }
+    },
+    {
+      "name": "seat-usage",
+      "comment": "trusted gateway usage with two consumers",
+      "input": {
+        "record": "SeatUsage",
+        "cbor": "a60101021a000f4240031a0089544004194e200582a201502622c5645aaabd68e356ba2fb4a5082b021a003d0900a30150557f1887a85d30190331f3e509a657e4021a005b8d8003191000061a6b271a44"
+      },
+      "expect": {
+        "decoded": {
+          "version": 1,
+          "up": 1000000,
+          "down": 9000000,
+          "probe": 20000,
+          "consumers": [
+            {
+              "consumer": "2622c5645aaabd68e356ba2fb4a5082b",
+              "bytes": 4000000
+            },
+            {
+              "consumer": "557f1887a85d30190331f3e509a657e4",
+              "bytes": 6000000,
+              "demand": 4096
+            }
+          ],
+          "last_active": 1797724740
+        }
+      }
+    },
+    {
+      "name": "mon-state",
+      "comment": "T1 standard monitoring",
+      "input": {
+        "record": "MonState",
+        "cbor": "a801010202030104182a051861061a000f3a70071a001312d0081a000927c0"
+      },
+      "expect": {
+        "decoded": {
+          "version": 1,
+          "tier": 2,
+          "profile": 1,
+          "rtt_p50_ms": 42,
+          "rtt_p95_ms": 97,
+          "success": 998000,
+          "goodput": 1250000,
+          "probe_bph": 600000
+        }
+      }
+    },
+    {
+      "name": "seat-drain",
+      "comment": "drain confirmation by a device",
+      "input": {
+        "record": "SeatDrain",
+        "cbor": "a401010204035081f3ef81d9ba261e6b7f702e63b1aed4041a6b271a80"
+      },
+      "expect": {
+        "decoded": {
+          "version": 1,
+          "lease_epoch": 4,
+          "holder": "81f3ef81d9ba261e6b7f702e63b1aed4",
+          "drained_at": 1797724800
+        }
+      }
+    },
+    {
+      "name": "source-version-2",
+      "comment": "version 2",
+      "input": {
+        "record": "ExternalSourcePayload",
+        "cbor": "a4010202783168747470733a2f2f7375622e6578616d706c652e6e65743a383434332f7375622f30313233343536373839616263646566046d76327261794e2f372e31322e3705a16f4163636570742d4c616e677561676562656e"
+      },
+      "expect": {
+        "error": "bad_version"
+      }
+    },
+    {
+      "name": "source-ftp",
+      "comment": "URL with a non-http scheme",
+      "input": {
+        "record": "ExternalSourcePayload",
+        "cbor": "a4010102776674703a2f2f7375622e6578616d706c652e6e65742f78046d76327261794e2f372e31322e3705a16f4163636570742d4c616e677561676562656e"
+      },
+      "expect": {
+        "error": "bad_value"
+      }
+    },
+    {
+      "name": "source-empty-url",
+      "comment": "url written as an empty string instead of omitted",
+      "input": {
+        "record": "ExternalSourcePayload",
+        "cbor": "a401010260046d76327261794e2f372e31322e3705a16f4163636570742d4c616e677561676562656e"
+      },
+      "expect": {
+        "error": "non_canonical_record"
+      }
+    },
+    {
+      "name": "source-header-uint",
+      "comment": "extra_header value is not text",
+      "input": {
+        "record": "ExternalSourcePayload",
+        "cbor": "a4010102783168747470733a2f2f7375622e6578616d706c652e6e65743a383434332f7375622f30313233343536373839616263646566046d76327261794e2f372e31322e3705a16f4163636570742d4c616e677561676501"
+      },
+      "expect": {
+        "error": "type"
+      }
+    },
+    {
+      "name": "profile-hwid-short",
+      "comment": "HWID of 15 characters",
+      "input": {
+        "record": "DeviceProfile",
+        "cbor": "a20101026f303132333435363738396162636465"
+      },
+      "expect": {
+        "error": "bad_value"
+      }
+    },
+    {
+      "name": "profile-hwid-chars",
+      "comment": "HWID with a non-hex character",
+      "input": {
+        "record": "DeviceProfile",
+        "cbor": "a2010102713031323334353637383961626364656667"
+      },
+      "expect": {
+        "error": "bad_value"
+      }
+    },
+    {
+      "name": "profile-no-hwid",
+      "comment": "required HWID missing",
+      "input": {
+        "record": "DeviceProfile",
+        "cbor": "a10101"
+      },
+      "expect": {
+        "error": "non_canonical_record"
+      }
+    },
+    {
+      "name": "envelope-short",
+      "comment": "ciphertext of 39 bytes",
+      "input": {
+        "record": "ExternalSubSnapshotEnvelope",
+        "cbor": "a3010102010358270e82bdb3d3d7280e82bdb3d3d728f58c16ed073104f956142f79a41da89489890946e14949da64"
+      },
+      "expect": {
+        "error": "bad_length"
+      }
+    },
+    {
+      "name": "envelope-gen-overflow",
+      "comment": "secret_gen = 2^63",
+      "input": {
+        "record": "ExternalSubSnapshotEnvelope",
+        "cbor": "a30101021b80000000000000000358300e82bdb3d3d728f58c16ed073104f956142f79a41da89489890946e14949da64cc0c544d800e5da4648274c3b20bede4"
+      },
+      "expect": {
+        "error": "bad_value"
+      }
+    },
+    {
+      "name": "snapshot-version-0",
+      "comment": "version 0 (explicit zero is the empty value of a required field: kept, then rejected by the version rule)",
+      "input": {
+        "record": "ExternalSubSnapshot",
+        "cbor": "a501000250b92c94c5c499f212ba18ac703998e4d5031a6b271a8004050b80"
+      },
+      "expect": {
+        "error": "bad_version"
+      }
+    },
+    {
+      "name": "snapshot-health-7",
+      "comment": "health outside 1..6",
+      "input": {
+        "record": "ExternalSubSnapshot",
+        "cbor": "a501010250b92c94c5c499f212ba18ac703998e4d5031a6b271a8004070b80"
+      },
+      "expect": {
+        "error": "bad_value"
+      }
+    },
+    {
+      "name": "snapshot-interval-600",
+      "comment": "update_interval_s below 900",
+      "input": {
+        "record": "ExternalSubSnapshot",
+        "cbor": "a601010250b92c94c5c499f212ba18ac703998e4d5031a6b271a800405061902580b80"
+      },
+      "expect": {
+        "error": "bad_value"
+      }
+    },
+    {
+      "name": "snapshot-resource-short",
+      "comment": "resource_id of 15 bytes",
+      "input": {
+        "record": "ExternalSubSnapshot",
+        "cbor": "a50101024fb92c94c5c499f212ba18ac703998e4031a6b271a8004050b80"
+      },
+      "expect": {
+        "error": "bad_length"
+      }
+    },
+    {
+      "name": "snapshot-no-endpoints",
+      "comment": "required endpoints field missing",
+      "input": {
+        "record": "ExternalSubSnapshot",
+        "cbor": "a401010250b92c94c5c499f212ba18ac703998e4d5031a6b271a800405"
+      },
+      "expect": {
+        "error": "non_canonical_record"
+      }
+    },
+    {
+      "name": "snapshot-endpoints-unsorted",
+      "comment": "endpoints not sorted by ref",
+      "input": {
+        "record": "ExternalSubSnapshot",
+        "cbor": "af01010250b92c94c5c499f212ba18ac703998e4d5031a6b271a800401056922356633612d39632206190e10071a40000000081b0000000500000000091b00000019000000000a1a6b4ea7800b83a701508a462e069a6563c44c395b1ca435aeeb026745646765204242036674726f6a616e046c3139382e35312e3130302e37061920fb07a463736e696f63646e2e6578616d706c652e6e65746470617468632f7773647479706562777367616c706e5f6832f508a16870617373776f7264736578616d706c652d70617373776f72642d6262a801506483bbe3f5a8f4585520ec0b8b87a1e70369687973746572696132046f6363632e6578616d706c652e6e6574058244c63364095020010db80000000000000000000000090619753007a2646f6266736a73616c616d616e6465726775705f6d627073183208a16870617373776f7264746578616d706c652d70617373776f72642d63636309624e4ca8015000d401b54fffa297f94259d9c79d7a2902664564676520410365766c657373046d612e6578616d706c652e6e6574058144c000020b061901bb07a66370626b58200fdff6f76bba0bc6644d7a0d1ca79c136e430820a3d388f6a0f7101afaac8e0263736964440123abcd63736e696f7777772e6578616d706c652e636f6d64666c6f777078746c732d727072782d766973696f6e647479706563746370687365637572697479677265616c69747908a16475756964782430303030303030302d303030302d343030302d383030302d3030303030303030303030310c020d010f011001"
+      },
+      "expect": {
+        "error": "bad_order"
+      }
+    },
+    {
+      "name": "snapshot-endpoints-dup",
+      "comment": "the same ref twice",
+      "input": {
+        "record": "ExternalSubSnapshot",
+        "cbor": "af01010250b92c94c5c499f212ba18ac703998e4d5031a6b271a800401056922356633612d39632206190e10071a40000000081b0000000500000000091b00000019000000000a1a6b4ea7800b82a8015000d401b54fffa297f94259d9c79d7a2902664564676520410365766c657373046d612e6578616d706c652e6e6574058144c000020b061901bb07a66370626b58200fdff6f76bba0bc6644d7a0d1ca79c136e430820a3d388f6a0f7101afaac8e0263736964440123abcd63736e696f7777772e6578616d706c652e636f6d64666c6f777078746c732d727072782d766973696f6e647479706563746370687365637572697479677265616c69747908a16475756964782430303030303030302d303030302d343030302d383030302d303030303030303030303031a8015000d401b54fffa297f94259d9c79d7a2902664564676520410365766c657373046d612e6578616d706c652e6e6574058144c000020b061901bb07a66370626b58200fdff6f76bba0bc6644d7a0d1ca79c136e430820a3d388f6a0f7101afaac8e0263736964440123abcd63736e696f7777772e6578616d706c652e636f6d64666c6f777078746c732d727072782d766973696f6e647479706563746370687365637572697479677265616c69747908a16475756964782430303030303030302d303030302d343030302d383030302d3030303030303030303030310c020d010f011001"
+      },
+      "expect": {
+        "error": "bad_order"
+      }
+    },
+    {
+      "name": "snapshot-empty-etag",
+      "comment": "etag written as an empty string",
+      "input": {
+        "record": "ExternalSubSnapshot",
+        "cbor": "a601010250b92c94c5c499f212ba18ac703998e4d5031a6b271a80040505600b80"
+      },
+      "expect": {
+        "error": "non_canonical_record"
+      }
+    },
+    {
+      "name": "snapshot-zero-quota",
+      "comment": "quota_total written as 0 instead of omitted",
+      "input": {
+        "record": "ExternalSubSnapshot",
+        "cbor": "a601010250b92c94c5c499f212ba18ac703998e4d5031a6b271a80040509000b80"
+      },
+      "expect": {
+        "error": "non_canonical_record"
+      }
+    },
+    {
+      "name": "endpoint-protocol",
+      "comment": "protocol outside the allowlist",
+      "input": {
+        "record": "ExternalSubSnapshot",
+        "cbor": "af01010250b92c94c5c499f212ba18ac703998e4d5031a6b271a800401056922356633612d39632206190e10071a40000000081b0000000500000000091b00000019000000000a1a6b4ea7800b83a8015000d401b54fffa297f94259d9c79d7a2902664564676520410365736f636b73046d612e6578616d706c652e6e6574058144c000020b061901bb07a66370626b58200fdff6f76bba0bc6644d7a0d1ca79c136e430820a3d388f6a0f7101afaac8e0263736964440123abcd63736e696f7777772e6578616d706c652e636f6d64666c6f777078746c732d727072782d766973696f6e647479706563746370687365637572697479677265616c69747908a16475756964782430303030303030302d303030302d343030302d383030302d303030303030303030303031a801506483bbe3f5a8f4585520ec0b8b87a1e70369687973746572696132046f6363632e6578616d706c652e6e6574058244c63364095020010db80000000000000000000000090619753007a2646f6266736a73616c616d616e6465726775705f6d627073183208a16870617373776f7264746578616d706c652d70617373776f72642d63636309624e4ca701508a462e069a6563c44c395b1ca435aeeb026745646765204242036674726f6a616e046c3139382e35312e3130302e37061920fb07a463736e696f63646e2e6578616d706c652e6e65746470617468632f7773647479706562777367616c706e5f6832f508a16870617373776f7264736578616d706c652d70617373776f72642d62620c020d010f011001"
+      },
+      "expect": {
+        "error": "bad_value"
+      }
+    },
+    {
+      "name": "endpoint-port-0",
+      "comment": "port 0",
+      "input": {
+        "record": "ExternalSubSnapshot",
+        "cbor": "af01010250b92c94c5c499f212ba18ac703998e4d5031a6b271a800401056922356633612d39632206190e10071a40000000081b0000000500000000091b00000019000000000a1a6b4ea7800b83a8015000d401b54fffa297f94259d9c79d7a2902664564676520410365766c657373046d612e6578616d706c652e6e6574058144c000020b060007a66370626b58200fdff6f76bba0bc6644d7a0d1ca79c136e430820a3d388f6a0f7101afaac8e0263736964440123abcd63736e696f7777772e6578616d706c652e636f6d64666c6f777078746c732d727072782d766973696f6e647479706563746370687365637572697479677265616c69747908a16475756964782430303030303030302d303030302d343030302d383030302d303030303030303030303031a801506483bbe3f5a8f4585520ec0b8b87a1e70369687973746572696132046f6363632e6578616d706c652e6e6574058244c63364095020010db80000000000000000000000090619753007a2646f6266736a73616c616d616e6465726775705f6d627073183208a16870617373776f7264746578616d706c652d70617373776f72642d63636309624e4ca701508a462e069a6563c44c395b1ca435aeeb026745646765204242036674726f6a616e046c3139382e35312e3130302e37061920fb07a463736e696f63646e2e6578616d706c652e6e65746470617468632f7773647479706562777367616c706e5f6832f508a16870617373776f7264736578616d706c652d70617373776f72642d62620c020d010f011001"
+      },
+      "expect": {
+        "error": "bad_value"
+      }
+    },
+    {
+      "name": "endpoint-port-u16",
+      "comment": "port above 65535 is a type error",
+      "input": {
+        "record": "ExternalSubSnapshot",
+        "cbor": "af01010250b92c94c5c499f212ba18ac703998e4d5031a6b271a800401056922356633612d39632206190e10071a40000000081b0000000500000000091b00000019000000000a1a6b4ea7800b83a8015000d401b54fffa297f94259d9c79d7a2902664564676520410365766c657373046d612e6578616d706c652e6e6574058144c000020b061a0001117007a66370626b58200fdff6f76bba0bc6644d7a0d1ca79c136e430820a3d388f6a0f7101afaac8e0263736964440123abcd63736e696f7777772e6578616d706c652e636f6d64666c6f777078746c732d727072782d766973696f6e647479706563746370687365637572697479677265616c69747908a16475756964782430303030303030302d303030302d343030302d383030302d303030303030303030303031a801506483bbe3f5a8f4585520ec0b8b87a1e70369687973746572696132046f6363632e6578616d706c652e6e6574058244c63364095020010db80000000000000000000000090619753007a2646f6266736a73616c616d616e6465726775705f6d627073183208a16870617373776f7264746578616d706c652d70617373776f72642d63636309624e4ca701508a462e069a6563c44c395b1ca435aeeb026745646765204242036674726f6a616e046c3139382e35312e3130302e37061920fb07a463736e696f63646e2e6578616d706c652e6e65746470617468632f7773647479706562777367616c706e5f6832f508a16870617373776f7264736578616d706c652d70617373776f72642d62620c020d010f011001"
+      },
+      "expect": {
+        "error": "type"
+      }
+    },
+    {
+      "name": "endpoint-ip-5",
+      "comment": "resolved IP of 5 bytes",
+      "input": {
+        "record": "ExternalSubSnapshot",
+        "cbor": "af01010250b92c94c5c499f212ba18ac703998e4d5031a6b271a800401056922356633612d39632206190e10071a40000000081b0000000500000000091b00000019000000000a1a6b4ea7800b83a8015000d401b54fffa297f94259d9c79d7a2902664564676520410365766c657373046d612e6578616d706c652e6e6574058145c000020100061901bb07a66370626b58200fdff6f76bba0bc6644d7a0d1ca79c136e430820a3d388f6a0f7101afaac8e0263736964440123abcd63736e696f7777772e6578616d706c652e636f6d64666c6f777078746c732d727072782d766973696f6e647479706563746370687365637572697479677265616c69747908a16475756964782430303030303030302d303030302d343030302d383030302d303030303030303030303031a801506483bbe3f5a8f4585520ec0b8b87a1e70369687973746572696132046f6363632e6578616d706c652e6e6574058244c63364095020010db80000000000000000000000090619753007a2646f6266736a73616c616d616e6465726775705f6d627073183208a16870617373776f7264746578616d706c652d70617373776f72642d63636309624e4ca701508a462e069a6563c44c395b1ca435aeeb026745646765204242036674726f6a616e046c3139382e35312e3130302e37061920fb07a463736e696f63646e2e6578616d706c652e6e65746470617468632f7773647479706562777367616c706e5f6832f508a16870617373776f7264736578616d706c652d70617373776f72642d62620c020d010f011001"
+      },
+      "expect": {
+        "error": "bad_length"
+      }
+    },
+    {
+      "name": "endpoint-ref-short",
+      "comment": "ref of 15 bytes",
+      "input": {
+        "record": "ExternalSubSnapshot",
+        "cbor": "a501010250b92c94c5c499f212ba18ac703998e4d5031a6b271a8004050b81a8014f00d401b54fffa297f94259d9c79d7a02664564676520410365766c657373046d612e6578616d706c652e6e6574058144c000020b061901bb07a66370626b58200fdff6f76bba0bc6644d7a0d1ca79c136e430820a3d388f6a0f7101afaac8e0263736964440123abcd63736e696f7777772e6578616d706c652e636f6d64666c6f777078746c732d727072782d766973696f6e647479706563746370687365637572697479677265616c69747908a16475756964782430303030303030302d303030302d343030302d383030302d303030303030303030303031"
+      },
+      "expect": {
+        "error": "bad_length"
+      }
+    },
+    {
+      "name": "endpoint-no-creds",
+      "comment": "required creds missing",
+      "input": {
+        "record": "ExternalSubSnapshot",
+        "cbor": "af01010250b92c94c5c499f212ba18ac703998e4d5031a6b271a800401056922356633612d39632206190e10071a40000000081b0000000500000000091b00000019000000000a1a6b4ea7800b83a7015000d401b54fffa297f94259d9c79d7a2902664564676520410365766c657373046d612e6578616d706c652e6e6574058144c000020b061901bb07a66370626b58200fdff6f76bba0bc6644d7a0d1ca79c136e430820a3d388f6a0f7101afaac8e0263736964440123abcd63736e696f7777772e6578616d706c652e636f6d64666c6f777078746c732d727072782d766973696f6e647479706563746370687365637572697479677265616c697479a801506483bbe3f5a8f4585520ec0b8b87a1e70369687973746572696132046f6363632e6578616d706c652e6e6574058244c63364095020010db80000000000000000000000090619753007a2646f6266736a73616c616d616e6465726775705f6d627073183208a16870617373776f7264746578616d706c652d70617373776f72642d63636309624e4ca701508a462e069a6563c44c395b1ca435aeeb026745646765204242036674726f6a616e046c3139382e35312e3130302e37061920fb07a463736e696f63646e2e6578616d706c652e6e65746470617468632f7773647479706562777367616c706e5f6832f508a16870617373776f7264736578616d706c652d70617373776f72642d62620c020d010f011001"
+      },
+      "expect": {
+        "error": "non_canonical_record"
+      }
+    },
+    {
+      "name": "endpoint-scalar-array",
+      "comment": "transport value is an array",
+      "input": {
+        "record": "ExternalSubSnapshot",
+        "cbor": "af01010250b92c94c5c499f212ba18ac703998e4d5031a6b271a800401056922356633612d39632206190e10071a40000000081b0000000500000000091b00000019000000000a1a6b4ea7800b83a8015000d401b54fffa297f94259d9c79d7a2902664564676520410365766c657373046d612e6578616d706c652e6e6574058144c000020b061901bb07a16474797065816374637008a16475756964782430303030303030302d303030302d343030302d383030302d303030303030303030303031a801506483bbe3f5a8f4585520ec0b8b87a1e70369687973746572696132046f6363632e6578616d706c652e6e6574058244c63364095020010db80000000000000000000000090619753007a2646f6266736a73616c616d616e6465726775705f6d627073183208a16870617373776f7264746578616d706c652d70617373776f72642d63636309624e4ca701508a462e069a6563c44c395b1ca435aeeb026745646765204242036674726f6a616e046c3139382e35312e3130302e37061920fb07a463736e696f63646e2e6578616d706c652e6e65746470617468632f7773647479706562777367616c706e5f6832f508a16870617373776f7264736578616d706c652d70617373776f72642d62620c020d010f011001"
+      },
+      "expect": {
+        "error": "type"
+      }
+    },
+    {
+      "name": "endpoint-label-long",
+      "comment": "label of 65 characters",
+      "input": {
+        "record": "ExternalSubSnapshot",
+        "cbor": "af01010250b92c94c5c499f212ba18ac703998e4d5031a6b271a800401056922356633612d39632206190e10071a40000000081b0000000500000000091b00000019000000000a1a6b4ea7800b83a8015000d401b54fffa297f94259d9c79d7a2902784178787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878780365766c657373046d612e6578616d706c652e6e6574058144c000020b061901bb07a66370626b58200fdff6f76bba0bc6644d7a0d1ca79c136e430820a3d388f6a0f7101afaac8e0263736964440123abcd63736e696f7777772e6578616d706c652e636f6d64666c6f777078746c732d727072782d766973696f6e647479706563746370687365637572697479677265616c69747908a16475756964782430303030303030302d303030302d343030302d383030302d303030303030303030303031a801506483bbe3f5a8f4585520ec0b8b87a1e70369687973746572696132046f6363632e6578616d706c652e6e6574058244c63364095020010db80000000000000000000000090619753007a2646f6266736a73616c616d616e6465726775705f6d627073183208a16870617373776f7264746578616d706c652d70617373776f72642d63636309624e4ca701508a462e069a6563c44c395b1ca435aeeb026745646765204242036674726f6a616e046c3139382e35312e3130302e37061920fb07a463736e696f63646e2e6578616d706c652e6e65746470617468632f7773647479706562777367616c706e5f6832f508a16870617373776f7264736578616d706c652d70617373776f72642d62620c020d010f011001"
+      },
+      "expect": {
+        "error": "bad_value"
+      }
+    },
+    {
+      "name": "outbound-tag",
+      "comment": "outbound_tag with a space",
+      "input": {
+        "record": "NodeExtOutbound",
+        "cbor": "a801010250b92c94c5c499f212ba18ac703998e4d503020405055034a7c7d7360a50756a87778c88eb55560665657874203107800801"
+      },
+      "expect": {
+        "error": "bad_value"
+      }
+    },
+    {
+      "name": "outbound-seat-65535",
+      "comment": "seat_idx 65535",
+      "input": {
+        "record": "NodeExtOutbound",
+        "cbor": "a801010250b92c94c5c499f212ba18ac703998e4d50319ffff0405055034a7c7d7360a50756a87778c88eb555606656578742d3107800801"
+      },
+      "expect": {
+        "error": "bad_value"
+      }
+    },
+    {
+      "name": "pace-mode-5",
+      "comment": "mode outside 1..4",
+      "input": {
+        "record": "PaceState",
+        "cbor": "a601010250b92c94c5c499f212ba18ac703998e4d5031a6b271a8004050500091a6b271a80"
+      },
+      "expect": {
+        "error": "bad_value"
+      }
+    },
+    {
+      "name": "pace-allowances-unsorted",
+      "comment": "allowances not sorted by consumer",
+      "input": {
+        "record": "PaceState",
+        "cbor": "a701010250b92c94c5c499f212ba18ac703998e4d5031a6b271a80040305000882a30150557f1887a85d30190331f3e509a657e402010301a301502622c5645aaabd68e356ba2fb4a5082b02010301091a6b271a80"
+      },
+      "expect": {
+        "error": "bad_order"
+      }
+    },
+    {
+      "name": "consumer-empty",
+      "comment": "consumer of 0 bytes",
+      "input": {
+        "record": "SeatUsage",
+        "cbor": "a40101020003000581a201400201"
+      },
+      "expect": {
+        "error": "bad_length"
+      }
+    },
+    {
+      "name": "mon-tier-4",
+      "comment": "tier outside 1..3",
+      "input": {
+        "record": "MonState",
+        "cbor": "a3010102040301"
+      },
+      "expect": {
+        "error": "bad_value"
+      }
+    },
+    {
+      "name": "drain-holder-33",
+      "comment": "holder of 33 bytes",
+      "input": {
+        "record": "SeatDrain",
+        "cbor": "a4010102010358213afaa8d21c9ed3a5595079e99a75cf8b231cc93b91040d61158b8c58d7c761ac00041a6b271a80"
+      },
+      "expect": {
+        "error": "bad_length"
+      }
+    },
+    {
+      "name": "snapshot-trailing",
+      "comment": "one extra byte",
+      "input": {
+        "record": "ExternalSubSnapshot",
+        "cbor": "a501010250b92c94c5c499f212ba18ac703998e4d5031a6b271a8004050b8000"
+      },
+      "expect": {
+        "error": "trailing_bytes"
+      }
+    },
+    {
+      "name": "snapshot-text-key",
+      "comment": "record keys must be unsigned integers",
+      "input": {
+        "record": "ExternalSubSnapshot",
+        "cbor": "a601010250b92c94c5c499f212ba18ac703998e4d5031a6b271a8004050b80617801"
+      },
+      "expect": {
+        "error": "record_key"
+      }
+    }
+  ]
+}

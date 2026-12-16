@@ -5,15 +5,9 @@
 > Defined by [ADR-0032](../../docs/adr/0032-external-subscriptions.md) and
 > [ADR-0033](../../docs/adr/0033-policy-groups-quotas.md) (status `proposed`).
 >
-> **No test vectors yet:** reference vectors (`spec/vectors/extsub/` and extensions to
-> `spec/vectors/oplog/` and `spec/vectors/bundle/`) will be added in a separate commit after the
-> ADRs are accepted (`spec/CHANGELOG.md`).
->
-> Related: `spec/oplog/README.md` (§5, §5.2, §5.3 — entities `7 Resource`, `8 SeatLease`,
-> `9 Group`, `10 ResourcePolicy`, `11 QuotaPool`), `spec/bundle/README.md` (§4.1, §4.2, §5.3 —
-> `NetworkBundle` field `16 NodeExtCreds`, `LogicalNode` fields `7 Provider`, `8 Standing`),
-> `docs/CONTROL_PLANE.md` (§4.6a, §4.8, §5.1a, §6), ADR-0016 (canonical CBOR), ADR-0020 (sealed box
-> v2), ADR-0022 (failure domains), ADR-0030 (device slots).
+> **Vectors:** `spec/vectors/extsub/` pins §3 (KDF, item AEAD, `provider_domain_id`), the default
+> HWID (§4.2) and the §4 record encodings (§6). Parser fixtures and the `spec/vectors/oplog` /
+> `spec/vectors/bundle` extensions are pending.
 
 ## 1. Scope and storage split
 
@@ -360,9 +354,28 @@ proprietary encrypted client formats, `detour` chains.
   `127.0.0.1:1`) and at dial time (`net.Dialer.Control` after DNS resolution) for the HTTP fetch and
   for data-plane connections. The SSRF filter applies equally to `http://` and `https://` sources.
 
-## 6. Vectors (pending)
+## 6. Vectors
 
-No reference vectors exist yet. Once ADR-0032 and ADR-0033 are accepted, a separate commit adds
-`spec/vectors/extsub/` (KDF, item AEAD, `provider_domain_id`, HWID with `source_gen`, snapshot and
-state-record encodings, parser fixtures per format, limit and SSRF rejection fixtures) and extends
-`spec/vectors/oplog/` and `spec/vectors/bundle/`.
+`spec/vectors/extsub/` (generator `gen_reference.py`, independent reader `read_reference.py`):
+
+| Suite | Contents |
+|---|---|
+| `extsub/secrets` | `extsub_secret[g]` (§3.1) |
+| `extsub/item` | item key, AAD and wire for kinds `source`, `profile`, `snapshot` with fixed nonces; the `res/<id>/snap` envelope; open failures |
+| `extsub/provider` | `provider_domain_id` with and without a `provider` label (§3.3) |
+| `extsub/hwid` | default `DeviceProfile.HWID` with `source_gen` (§4.2) |
+| `extsub/encoding` | canonical CBOR of the §4.1–§4.5 records and decode errors |
+
+Error codes: `bad_length` (wrong fixed size, ciphertext shorter than 40 bytes, IP not 4/16 bytes,
+consumer/holder not 1..32 bytes), `bad_integer` (derivation input above `2^63 - 1`), `auth_failed`
+(AEAD), `bad_value` (out-of-range enum, unknown `kind`, `seat_idx > 65534`, URL scheme other than
+`http(s)://`, HWID not `[0-9A-Fa-f-]{16,64}`, label over 64 runes, port 0, protocol outside the §4.3
+list, `update_interval_s` outside `900..86400`, more than 256 endpoints, outbound tag syntax),
+`bad_order` (endpoints, allowances or consumers not strictly ascending by `Ref` / `Consumer`),
+`bad_version` (`Version != 1`), plus the `core/cbor` and schema codes (`type`,
+`non_canonical_record`, `record_key`). Decoding checks CBOR first, then the schema of the whole
+tree, then `Version` of every record, then the value rules record by record in pre-order; the first
+failure is reported.
+
+Pending: parser fixtures per format, `dedup_key`, limit and SSRF rejection fixtures, and the
+extensions of `spec/vectors/oplog/` and `spec/vectors/bundle/`.

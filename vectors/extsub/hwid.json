@@ -1,0 +1,126 @@
+{
+  "suite": "extsub/hwid",
+  "version": 1,
+  "spec": "spec/extsub/README.md; ADR-0032, ADR-0033",
+  "generator": "spec/vectors/extsub/gen_reference.py",
+  "description": "Default DeviceProfile.HWID (spec/extsub §4.2): lowercase hex of HMAC-SHA256(key = extsub_secret[g], msg = L(\"ext-hwid\") || lp(resource_id) || u64(source_gen) || u64(seat_idx) || u64(lease_epoch))[0:16]. Errors: bad_integer (> 2^63-1), bad_value (seat_idx > 65534), bad_length.",
+  "cases": [
+    {
+      "name": "base",
+      "comment": "source_gen 0, seat 0, epoch 0",
+      "input": {
+        "extsub_secret": "9bc660b88eac5997fe7b308dde31ea55a7d1e8f01e899e3f2c275fa9a9a5c213",
+        "resource_id": "b92c94c5c499f212ba18ac703998e4d5",
+        "source_gen": 0,
+        "seat_idx": 0,
+        "lease_epoch": 0
+      },
+      "expect": {
+        "msg": "00136d65736876706e2f76312f6578742d687769640010b92c94c5c499f212ba18ac703998e4d5000000000000000000000000000000000000000000000000",
+        "hwid": "6af88bbf1b8cecc27201688474b5da6f"
+      }
+    },
+    {
+      "name": "source-gen-1",
+      "comment": "source replaced once: new HWID for the same seat and epoch",
+      "input": {
+        "extsub_secret": "9bc660b88eac5997fe7b308dde31ea55a7d1e8f01e899e3f2c275fa9a9a5c213",
+        "resource_id": "b92c94c5c499f212ba18ac703998e4d5",
+        "source_gen": 1,
+        "seat_idx": 0,
+        "lease_epoch": 0
+      },
+      "expect": {
+        "msg": "00136d65736876706e2f76312f6578742d687769640010b92c94c5c499f212ba18ac703998e4d5000000000000000100000000000000000000000000000000",
+        "hwid": "53693f7b2b9d927cb8adffd4f87b20af"
+      }
+    },
+    {
+      "name": "seat-3",
+      "comment": "seat 3",
+      "input": {
+        "extsub_secret": "9bc660b88eac5997fe7b308dde31ea55a7d1e8f01e899e3f2c275fa9a9a5c213",
+        "resource_id": "b92c94c5c499f212ba18ac703998e4d5",
+        "source_gen": 1,
+        "seat_idx": 3,
+        "lease_epoch": 0
+      },
+      "expect": {
+        "msg": "00136d65736876706e2f76312f6578742d687769640010b92c94c5c499f212ba18ac703998e4d5000000000000000100000000000000030000000000000000",
+        "hwid": "b58c5f5c4ec719fa3d3464e3c12e627e"
+      }
+    },
+    {
+      "name": "epoch-7",
+      "comment": "seat 3, lease epoch 7",
+      "input": {
+        "extsub_secret": "9bc660b88eac5997fe7b308dde31ea55a7d1e8f01e899e3f2c275fa9a9a5c213",
+        "resource_id": "b92c94c5c499f212ba18ac703998e4d5",
+        "source_gen": 1,
+        "seat_idx": 3,
+        "lease_epoch": 7
+      },
+      "expect": {
+        "msg": "00136d65736876706e2f76312f6578742d687769640010b92c94c5c499f212ba18ac703998e4d5000000000000000100000000000000030000000000000007",
+        "hwid": "b7359c82dff1e1b999705c8714fcf357"
+      }
+    },
+    {
+      "name": "max",
+      "comment": "largest values",
+      "input": {
+        "extsub_secret": "9bc660b88eac5997fe7b308dde31ea55a7d1e8f01e899e3f2c275fa9a9a5c213",
+        "resource_id": "b92c94c5c499f212ba18ac703998e4d5",
+        "source_gen": 9223372036854775807,
+        "seat_idx": 65534,
+        "lease_epoch": 9223372036854775807
+      },
+      "expect": {
+        "msg": "00136d65736876706e2f76312f6578742d687769640010b92c94c5c499f212ba18ac703998e4d57fffffffffffffff000000000000fffe7fffffffffffffff",
+        "hwid": "426edf80d1398ef92201483b8e40d407"
+      }
+    },
+    {
+      "name": "source-gen-overflow",
+      "comment": "source_gen = 2^63",
+      "input": {
+        "extsub_secret": "9bc660b88eac5997fe7b308dde31ea55a7d1e8f01e899e3f2c275fa9a9a5c213",
+        "resource_id": "b92c94c5c499f212ba18ac703998e4d5",
+        "source_gen": "9223372036854775808",
+        "seat_idx": 0,
+        "lease_epoch": 0
+      },
+      "expect": {
+        "error": "bad_integer"
+      }
+    },
+    {
+      "name": "seat-65535",
+      "comment": "seat_idx above 65534",
+      "input": {
+        "extsub_secret": "9bc660b88eac5997fe7b308dde31ea55a7d1e8f01e899e3f2c275fa9a9a5c213",
+        "resource_id": "b92c94c5c499f212ba18ac703998e4d5",
+        "source_gen": 0,
+        "seat_idx": 65535,
+        "lease_epoch": 0
+      },
+      "expect": {
+        "error": "bad_value"
+      }
+    },
+    {
+      "name": "resource-short",
+      "comment": "resource_id of 15 bytes",
+      "input": {
+        "extsub_secret": "9bc660b88eac5997fe7b308dde31ea55a7d1e8f01e899e3f2c275fa9a9a5c213",
+        "resource_id": "b92c94c5c499f212ba18ac703998e4",
+        "source_gen": 0,
+        "seat_idx": 0,
+        "lease_epoch": 0
+      },
+      "expect": {
+        "error": "bad_length"
+      }
+    }
+  ]
+}

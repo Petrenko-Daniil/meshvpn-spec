@@ -94,6 +94,14 @@ python3 -I spec/vectors/authority/gen_reference.py --check  # exit 1 if any file
 python3 -I spec/vectors/authority/read_reference.py         # re-verify every case from the bytes
 ```
 
+For external subscriptions (spec/extsub/README.md §3-4, v0-draft), with an independent reader:
+
+```sh
+python3 -I spec/vectors/extsub/gen_reference.py          # rewrite spec/vectors/extsub/*.json
+python3 -I spec/vectors/extsub/gen_reference.py --check  # exit 1 if any file differs
+python3 -I spec/vectors/extsub/read_reference.py         # re-verify every case from the bytes
+```
+
 For the local client flight-recorder telemetry format and gap classification
 (spec/telemetry/README.md, v0-draft):
 
