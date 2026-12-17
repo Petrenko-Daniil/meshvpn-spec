@@ -1,0 +1,3 @@
+vless://11111111-2222-4333-8444-555555555551@dup.example.net:443?security=tls&sni=sni.example.net#First
+vless://11111111-2222-4333-8444-555555555551@dup.example.net:443?security=tls&sni=sni.example.net#Second
+vless://11111111-2222-4333-8444-555555555551@dup.example.net:443?security=tls&sni=sni.example.net&fp=chrome#Other

@@ -1,0 +1,13 @@
+# provider comment
+vless://11111111-2222-4333-8444-555555555551@vless-r.example.net:443?encryption=none&security=reality&sni=www.example.net&fp=chrome&pbk=IiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiI&sid=0a1b2c3d&spx=%2F&type=tcp&flow=xtls-rprx-vision#Reality%20NL
+
+vless://11111111-2222-4333-8444-555555555552@192.0.2.10:8443?security=tls&type=ws&host=cdn.example.net&path=%2Fws%3Fed%3D2048&sni=cdn.example.net&alpn=h2,http/1.1&fp=firefox#WS
+vless://11111111-2222-4333-8444-555555555553@xhttp.example.net:443?security=reality&type=xhttp&path=%2Fxh&mode=packet-up&sni=www.example.net&pbk=IiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiI&sid=&fp=chrome&extra=%7B%22xPaddingBytes%22%3A%22100-1000%22%7D&pqv=x#XHTTP
+trojan://p%40ss%2Fword@trojan.example.net:443?security=tls&type=grpc&serviceName=svc&mode=multi&sni=trojan.example.net#Trojan%20gRPC
+hy2://secret-auth@hy2.example.net:8443?sni=hy2.example.net#HY2
+hysteria2://user:pass@198.51.100.7:443,20000-30000/?obfs=salamander&obfs-password=obfspw&pinSHA256=AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB&sni=hy.example.net&upmbps=100#Hy2%20hop
+ss://YWVzLTI1Ni1nY206c3NwYXNz@ss.example.net:8388#SS%20AEAD
+ss://2022-blake3-aes-256-gcm:MzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzM%3D@[2001:db8::5]:8389#SS2022
+ss://Y2hhY2hhMjAtcG9seTEzMDU6bGVnYWN5LXB3QDE5Mi4wLjIuMjA6ODM5MA==#Legacy
+vmess://eyJ2IjoiMiIsInBzIjoiVk1lc3MgV1MiLCJhZGQiOiJ2bWVzcy5leGFtcGxlLm5ldCIsInBvcnQiOiI0NDMiLCJpZCI6IjExMTExMTExLTIyMjItNDMzMy04NDQ0LTU1NTU1NTU1NTU1NCIsImFpZCI6IjAiLCJzY3kiOiJhdXRvIiwibmV0Ijoid3MiLCJ0eXBlIjoibm9uZSIsImhvc3QiOiJ2bWVzcy5leGFtcGxlLm5ldCIsInBhdGgiOiIvdm0iLCJ0bHMiOiJ0bHMiLCJzbmkiOiJ2bWVzcy5leGFtcGxlLm5ldCIsImFscG4iOiIiLCJmcCI6IiIsImN1c3RvbSI6ImtlcHQifQ==
+tuic://11111111-2222-4333-8444-555555555555:tuicpw@tuic.example.net:443?congestion_control=bbr&udp_relay_mode=native&alpn=h3&sni=tuic.example.net#TUIC

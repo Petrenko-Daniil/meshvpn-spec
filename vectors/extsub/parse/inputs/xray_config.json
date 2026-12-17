@@ -1,0 +1,253 @@
+{
+  "log": {
+    "loglevel": "warning"
+  },
+  "inbounds": [
+    {
+      "port": 10808,
+      "protocol": "socks"
+    }
+  ],
+  "outbounds": [
+    {
+      "protocol": "vless",
+      "tag": "xr-reality",
+      "settings": {
+        "vnext": [
+          {
+            "address": "xr.example.net",
+            "port": 443,
+            "users": [
+              {
+                "id": "11111111-2222-4333-8444-555555555551",
+                "flow": "xtls-rprx-vision",
+                "encryption": "none"
+              }
+            ]
+          }
+        ]
+      },
+      "streamSettings": {
+        "network": "raw",
+        "security": "reality",
+        "realitySettings": {
+          "serverName": "www.example.net",
+          "fingerprint": "chrome",
+          "publicKey": "IiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiI",
+          "shortId": "",
+          "spiderX": "/"
+        }
+      }
+    },
+    {
+      "protocol": "vless",
+      "tag": "xr-xhttp",
+      "settings": {
+        "vnext": [
+          {
+            "address": "192.0.2.40",
+            "port": 443,
+            "users": [
+              {
+                "id": "11111111-2222-4333-8444-555555555552",
+                "encryption": "none"
+              }
+            ]
+          }
+        ]
+      },
+      "streamSettings": {
+        "network": "xhttp",
+        "security": "tls",
+        "tlsSettings": {
+          "serverName": "xh.example.net",
+          "alpn": [
+            "h2"
+          ],
+          "fingerprint": "chrome"
+        },
+        "xhttpSettings": {
+          "path": "/x",
+          "host": "xh.example.net",
+          "mode": "auto"
+        }
+      },
+      "mux": {
+        "enabled": false
+      }
+    },
+    {
+      "protocol": "vmess",
+      "tag": "xr-vmess",
+      "settings": {
+        "vnext": [
+          {
+            "address": "vm.example.net",
+            "port": 80,
+            "users": [
+              {
+                "id": "11111111-2222-4333-8444-555555555553",
+                "alterId": 0,
+                "security": "chacha20-poly1305"
+              }
+            ]
+          }
+        ]
+      },
+      "streamSettings": {
+        "network": "ws",
+        "wsSettings": {
+          "path": "/v",
+          "headers": {
+            "Host": "vm.example.net"
+          }
+        }
+      }
+    },
+    {
+      "protocol": "trojan",
+      "tag": "xr-trojan",
+      "settings": {
+        "servers": [
+          {
+            "address": "tr.example.net",
+            "port": 443,
+            "password": "trpw"
+          }
+        ]
+      },
+      "streamSettings": {
+        "network": "tcp",
+        "security": "tls",
+        "tlsSettings": {
+          "serverName": "tr.example.net"
+        }
+      }
+    },
+    {
+      "protocol": "shadowsocks",
+      "tag": "xr-ss",
+      "settings": {
+        "servers": [
+          {
+            "address": "198.51.100.3",
+            "port": 8388,
+            "method": "aes-128-gcm",
+            "password": "sspw"
+          }
+        ]
+      }
+    },
+    {
+      "protocol": "wireguard",
+      "tag": "xr-wg",
+      "settings": {
+        "secretKey": "ERERERERERERERERERERERERERERERERERERERERERE=",
+        "address": [
+          "10.9.0.2/32"
+        ],
+        "mtu": 1420,
+        "peers": [
+          {
+            "endpoint": "wg.example.net:51820",
+            "publicKey": "EhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhI=",
+            "keepAlive": 25
+          }
+        ]
+      }
+    },
+    {
+      "protocol": "freedom",
+      "tag": "direct"
+    },
+    {
+      "protocol": "blackhole",
+      "tag": "block"
+    },
+    {
+      "protocol": "dns",
+      "tag": "dns-out"
+    },
+    {
+      "protocol": "vless",
+      "tag": "xr-chain",
+      "proxySettings": {
+        "tag": "xr-trojan"
+      },
+      "settings": {
+        "vnext": [
+          {
+            "address": "c.example.net",
+            "port": 443,
+            "users": [
+              {
+                "id": "11111111-2222-4333-8444-555555555554",
+                "encryption": "none"
+              }
+            ]
+          }
+        ]
+      },
+      "streamSettings": {
+        "security": "tls"
+      }
+    },
+    {
+      "protocol": "vless",
+      "tag": "xr-dialer",
+      "settings": {
+        "vnext": [
+          {
+            "address": "d.example.net",
+            "port": 443,
+            "users": [
+              {
+                "id": "11111111-2222-4333-8444-555555555554",
+                "encryption": "none"
+              }
+            ]
+          }
+        ]
+      },
+      "streamSettings": {
+        "security": "tls",
+        "sockopt": {
+          "dialerProxy": "xr-trojan"
+        }
+      }
+    },
+    {
+      "protocol": "socks",
+      "tag": "xr-socks",
+      "settings": {
+        "servers": [
+          {
+            "address": "s.example.net",
+            "port": 1080
+          }
+        ]
+      }
+    },
+    {
+      "protocol": "vmess",
+      "tag": "xr-legacy",
+      "settings": {
+        "vnext": [
+          {
+            "address": "old.example.net",
+            "port": 443,
+            "users": [
+              {
+                "id": "11111111-2222-4333-8444-555555555555",
+                "alterId": 64
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "routing": {
+    "rules": []
+  }
+}

@@ -1,0 +1,1 @@
+trojan://pw@tr.example.net:443?security=tls&sni=tr.example.net&allowInsecure=1#I

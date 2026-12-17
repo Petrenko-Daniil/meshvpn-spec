@@ -1,0 +1,28 @@
+# rejections, one defect per entry
+vless://11111111-2222-4333-8444-555555555551@none.example.net:443?security=none#NoTLS
+vless://11111111-2222-4333-8444-555555555551@127.0.0.1:443?security=tls&sni=sni.example.net#Loop
+vless://11111111-2222-4333-8444-555555555551@0.0.0.0:1?security=tls&sni=sni.example.net#Expires 2027-01-01
+vless://11111111-2222-4333-8444-555555555551@10.1.2.3:443?security=tls&sni=sni.example.net#RFC1918
+vless://11111111-2222-4333-8444-555555555551@[fe80::1]:443?security=tls&sni=sni.example.net#LinkLocal
+vless://11111111-2222-4333-8444-555555555551@100.64.0.1:443?security=tls&sni=sni.example.net#CGNAT
+vless://11111111-2222-4333-8444-555555555551@localhost:443?security=tls&sni=sni.example.net#Localhost
+vless://11111111-2222-4333-8444-555555555551@2130706433:443?security=tls&sni=sni.example.net#DecimalIP
+trojan://pw@tr.example.net:443?security=tls&allowInsecure=1#Insecure
+ss://cmM0LW1kNTpwdw@ss.example.net:8388#RC4
+ss://YWVzLTEyOC1nY206cHc@ss.example.net:8388/?plugin=obfs-local%3Bobfs%3Dhttp#Plugin
+ss://2022-blake3-aes-256-gcm:RERERERERERERERERERERA%3D%3D@ss.example.net:8388#ShortKey
+vmess://eyJ2IjoiMiIsInBzIjoiQWx0ZXJJRCIsImFkZCI6InZtLmV4YW1wbGUubmV0IiwicG9ydCI6NDQzLCJpZCI6IjExMTExMTExLTIyMjItNDMzMy04NDQ0LTU1NTU1NTU1NTU1MiIsImFpZCI6NjQsIm5ldCI6InRjcCIsInRscyI6InRscyJ9
+vmess://bm90LWpzb24
+ssr://c29tZXRoaW5n
+socks://dXNlcjpwYXNz@socks.example.net:1080#Socks
+https://sub.example.net/nested
+STATUS=expires in 3 days
+vless://not-a-uuid@bad.example.net:443?security=tls#BadUUID
+vless://11111111-2222-4333-8444-555555555551@port.example.net:70000?security=tls&sni=sni.example.net#BadPort
+vless://11111111-2222-4333-8444-555555555551@kcp.example.net:443?security=tls&sni=sni.example.net&type=kcp#KCP
+vless://11111111-2222-4333-8444-555555555551@r.example.net:443?security=reality&sni=r.example.net&pbk=short#BadPBK
+vless://11111111-2222-4333-8444-555555555551@flow.example.net:443?security=tls&sni=sni.example.net&flow=xtls-rprx-direct#BadFlow
+trojan://pw@tr.example.net:443?security=reality&pbk=IiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiI#TrojanReality
+hy2://pw@hy.example.net:443?obfs=gecko#BadObfs
+vless://11111111-2222-4333-8444-555555555551@nohost.example.net?security=tls#NoPort
+vless://11111111-2222-4333-8444-555555555555@tail.example.net:443?security=tls&sni=tail.example.net#Tail

@@ -1,0 +1,237 @@
+{
+  "suite": "extsub/parse/source_url",
+  "version": 1,
+  "spec": "spec/extsub/README.md §5; spec/vectors/extsub/parse/README.md",
+  "generator": "spec/vectors/extsub/parse/gen_fixtures.py (hand-written expectations)",
+  "description": "Syntactic validation of a subscription source URL (no DNS, no dialing).",
+  "cases": [
+    {
+      "name": "https_ok",
+      "input": {
+        "url": "https://sub.example.net:8443/sub/abcDEF123"
+      },
+      "expect": {
+        "warnings": 0
+      }
+    },
+    {
+      "name": "http_warning",
+      "input": {
+        "url": "http://sub.example.net/sub"
+      },
+      "expect": {
+        "warnings": 1
+      }
+    },
+    {
+      "name": "https_doc_ip",
+      "input": {
+        "url": "https://192.0.2.10/s"
+      },
+      "expect": {
+        "warnings": 0
+      }
+    },
+    {
+      "name": "https_ipv6_doc",
+      "input": {
+        "url": "https://[2001:db8::10]:8443/s"
+      },
+      "expect": {
+        "warnings": 0
+      }
+    },
+    {
+      "name": "scheme_ftp",
+      "input": {
+        "url": "ftp://sub.example.net/sub"
+      },
+      "expect": {
+        "error": "err_bad_scheme"
+      }
+    },
+    {
+      "name": "scheme_missing",
+      "input": {
+        "url": "sub.example.net/sub"
+      },
+      "expect": {
+        "error": "err_bad_scheme"
+      }
+    },
+    {
+      "name": "userinfo",
+      "input": {
+        "url": "https://user:pass@sub.example.net/"
+      },
+      "expect": {
+        "error": "err_userinfo"
+      }
+    },
+    {
+      "name": "userinfo_empty",
+      "input": {
+        "url": "https://@sub.example.net/"
+      },
+      "expect": {
+        "error": "err_userinfo"
+      }
+    },
+    {
+      "name": "loopback_v4",
+      "input": {
+        "url": "https://127.0.0.1/"
+      },
+      "expect": {
+        "error": "err_forbidden_address"
+      }
+    },
+    {
+      "name": "loopback_v6",
+      "input": {
+        "url": "https://[::1]:8443/"
+      },
+      "expect": {
+        "error": "err_forbidden_address"
+      }
+    },
+    {
+      "name": "private_v4",
+      "input": {
+        "url": "http://10.1.2.3/sub"
+      },
+      "expect": {
+        "error": "err_forbidden_address"
+      }
+    },
+    {
+      "name": "metadata",
+      "input": {
+        "url": "http://169.254.169.254/latest"
+      },
+      "expect": {
+        "error": "err_forbidden_address"
+      }
+    },
+    {
+      "name": "cgnat",
+      "input": {
+        "url": "https://100.64.1.1/"
+      },
+      "expect": {
+        "error": "err_forbidden_address"
+      }
+    },
+    {
+      "name": "unspecified",
+      "input": {
+        "url": "https://0.0.0.0/"
+      },
+      "expect": {
+        "error": "err_forbidden_address"
+      }
+    },
+    {
+      "name": "ula",
+      "input": {
+        "url": "https://[fd12::1]/"
+      },
+      "expect": {
+        "error": "err_forbidden_address"
+      }
+    },
+    {
+      "name": "zone",
+      "input": {
+        "url": "https://[fe80::1%25eth0]/"
+      },
+      "expect": {
+        "error": "err_forbidden_address"
+      }
+    },
+    {
+      "name": "localhost",
+      "input": {
+        "url": "https://localhost:8080/"
+      },
+      "expect": {
+        "error": "err_forbidden_address"
+      }
+    },
+    {
+      "name": "localhost_sub",
+      "input": {
+        "url": "https://api.localhost/"
+      },
+      "expect": {
+        "error": "err_forbidden_address"
+      }
+    },
+    {
+      "name": "decimal_host",
+      "input": {
+        "url": "https://2130706433/"
+      },
+      "expect": {
+        "error": "err_bad_url"
+      }
+    },
+    {
+      "name": "hex_host",
+      "input": {
+        "url": "https://0x7f.0.0.1/"
+      },
+      "expect": {
+        "error": "err_bad_url"
+      }
+    },
+    {
+      "name": "no_host",
+      "input": {
+        "url": "https:///sub"
+      },
+      "expect": {
+        "error": "err_bad_url"
+      }
+    },
+    {
+      "name": "port_zero",
+      "input": {
+        "url": "https://sub.example.net:0/"
+      },
+      "expect": {
+        "error": "err_bad_url"
+      }
+    },
+    {
+      "name": "port_big",
+      "input": {
+        "url": "https://sub.example.net:65536/"
+      },
+      "expect": {
+        "error": "err_bad_url"
+      }
+    },
+    {
+      "name": "space",
+      "input": {
+        "url": "https://sub.example.net/a b"
+      },
+      "expect": {
+        "error": "err_bad_url"
+      }
+    },
+    {
+      "name": "overlay",
+      "input": {
+        "url": "https://203.0.113.7/",
+        "forbidden_prefixes": [
+          "203.0.113.0/24"
+        ]
+      },
+      "expect": {
+        "error": "err_forbidden_address"
+      }
+    }
+  ]
+}

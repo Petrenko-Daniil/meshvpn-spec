@@ -1,0 +1,18 @@
+{
+  "type": "trojan",
+  "tag": "sb-trojan",
+  "server": "tr.example.net",
+  "server_port": 443,
+  "password": "trpw",
+  "tls": {
+    "enabled": true,
+    "server_name": "tr.example.net"
+  },
+  "transport": {
+    "type": "grpc",
+    "service_name": "grpcsvc"
+  },
+  "multiplex": {
+    "enabled": true
+  }
+}

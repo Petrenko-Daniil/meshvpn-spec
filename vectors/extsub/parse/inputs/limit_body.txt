@@ -1,0 +1,1 @@
+hy2://secret-auth@hy2.example.net:8443?sni=hy2.example.net#HY2

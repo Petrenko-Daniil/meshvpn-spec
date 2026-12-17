@@ -183,6 +183,35 @@ dedup_key = BLAKE2b-256(L("ext-endpoint") ‖ lp(protocol) ‖ lp(canonical_host
 Ref       = dedup_key[0:16]
 ```
 
+An `ExternalEndpoint` is built from one normalized parser endpoint
+(`spec/vectors/extsub/parse/README.md` §1.3):
+
+- `Label = name`, `Protocol = protocol`, `Host = server`, `Port = port`; `ResolvedIPs` and
+  `RegionHint` are not set by the parser.
+- `Creds` holds the secrets, as text, each only when non-empty: `uuid`, `password`, `method`,
+  `private_key` (`wireguard.private_key`), `public_key` (`wireguard.public_key`), `psk`
+  (`wireguard.preshared_key`), `obfs_password` (`hysteria2.obfs_password`).
+- `Transport` holds every other field except `name` and `extra` (`extra` is never forwarded).
+  The key is the dotted path in the normalized JSON: `flow`, `transport.type`, `transport.path`,
+  `tls.sni`, `tls.public_key`, `hysteria2.ports`, `tuic.udp_relay_mode`, `wireguard.mtu`,
+  `wireguard.h1`, …. Strings are text, integers are uint, `tls.insecure` is bool `true`, lists
+  (`tls.alpn`, `tls.pin_sha256`, `wireguard.addresses`, `wireguard.reserved` in decimal) are
+  text joined with `,` in parser order. Absent, empty, zero and `false` values are omitted.
+
+The `dedup_key` inputs are taken from that record:
+
+- `protocol = Protocol`, `canonical_host = Host`, `port = Port`;
+- `transport_type = Transport["transport.type"]`, `sni = Transport["tls.sni"]`, empty if absent;
+- `path_or_sid` = the first non-empty of `Transport["transport.path"]`,
+  `Transport["transport.service_name"]`, `Transport["tls.short_id"]`, else empty;
+- `cred_hash = BLAKE2b-256(L("ext-cred") ‖ lp(k₁) ‖ lp(v₁) ‖ … ‖ lp(kₙ) ‖ lp(vₙ))` over all
+  `Creds` entries in ascending byte order of the key.
+
+`L`, `lp` and `u64` are the primitives of `docs/CONTROL_PLANE.md` §5.1a. Fields outside the key
+(label, fingerprint, ALPN, …) do not separate endpoints: the fetcher sorts the parser output by
+`Ref` (stable) and keeps the first endpoint of every `Ref`. `SkippedInvalid` counts the parser's
+per-entry errors, `Unsupported` its `unsupported` list. Vectors: `extsub/parse/dedup`.
+
 Deduplication applies only within one resource. Two resources pointing at the same `host:port`
 with different credentials stay distinct (they share `Endpoint` in `core/path`, never credentials).
 
@@ -383,5 +412,5 @@ list, `update_interval_s` outside `900..86400`, more than 256 endpoints, outboun
 tree, then `Version` of every record, then the value rules record by record in pre-order; the first
 failure is reported.
 
-Pending: parser fixtures per format, `dedup_key`, limit and SSRF rejection fixtures, and the
-extensions of `spec/vectors/oplog/` and `spec/vectors/bundle/`.
+Parser fixtures, limits, source-URL checks and `dedup_key`: `spec/vectors/extsub/parse/`
+(generator `gen_fixtures.py`). Pending: the extensions of `spec/vectors/oplog/` and `spec/vectors/bundle/`.

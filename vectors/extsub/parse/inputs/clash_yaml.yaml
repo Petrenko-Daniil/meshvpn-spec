@@ -1,0 +1,4 @@
+proxies:
+  - name: a
+    type: ss
+    server: ss.example.net

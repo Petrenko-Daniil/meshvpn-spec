@@ -1,0 +1,495 @@
+{
+  "suite": "extsub/parse/dedup",
+  "version": 1,
+  "spec": "spec/extsub/README.md §5; spec/vectors/extsub/parse/README.md",
+  "generator": "spec/vectors/extsub/parse/gen_fixtures.py (hand-written expectations)",
+  "description": "Normalized endpoint to ExternalEndpoint (Creds, Transport), dedup (= dedup_key) and Ref (spec/extsub/README.md §4.3).",
+  "cases": [
+    {
+      "name": "vless_reality",
+      "comment": "Reality: path_or_sid falls back to the short id.",
+      "input": {
+        "protocol": "vless",
+        "server": "vless-r.example.net",
+        "port": 443,
+        "name": "Reality NL",
+        "uuid": "11111111-2222-4333-8444-555555555551",
+        "flow": "xtls-rprx-vision",
+        "transport": {
+          "type": "tcp"
+        },
+        "tls": {
+          "security": "reality",
+          "sni": "www.example.net",
+          "fingerprint": "chrome",
+          "public_key": "IiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiI",
+          "short_id": "0a1b2c3d",
+          "spider_x": "/"
+        }
+      },
+      "expect": {
+        "external": {
+          "protocol": "vless",
+          "host": "vless-r.example.net",
+          "port": 443,
+          "label": "Reality NL",
+          "transport": {
+            "flow": "xtls-rprx-vision",
+            "tls.fingerprint": "chrome",
+            "tls.public_key": "IiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiI",
+            "tls.security": "reality",
+            "tls.short_id": "0a1b2c3d",
+            "tls.sni": "www.example.net",
+            "tls.spider_x": "/",
+            "transport.type": "tcp"
+          },
+          "creds": {
+            "uuid": "11111111-2222-4333-8444-555555555551"
+          }
+        },
+        "dedup": "117240739c6e995de39677c3bc3d6c35f59fe7d3f7a7e08922c315ccbb48ef1e",
+        "ref": "117240739c6e995de39677c3bc3d6c35"
+      }
+    },
+    {
+      "name": "vless_reality_other_label_fp",
+      "comment": "Label and fingerprint are outside the key: same Ref as vless_reality.",
+      "input": {
+        "protocol": "vless",
+        "server": "vless-r.example.net",
+        "port": 443,
+        "name": "Reality NL 2",
+        "uuid": "11111111-2222-4333-8444-555555555551",
+        "flow": "xtls-rprx-vision",
+        "transport": {
+          "type": "tcp"
+        },
+        "tls": {
+          "security": "reality",
+          "sni": "www.example.net",
+          "fingerprint": "firefox",
+          "public_key": "IiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiI",
+          "short_id": "0a1b2c3d",
+          "spider_x": "/"
+        }
+      },
+      "expect": {
+        "external": {
+          "protocol": "vless",
+          "host": "vless-r.example.net",
+          "port": 443,
+          "label": "Reality NL 2",
+          "transport": {
+            "flow": "xtls-rprx-vision",
+            "tls.fingerprint": "firefox",
+            "tls.public_key": "IiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiI",
+            "tls.security": "reality",
+            "tls.short_id": "0a1b2c3d",
+            "tls.sni": "www.example.net",
+            "tls.spider_x": "/",
+            "transport.type": "tcp"
+          },
+          "creds": {
+            "uuid": "11111111-2222-4333-8444-555555555551"
+          }
+        },
+        "dedup": "117240739c6e995de39677c3bc3d6c35f59fe7d3f7a7e08922c315ccbb48ef1e",
+        "ref": "117240739c6e995de39677c3bc3d6c35"
+      }
+    },
+    {
+      "name": "vless_ws",
+      "comment": "WebSocket path; ALPN list joined with ','.",
+      "input": {
+        "protocol": "vless",
+        "server": "192.0.2.10",
+        "port": 8443,
+        "name": "WS",
+        "uuid": "11111111-2222-4333-8444-555555555552",
+        "transport": {
+          "type": "ws",
+          "host": "cdn.example.net",
+          "path": "/ws?ed=2048"
+        },
+        "tls": {
+          "security": "tls",
+          "sni": "cdn.example.net",
+          "alpn": [
+            "h2",
+            "http/1.1"
+          ],
+          "fingerprint": "firefox"
+        }
+      },
+      "expect": {
+        "external": {
+          "protocol": "vless",
+          "host": "192.0.2.10",
+          "port": 8443,
+          "label": "WS",
+          "transport": {
+            "tls.alpn": "h2,http/1.1",
+            "tls.fingerprint": "firefox",
+            "tls.security": "tls",
+            "tls.sni": "cdn.example.net",
+            "transport.host": "cdn.example.net",
+            "transport.path": "/ws?ed=2048",
+            "transport.type": "ws"
+          },
+          "creds": {
+            "uuid": "11111111-2222-4333-8444-555555555552"
+          }
+        },
+        "dedup": "b1fbe66a45d549e38d18396007582298b71e6f2675c0725f7d4a80090d4943a6",
+        "ref": "b1fbe66a45d549e38d18396007582298"
+      }
+    },
+    {
+      "name": "vless_xhttp",
+      "comment": "extra is dropped.",
+      "input": {
+        "protocol": "vless",
+        "server": "xhttp.example.net",
+        "port": 443,
+        "name": "XHTTP",
+        "uuid": "11111111-2222-4333-8444-555555555553",
+        "transport": {
+          "type": "xhttp",
+          "path": "/xh",
+          "mode": "packet-up"
+        },
+        "tls": {
+          "security": "reality",
+          "sni": "www.example.net",
+          "fingerprint": "chrome",
+          "public_key": "IiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiI"
+        },
+        "extra": {
+          "extra": "{\"xPaddingBytes\":\"100-1000\"}",
+          "pqv": "x"
+        }
+      },
+      "expect": {
+        "external": {
+          "protocol": "vless",
+          "host": "xhttp.example.net",
+          "port": 443,
+          "label": "XHTTP",
+          "transport": {
+            "tls.fingerprint": "chrome",
+            "tls.public_key": "IiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiI",
+            "tls.security": "reality",
+            "tls.sni": "www.example.net",
+            "transport.mode": "packet-up",
+            "transport.path": "/xh",
+            "transport.type": "xhttp"
+          },
+          "creds": {
+            "uuid": "11111111-2222-4333-8444-555555555553"
+          }
+        },
+        "dedup": "ddf69b2c460dca970d1fbbfa34f0cd4de28a051b6b9ea901ac099ac402d94876",
+        "ref": "ddf69b2c460dca970d1fbbfa34f0cd4d"
+      }
+    },
+    {
+      "name": "trojan_grpc",
+      "comment": "gRPC: path_or_sid is the service name.",
+      "input": {
+        "protocol": "trojan",
+        "server": "trojan.example.net",
+        "port": 443,
+        "name": "Trojan gRPC",
+        "password": "p@ss/word",
+        "transport": {
+          "type": "grpc",
+          "service_name": "svc",
+          "mode": "multi"
+        },
+        "tls": {
+          "security": "tls",
+          "sni": "trojan.example.net"
+        }
+      },
+      "expect": {
+        "external": {
+          "protocol": "trojan",
+          "host": "trojan.example.net",
+          "port": 443,
+          "label": "Trojan gRPC",
+          "transport": {
+            "tls.security": "tls",
+            "tls.sni": "trojan.example.net",
+            "transport.mode": "multi",
+            "transport.service_name": "svc",
+            "transport.type": "grpc"
+          },
+          "creds": {
+            "password": "p@ss/word"
+          }
+        },
+        "dedup": "75a339f732e16cd68d6de1054abf0ffde2978ef03c6714cbac4b1e6accc2461e",
+        "ref": "75a339f732e16cd68d6de1054abf0ffd"
+      }
+    },
+    {
+      "name": "hysteria2",
+      "comment": "obfs_password is a credential; pin list joined.",
+      "input": {
+        "protocol": "hysteria2",
+        "server": "198.51.100.7",
+        "port": 443,
+        "name": "Hy2 hop",
+        "password": "user:pass",
+        "tls": {
+          "security": "tls",
+          "sni": "hy.example.net",
+          "pin_sha256": [
+            "abababababababababababababababababababababababababababababababab"
+          ]
+        },
+        "hysteria2": {
+          "obfs": "salamander",
+          "obfs_password": "obfspw",
+          "ports": "443,20000-30000"
+        },
+        "extra": {
+          "upmbps": "100"
+        }
+      },
+      "expect": {
+        "external": {
+          "protocol": "hysteria2",
+          "host": "198.51.100.7",
+          "port": 443,
+          "label": "Hy2 hop",
+          "transport": {
+            "hysteria2.obfs": "salamander",
+            "hysteria2.ports": "443,20000-30000",
+            "tls.pin_sha256": "abababababababababababababababababababababababababababababababab",
+            "tls.security": "tls",
+            "tls.sni": "hy.example.net"
+          },
+          "creds": {
+            "obfs_password": "obfspw",
+            "password": "user:pass"
+          }
+        },
+        "dedup": "222dc7e7a1dd672312657733c028218d21e44ac22f0307644f64f8ab90eb9083",
+        "ref": "222dc7e7a1dd672312657733c028218d"
+      }
+    },
+    {
+      "name": "shadowsocks_2022",
+      "comment": "No transport, no SNI.",
+      "input": {
+        "protocol": "shadowsocks",
+        "server": "2001:db8::5",
+        "port": 8389,
+        "name": "SS2022",
+        "method": "2022-blake3-aes-256-gcm",
+        "password": "MzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzM="
+      },
+      "expect": {
+        "external": {
+          "protocol": "shadowsocks",
+          "host": "2001:db8::5",
+          "port": 8389,
+          "label": "SS2022",
+          "creds": {
+            "method": "2022-blake3-aes-256-gcm",
+            "password": "MzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzM="
+          }
+        },
+        "dedup": "4ba2ad0384c2f099408e5de05527e80bcfe2927cc375faf912cf2ce47af58697",
+        "ref": "4ba2ad0384c2f099408e5de05527e80b"
+      }
+    },
+    {
+      "name": "vmess",
+      "comment": "VMess security goes to method.",
+      "input": {
+        "protocol": "vmess",
+        "server": "vmess.example.net",
+        "port": 443,
+        "name": "VMess WS",
+        "uuid": "11111111-2222-4333-8444-555555555554",
+        "method": "auto",
+        "transport": {
+          "type": "ws",
+          "host": "vmess.example.net",
+          "path": "/vm"
+        },
+        "tls": {
+          "security": "tls",
+          "sni": "vmess.example.net"
+        },
+        "extra": {
+          "custom": "kept"
+        }
+      },
+      "expect": {
+        "external": {
+          "protocol": "vmess",
+          "host": "vmess.example.net",
+          "port": 443,
+          "label": "VMess WS",
+          "transport": {
+            "tls.security": "tls",
+            "tls.sni": "vmess.example.net",
+            "transport.host": "vmess.example.net",
+            "transport.path": "/vm",
+            "transport.type": "ws"
+          },
+          "creds": {
+            "method": "auto",
+            "uuid": "11111111-2222-4333-8444-555555555554"
+          }
+        },
+        "dedup": "9feb400fda4c32225b574b6188168b5ab3cb40544a36a87688d8ff8a1723c9d5",
+        "ref": "9feb400fda4c32225b574b6188168b5a"
+      }
+    },
+    {
+      "name": "tuic",
+      "comment": "UUID and password both in creds.",
+      "input": {
+        "protocol": "tuic",
+        "server": "tuic.example.net",
+        "port": 443,
+        "name": "TUIC",
+        "uuid": "11111111-2222-4333-8444-555555555555",
+        "password": "tuicpw",
+        "tls": {
+          "security": "tls",
+          "sni": "tuic.example.net",
+          "alpn": [
+            "h3"
+          ]
+        },
+        "tuic": {
+          "congestion_control": "bbr",
+          "udp_relay_mode": "native"
+        }
+      },
+      "expect": {
+        "external": {
+          "protocol": "tuic",
+          "host": "tuic.example.net",
+          "port": 443,
+          "label": "TUIC",
+          "transport": {
+            "tls.alpn": "h3",
+            "tls.security": "tls",
+            "tls.sni": "tuic.example.net",
+            "tuic.congestion_control": "bbr",
+            "tuic.udp_relay_mode": "native"
+          },
+          "creds": {
+            "password": "tuicpw",
+            "uuid": "11111111-2222-4333-8444-555555555555"
+          }
+        },
+        "dedup": "2f229567649ea1bbd5f2c667e8c74958568c132cc4890eb01580c4e8502255cb",
+        "ref": "2f229567649ea1bbd5f2c667e8c74958"
+      }
+    },
+    {
+      "name": "wireguard",
+      "comment": "Keys in creds; addresses and reserved joined.",
+      "input": {
+        "protocol": "wireguard",
+        "server": "198.51.100.20",
+        "port": 51820,
+        "name": "WG link",
+        "wireguard": {
+          "private_key": "ERERERERERERERERERERERERERERERERERERERERERE=",
+          "public_key": "EhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhI=",
+          "preshared_key": "ExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExM=",
+          "addresses": [
+            "10.8.4.2/32",
+            "fd00:4::2/128"
+          ],
+          "reserved": [
+            0,
+            0,
+            7
+          ],
+          "keepalive": 15
+        }
+      },
+      "expect": {
+        "external": {
+          "protocol": "wireguard",
+          "host": "198.51.100.20",
+          "port": 51820,
+          "label": "WG link",
+          "transport": {
+            "wireguard.addresses": "10.8.4.2/32,fd00:4::2/128",
+            "wireguard.keepalive": 15,
+            "wireguard.reserved": "0,0,7"
+          },
+          "creds": {
+            "private_key": "ERERERERERERERERERERERERERERERERERERERERERE=",
+            "psk": "ExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExM=",
+            "public_key": "EhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhI="
+          }
+        },
+        "dedup": "1e3da98fc6d6273ff13a1631e2f97e2f018a164d3e0376cacf436b74d53316d5",
+        "ref": "1e3da98fc6d6273ff13a1631e2f97e2f"
+      }
+    },
+    {
+      "name": "awg",
+      "comment": "AWG parameters as uint and text.",
+      "input": {
+        "protocol": "awg",
+        "server": "awg.example.net",
+        "port": 51820,
+        "name": "AWG link",
+        "wireguard": {
+          "private_key": "ERERERERERERERERERERERERERERERERERERERERERE=",
+          "public_key": "+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/s=",
+          "addresses": [
+            "10.8.3.2/32"
+          ],
+          "mtu": 1280,
+          "jc": 3,
+          "jmin": 50,
+          "jmax": 1000,
+          "h1": "1",
+          "h2": "2",
+          "h3": "3",
+          "h4": "4",
+          "i1": "<r 10>"
+        }
+      },
+      "expect": {
+        "external": {
+          "protocol": "awg",
+          "host": "awg.example.net",
+          "port": 51820,
+          "label": "AWG link",
+          "transport": {
+            "wireguard.addresses": "10.8.3.2/32",
+            "wireguard.h1": "1",
+            "wireguard.h2": "2",
+            "wireguard.h3": "3",
+            "wireguard.h4": "4",
+            "wireguard.i1": "<r 10>",
+            "wireguard.jc": 3,
+            "wireguard.jmax": 1000,
+            "wireguard.jmin": 50,
+            "wireguard.mtu": 1280
+          },
+          "creds": {
+            "private_key": "ERERERERERERERERERERERERERERERERERERERERERE=",
+            "public_key": "+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/s="
+          }
+        },
+        "dedup": "e729cdb85c949e79baa3f8107322c50ff8b417f81851d340098fa258286598ae",
+        "ref": "e729cdb85c949e79baa3f8107322c50f"
+      }
+    }
+  ]
+}
