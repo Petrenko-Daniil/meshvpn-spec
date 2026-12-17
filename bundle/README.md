@@ -8,6 +8,7 @@
 > ADR-0017/0021 (signature-free identity, `key_id`, domain-separated signatures), ADR-0020
 > (sealed box v2), ADR-0030 (`k-node` delivery, `ProbeSink`, `Bucket` propagation),
 > ADR-0032 (proposed: `NodeExtCreds` field 16, `LogicalNode.Provider` field 7, `LogicalNode.Standing` field 8),
+> ADR-0036 (proposed: `SealedView` field 17, `device-view` sealed box),
 > `docs/CLIENT.md` §6.4, §7, §9, §10. Vectors: `spec/vectors/bundle/`.
 
 ## 1. What this is
@@ -19,9 +20,10 @@
 - **`ClientView`** — the per-device projection a client works from: entry points of the device's
   bucket with public addresses and transports, logical identities of other nodes (no public
   addresses), candidate paths, filtered edge estimates, exit classes and tactics parameters. It is
-  carried inside a device bundle (signed) or in an unsigned local debug fixture file
-  (`ViewFixture`, §4.5, `meshvpn up --view <file>`). The client derives its **effective view** from
-  it by dropping expired soft state (§7).
+  carried inside a device bundle sealed for the device key (`SealedView`, sealed box v2, purpose
+  `device-view`, §5.4) or in an unsigned local debug fixture file (`ViewFixture`, §4.5,
+  `meshvpn up --view <file>`). The client derives its **effective view** from it by dropping
+  expired soft state (§7).
 - **`DeviceCreds`** — the device's per-node credentials, sealed for the device key (sealed box v2,
   purpose `device-creds`, §5).
 - **`EdgeSnapshot`** — a node-signed edge measurement (soft state, CLIENT §9). Raw snapshots go only
@@ -64,7 +66,8 @@ operations of the device slice (`ops`), which the client verifies and applies pe
   Durations are unsigned milliseconds. No floats: ratios are parts per million (`_ppm`).
 - Independently signed records embedded in a bundle (AUM, `Op`, `EdgeSnapshot`) are carried as
   **byte strings** holding their own canonical encoding, so they are verified and forwarded without
-  re-encoding. Parts covered only by the bundle signature (`ClientView`) are nested maps.
+  re-encoding. Parts covered only by the bundle signature (`NodeSlots`, and `ClientView` before
+  sealing into `SealedView`) are nested maps or sealed canonical records.
 - **Signatures** (field 23 of signed records) are as in AUM (ADR-0021 p. 2): an array of pairs
   `[key_id (32 bytes), sig (64 bytes Ed25519)]`; the record hash excludes field 23 (ADR-0017); the
   signed message is `L(<label>) ‖ hash` with a per-record domain label (§3).
@@ -102,17 +105,20 @@ type NetworkBundle struct {
     Chain       [][]byte     // 7, req: AUMs from Genesis to the head, in order, one linear path
     ChainHead   Hash         // 8, req: 32 bytes, aum_hash of the last AUM of Chain
     Ops         [][]byte     // 9, opt: signed Op records of the recipient's slice, sorted by op_hash
-    Snapshots   [][]byte     // 10, opt: EdgeSnapshot records; node audience only
-    View        *ClientView  // 11, opt: device audience only, and required there
-    DeviceCreds []byte       // 12, opt: sealed DeviceCreds (§5); device audience only, required there
-    Mirrors     []string     // 13, opt: URLs where newer bundles for this audience may appear
-    NodeKeys    []NodeKeyBox // 14, opt: sealed K_N[g] per secret generation (§5.2), sorted by generation;
-                             //          node audience only
-    NodeSlots    *NodeSlots      // 15, opt: device slots this node serves and their windows (§4.1.1);
-                                 //          node audience only
+    Snapshots    [][]byte         // 10, opt: EdgeSnapshot records; node audience only
+    View         *ClientView      // 11, deprecated (ADR-0036): formerly plaintext ClientView; forbidden on
+                                  //          the wire in favor of field 17 SealedView (field number not reused)
+    DeviceCreds  []byte           // 12, opt: sealed DeviceCreds (§5.1); device audience only, required there
+    Mirrors      []string         // 13, opt: URLs where newer bundles for this audience may appear
+    NodeKeys     []NodeKeyBox     // 14, opt: sealed K_N[g] per secret generation (§5.2), sorted by generation;
+                                  //          node audience only
+    NodeSlots    *NodeSlots       // 15, opt: device slots this node serves and their windows (§4.1.1);
+                                  //          node audience only
     NodeExtCreds []NodeExtCredBox // 16, opt (proposed, ADR-0032): sealed external outbound creds for a
                                   //          gateway node (§5.3), sorted by (ResourceID, SeatIdx); node audience only
-    Signatures   [][2][]byte     // 23, req: [key_id, sig] pairs over L("bundle") ‖ bundle_hash
+    SealedView   []byte           // 17, opt (proposed, ADR-0036): sealed ClientView (§5.4);
+                                  //          device audience only, required there
+    Signatures   [][2][]byte      // 23, req: [key_id, sig] pairs over L("bundle") ‖ bundle_hash
 }
 
 type NodeKeyBox struct {
@@ -137,11 +143,10 @@ Fields by audience (`bad_fields` otherwise):
 
 | Audience | Required | Forbidden |
 |---|---|---|
-| 1 device | 11, 12 | 10, 14, 15, 16 (raw snapshots, node keys, node slots, and gateway external creds never go to devices, CLIENT §7.2 p. 5, §9, ADR-0030, ADR-0032) |
-| 2 node | — | 11, 12 |
+| 1 device | 12, 17 | 10, 11, 14, 15, 16 (raw snapshots, plaintext view, node keys, node slots, and gateway external creds never go to devices, CLIENT §7.2 p. 5, §9, ADR-0030, ADR-0032, ADR-0036) |
+| 2 node | — | 11, 12, 17 |
 
-`Mirrors` carry no secret, but a mirror URL is as blockable as an entry address: issue per-bucket
-mirror lists, not one global list.
+Because `SealedView` (field 17) and `DeviceCreds` (field 12) are sealed to the device key and signed over the ciphertext, device bundles reveal no entry addresses, SNIs, transport parameters, or credentials to mirrors or caches (ADR-0036). `Mirrors` carry no secret, but a mirror URL is as blockable as an entry address: issue per-bucket mirror lists, not one global list.
 
 #### 4.1.1. `NodeSlots` (node audience, field 15)
 
@@ -414,10 +419,11 @@ projected into `ClientView`.
 | `obfs_password` | `text` | opt (req when `obfs = "salamander"`) | Shared Salamander obfuscation password (UTF-8 string) |
 
 - **Salamander obfuscation password placement (`v0-draft`):** `obfs_password` is carried as a
-  per-entry parameter in `EntryPoint.Transport.Params` inside the device-audience `ClientView`,
-  **not** in `DeviceCreds`. Salamander is a shared per-inbound obfuscation secret (like Reality
-  `pbk`/`sid` or AWG `obfs`), not a per-device credential derived from `K_N[g]`. Device bundles are
-  issued only to authenticated devices (`bundle_token` on `GetBundle` or local `ViewFixture`).
+  per-entry parameter in `EntryPoint.Transport.Params` inside `ClientView`, **not** in `DeviceCreds`.
+  Salamander is a shared per-inbound obfuscation secret (like Reality `pbk`/`sid` or AWG `obfs`), not
+  a per-device credential derived from `K_N[g]`. Device bundles are issued only to authenticated
+  devices (`bundle_token` + PoP on `GetBundle`, or local `ViewFixture`), and `ClientView` itself is
+  sealed in `SealedView` (`purpose = "device-view"`, §5.4).
   *(Status note: `client/pathconf` already reads `obfs_password`, whereas `core/compile` currently
   keeps `hy2/obfs` node-local and omits/skips `salamander` entries in `Subscribe` until
   issuer-side delivery is wired; `client/pathconf` also does not yet consume `pin` / `spki`.)*
@@ -556,7 +562,7 @@ never be accepted from a network channel. There is no chain, issuer or anti-roll
 strictly in this order:
 1. §6 step 1 on the `ViewFixture` record tree (`ViewFixture`, `ClientView`, `DeviceCreds`);
 2. `View.DeviceID ≠ device_id` → `wrong_audience`;
-3. `View` checks (§6.1);
+3. `View` structural checks (§6.1 steps 4–8);
 4. `DeviceCreds` checks (§6.2 steps 3–4: `DeviceCreds.DeviceID ≠ device_id` → `wrong_audience`, then
    `bad_order`, then `unknown_ref`).
 
@@ -615,6 +621,25 @@ Binding `seq` prevents replaying an older gateway lease box into a newer bundle 
 revocation or gateway migration. Plaintext `NodeExtOutbound` contains only allowlist-validated
 endpoints for the leased `(ResourceID, SeatIdx)` and never carries the upstream subscription URL.
 
+### 5.4. Sealed device view (`device-view`, proposed by ADR-0036)
+
+In a device-audience `NetworkBundle`, field 17 (`SealedView`) seals the canonical CBOR encoding of
+`ClientView` (§4.2) to the device's X25519 key (`Device.box_key`, field 2) with sealed box v2
+(ADR-0020):
+
+```
+purpose      = "device-view"
+aad          = L("sealedbox/device-view") ‖ lp(network_id) ‖ lp(device_id) ‖ u64(seq)
+recipient_id = device_id   (= Audience.ID)
+generation   = NetworkBundle.Seq
+```
+
+Binding `network_id`, `device_id`, and `seq` prevents moving a sealed view across networks, devices,
+or bundle sequences, and sealing the entire `ClientView` hides entry addresses, SNIs, transport
+parameters (`pbk`, `sid`, `obfs_password`, AWG params), and topology from HTTPS MITM proxies and
+public mirrors. The ciphertext box is covered by the bundle signature (`Signatures`, field 23), so
+signature verification (§6 step 5) always runs before decryption (§6.1 step 1).
+
 ## 6. Verification order
 
 The recipient knows: `pinned_network_id` (from the invite or a previous bundle), its own audience
@@ -630,22 +655,20 @@ gives the result.
       `trailing_bytes`, `truncated`, `malformed`, `int_range`, `key_type`, `record_key`), then
       record decoding checks `type` / `record_key` and round-trip canonicality (missing required
       field, empty optional field, or `null` in a known field all give `non_canonical_record`);
-   b. `Version = 1` in every `NetworkBundle`, `ClientView`, `ViewFixture` and `DeviceCreds` of the
-      tree (checked in that order), else `bad_version`;
-   c. lengths (all length checks run before any value check), else `bad_length`: `NetworkID`, `ChainHead` 32 bytes; `Audience.ID` and
-      `ClientView.DeviceID` 1..64; `Bucket`, `LogicalNode.Provider` (when present) and every ref 1..32; `Token` 1..64; `Address`, `Overlay`
-      and `ProbeSink.Address` (when present) 4 or 16; `NodeCred.Addr4` 4, `Addr6` 16;
-      `DeviceCreds.BundleToken` 24; `NodeSlot.UID` 16; `NodeAwgPeer.IPv4` 4, `IPv6` 16; `NodeExtCredBox.ResourceID` 16;
-   d. values (all value checks run before field-by-audience checks), else `bad_value`: `Seq ≥ 1`; `NotAfter > Created`; `Audience.Kind` in 1..2; ports
-      (`EntryPoint.Port`, `OverlayInbound.Port`, `ProbeSink.Port`) 1..65535; `*PPM ≤ 1 000 000`;
-      `MaxHops` in 1..4; `ExitClass.Exits` non-empty; `NodeKeyBox.Generation ≤ 2^63 - 1`; every
-      integer of `NodeSlots`, `NodeSlot` and `NodeAwgPeer` `≤ 2^63 - 1`; every
-      `ProbeSink.Paths` element has length `≥ 2` and starts with `"/"`; `LogicalNode.Standing` (when
-      present, proposed) in 1..2; `LogicalNode.ExitTrust` (when present, proposed) ≤ 100;
+   b. `Version = 1` in `NetworkBundle` (and in `ViewFixture`, `ClientView`, `DeviceCreds` when verifying
+      a `ViewFixture`), else `bad_version`;
+   c. lengths (all length checks run before any value check), else `bad_length`: `NetworkID`, `ChainHead` 32 bytes; `Audience.ID`
+      1..64; `NodeSlot.UID` 16; `NodeAwgPeer.IPv4` 4, `IPv6` 16; `NodeExtCredBox.ResourceID` 16
+      (when verifying `ViewFixture`, also the `ClientView` and `DeviceCreds` lengths of §6.1 step 2
+      and §6.2 step 2);
+   d. values (all value checks run before field-by-audience checks), else `bad_value`: `Seq ≥ 1`; `NotAfter > Created`; `Audience.Kind` in 1..2;
+      `NodeKeyBox.Generation ≤ 2^63 - 1`; every
+      integer of `NodeSlots`, `NodeSlot` and `NodeAwgPeer` `≤ 2^63 - 1`
+      (when verifying `ViewFixture`, also the `ClientView` value checks of §6.1 step 2);
    e. fields by audience (§4.1), else `bad_fields`.
 2. **Network:** `NetworkID ≠ pinned_network_id` → `wrong_network`.
-3. **Audience:** `Audience ≠ (own kind, own id)`, or for a device `View.DeviceID ≠ Audience.ID` →
-   `wrong_audience`.
+3. **Audience:** `Audience ≠ (own kind, own id)` → `wrong_audience`. (For a device bundle,
+   `ClientView.DeviceID` is inside `SealedView` and checked after decryption in §6.1 step 3.)
 4. **Chain** (CONTROL_PLANE §3.5, implementation `core/chain`), → `bad_chain` with a detail code:
    `empty` (no AUM); `genesis_mismatch` (`aum_hash(Chain[0]) ≠ NetworkID`); `not_linear`
    (`Chain[i].Prev ≠ aum_hash(Chain[i-1])`); otherwise the §3.5 code of the first AUM that is not
@@ -666,7 +689,7 @@ gives the result.
       `core/oplog`, not here;
    b. `Snapshots`: every element in slice order must decode as a canonical `EdgeSnapshot` with
       `Version = 1` and `NetworkID` equal to the bundle's, else `bad_snapshot`;
-   c. for device audience: `View` (§6.1), then `DeviceCreds` (§6.2); for node audience: `NodeKeys`
+   c. for device audience: open and check `SealedView` (§6.1), then open and check `DeviceCreds` (§6.2); for node audience: `NodeKeys`
       (§6.3, when field 14 is present), `NodeSlots` (§6.4, when field 15 is present), then
       `NodeExtCreds` (§6.5, when field 16 is present; proposed by ADR-0032).
 8. **Anti-rollback** (ADR-0027 p. 3), only if local state exists:
@@ -689,20 +712,30 @@ gives the result.
 ### 6.1. View checks (step 7c)
 
 In this order:
-1. every sorted list (§4.2, including `ProbeSink.Paths` when present) is strictly ascending, else `bad_order`;
-2. refs are unique across entries, nodes, overlay inbounds and paths, else `duplicate_ref`;
-3. every `EntryPoint.Bucket = ClientView.Bucket`, else `entry_not_in_bucket`;
-4. every ref used (`EntryPoint.Node`, `Path.Entry/Exit/Hops`, `Edge.From/To`, `ExitClass.Exits`)
+1. open `SealedView` (§5.4); any failure of ADR-0020 `Open` → `view_open_failed`;
+2. the plaintext must decode and pass step 1 as a canonical `ClientView` record (`Version = 1`,
+   lengths: `ClientView.DeviceID` 1..64, `Bucket`, `LogicalNode.Provider` when present and every ref
+   1..32, `Token` 1..64, `Address`, `Overlay` and `ProbeSink.Address` when present 4 or 16; values:
+   ports `EntryPoint.Port`/`OverlayInbound.Port`/`ProbeSink.Port` 1..65535, `*PPM ≤ 1 000 000`,
+   `MaxHops` 1..4, `ExitClass.Exits` non-empty, every `ProbeSink.Paths` element length `≥ 2` starting
+   with `"/"`, `LogicalNode.Standing` when present in 1..2, `LogicalNode.ExitTrust` when present
+   `≤ 100`), else `bad_view`;
+3. `ClientView.DeviceID ≠ Audience.ID` → `wrong_audience`;
+4. every sorted list (§4.2, including `ProbeSink.Paths` when present) is strictly ascending, else `bad_order`;
+5. refs are unique across entries, nodes, overlay inbounds and paths, else `duplicate_ref`;
+6. every `EntryPoint.Bucket = ClientView.Bucket`, else `entry_not_in_bucket`;
+7. every ref used (`EntryPoint.Node`, `Path.Entry/Exit/Hops`, `Edge.From/To`, `ExitClass.Exits`)
    names a `LogicalNode`, else `unknown_ref`;
-5. paths, else `bad_path`: `Hops` and `Token` are not both present; `Path.Entry` has at least one
+8. paths, else `bad_path`: `Hops` and `Token` are not both present; `Path.Entry` has at least one
    `EntryPoint`; with `Hops`: no repeated node, `Entry ∉ Hops`, last hop `= Exit`, and
    `1 + len(Hops) ≤ Switching.MaxHops`; with neither: `Exit = Entry` (single-hop path).
 
 ### 6.2. Credential checks (step 7c)
 
 1. open the box (§5.1); any failure of ADR-0020 `Open` → `creds_open_failed`;
-2. the plaintext must pass step 1 as a `DeviceCreds` record (canonical, `Version = 1`, lengths),
-   else `bad_creds`;
+2. the plaintext must pass step 1 as a `DeviceCreds` record (canonical, `Version = 1`, lengths:
+   `DeviceCreds.DeviceID` 1..64, `NodeCred.Target` 1..32, `NodeCred.Addr4` 4, `Addr6` 16,
+   `DeviceCreds.BundleToken` 24), else `bad_creds`;
 3. `DeviceCreds.DeviceID ≠ Audience.ID` → `wrong_audience`;
 4. `Creds` sorted by target, else `bad_order`; every target is the ref of an `EntryPoint` or an
    `OverlayInbound`, else `unknown_ref`.
@@ -822,8 +855,8 @@ issuer puts in, not the format.
 
 | Suite | What it pins down |
 |---|---|
-| `bundle/encoding` | Canonical bytes, hashes and signed messages of every record type, including `NodeExtCreds` (field 16) and `LogicalNode` fields 7–9; sealed box AAD of `device-creds`, `k-node` and `node-ext-creds`; decode errors (non-canonical input, lengths and values of the ADR-0032 fields) |
-| `bundle/verify` | Full §6 verification from bytes: valid bundles, bad signature, unauthorized issuer, wrong network/audience, broken chains, expiry, rollback and its variants, unknown fields preserved, view and creds errors, node keys, node slots and node external credentials (§6.3–§6.5) |
+| `bundle/encoding` | Canonical bytes, hashes and signed messages of every record type, including `NodeExtCreds` (field 16) and `LogicalNode` fields 7–9; sealed box AAD of `device-creds`, `device-view` *(vectors pending, ADR-0036)*, `k-node` and `node-ext-creds`; decode errors (non-canonical input, lengths and values of the ADR-0032 fields) |
+| `bundle/verify` | Full §6 verification from bytes: valid bundles, bad signature, unauthorized issuer, wrong network/audience, broken chains, expiry, rollback and its variants, unknown fields preserved, sealed view and creds errors (`view_open_failed`, `bad_view` *(vectors pending, ADR-0036)*), node keys, node slots and node external credentials (§6.3–§6.5) |
 | `bundle/clientview` | §6.1 view checks and §7 effective view on standalone views (the `ViewFixture` path) |
 | `bundle/project` | §9 projection from a network model for both visibility variants; no public address of a non-entry node in the bytes |
 | `bundle/gateway` | §4.2.3 gateway logical exits: `ext_ref`, `ext_inbound`, `ext_path`, `ext_addr` and the outbound tag of a seat; canonical `LogicalNode` and `CandidatePath` of a delivered seat |

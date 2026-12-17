@@ -4,7 +4,9 @@
 >
 > **Draft addition (§10):** `SubmitTelemetry` (`POST /v1/telemetry`) is **draft** (`v0-draft`, part of proposed [ADR-0032](../../../docs/adr/0032-external-subscriptions.md)), with no reference vectors yet.
 >
-> Defined by: [ADR-0031](../../../docs/adr/0031-authority-sync-v1.md), [ADR-0003](../../../docs/adr/0003-control-plane-crdt.md), [ADR-0004](../../../docs/adr/0004-secrets-and-credentials.md), [ADR-0016](../../../docs/adr/0016-canonical-cbor-rules.md), [ADR-0017](../../../docs/adr/0017-key-admission-and-signature-free-identity.md), [ADR-0021](../../../docs/adr/0021-aum-wire-format.md), [ADR-0027](../../../docs/adr/0027-control-plane-order-and-bundle.md), `spec/oplog/README.md`, `spec/bundle/README.md`, `docs/CONTROL_PLANE.md` §3–5, §8–9.
+> **Draft addition (§4.4, §4.4a, §5.4.1):** `GetBundle` device Proof of Possession (`GetBundleChallenge` at `POST /v1/bundle/challenge` and `GetBundleRequest.Pop`) is **draft** (`v0-draft`, part of proposed [ADR-0036](../../../docs/adr/0036-sealed-device-view-and-pop.md)), with reference vectors pending.
+>
+> Defined by: [ADR-0031](../../../docs/adr/0031-authority-sync-v1.md), [ADR-0003](../../../docs/adr/0003-control-plane-crdt.md), [ADR-0004](../../../docs/adr/0004-secrets-and-credentials.md), [ADR-0016](../../../docs/adr/0016-canonical-cbor-rules.md), [ADR-0017](../../../docs/adr/0017-key-admission-and-signature-free-identity.md), [ADR-0020](../../../docs/adr/0020-sealed-box-format.md), [ADR-0021](../../../docs/adr/0021-aum-wire-format.md), [ADR-0027](../../../docs/adr/0027-control-plane-order-and-bundle.md), [ADR-0036](../../../docs/adr/0036-sealed-device-view-and-pop.md) (proposed), `spec/oplog/README.md`, `spec/bundle/README.md`, `docs/CONTROL_PLANE.md` §3–5, §8–9.
 > Vectors: `spec/vectors/authority/`. Implementation: `core/sync`, `core/cmd/meshctl`, `server/` (`meshd`), `client/` (`meshvpn`).
 
 ---
@@ -42,7 +44,7 @@ An authority exposes two TLS verification modes (on the same or separate listene
      - the leaf certificate's raw 32-byte Ed25519 public key matches either an active, non-revoked `"authority"` `Node.sign_key` in the caller's verified state, or a pinned bootstrap authority key / `node_id` (`SHA-256(L("node-id") || lp(pk_enroll))`).
 2. **WebPKI HTTPS (optional public / CDN-fronted listener for `GetSubscription` and mirror `GetBundle`):**
    - Standard CA-signed TLS certificate (e.g. ACME/Let's Encrypt) when third-party subscription clients or CDN mirrors terminate TLS at the edge.
-   - `GetBundle` responses carry an end-to-end signed `NetworkBundle`, so an edge proxy or mirror cannot tamper with bundle contents; `GetSubscription` relies on the edge TLS channel.
+   - `GetBundle` responses carry an end-to-end signed `NetworkBundle` whose `SealedView` and `DeviceCreds` are encrypted to the device's key (`spec/bundle/README.md` §5.1, §5.4), so an edge proxy or mirror can neither tamper with bundle contents nor read entry addresses, SNIs, transport parameters, or credentials; `GetSubscription` relies on the edge TLS channel.
 
 ### 2.3. Caller authentication and authorization
 
@@ -53,7 +55,7 @@ Five caller classes exist; native control-plane endpoints authenticate callers a
 | **admin** (`meshctl`) | Ed25519 mTLS client cert (`root`, `recovery`, `admin`, or `service` key) | Active key in current winning trust chain (`ChainHead`), not revoked; `SubmitOp` additionally checks the `Op` signature & scope per `spec/oplog/README.md` §6 |
 | **peer authority** (`meshd`) | Ed25519 mTLS client cert (`Node.sign_key`) | Non-revoked `Node` entity in current oplog state with `"authority"` in `Node.roles` |
 | **node** (`meshd`) | Ed25519 mTLS client cert (`Node.sign_key`) | Non-revoked `Node` entity in current oplog state |
-| **device** (`meshvpn`) | `bundle_token` (`Authorization: Bearer <token>`, §5.4) over server-auth TLS (or **admin** mTLS) | `sub_secret[g]`-derived token matching an active, non-revoked `Device` whose parent `User` has `status == active (1)` |
+| **device** (`meshvpn`) | `bundle_token` (`Authorization: Bearer <token>`, §5.4) over server-auth TLS, plus X25519 PoP (`Pop`, §4.4a, §5.4.1) on `GetBundle` (or **admin** mTLS) | `sub_secret[g]`-derived token matching an active, non-revoked `Device` whose parent `User` has `status == active (1)`; for `GetBundle`, single-use PoP verified against `Device.box_key` |
 | **anonymous-with-token** (3rd-party client) | `sub_token` in URL path or `Authorization: Bearer <token>` (§5.5) | `sub_secret[g]`-derived token matching an active `User` (and non-revoked `Device`, if device-scoped) |
 
 **Authorization matrix per endpoint:**
@@ -63,12 +65,13 @@ Five caller classes exist; native control-plane endpoints authenticate callers a
 | `SubmitOp` | `POST /v1/ops` | **admin**, **peer authority** | Peer authority or admin may submit signed ops; op signature & scopes still checked independently against trust chain |
 | `SyncDigest` | `POST /v1/sync/digest` | **peer authority**, **admin** | Admin allowed for `meshctl status` / digest audit |
 | `SyncOps` | `POST /v1/sync/ops` | **peer authority**, **admin** | Admin allowed for full-replica sync (`CONTROL_PLANE`) |
-| `GetBundle` | `POST /v1/bundle` | **node** (own `node_id` only), **device** (own `device_id` via `bundle_token`), **admin** (any audience) | Reject cross-node/cross-device requests with `403 forbidden` |
+| `GetBundleChallenge` *(proposed, ADR-0036)* | `POST /v1/bundle/challenge` | **device** (`bundle_token`) | Issues a single-use sealed-box PoP challenge for `Device.box_key` (§4.4a) |
+| `GetBundle` | `POST /v1/bundle` | **node** (mTLS, own `node_id` only), **device** (own `device_id` via `bundle_token` + `Pop`), **admin** (mTLS, any audience) | Reject cross-node/cross-device requests with `403 forbidden`; missing/expired/invalid device `Pop` → `401` |
 | `GetSubscription` | `GET /v1/sub/{token}` | **anonymous-with-token** (`sub_token`) | Also accepts `GET /v1/sub` with `Authorization: Bearer <token>` |
 | `Health` | `GET /v1/health` | Unauthenticated (or any authenticated caller) | Anonymous callers get only `{Version, OK}`; authenticated callers (admin, peer authority, node mTLS) also get `network_id`, `authority_id`, `time_hlc`, `chain_head`, `ops_digest`, protocol range (§4.6) |
 | `SubmitTelemetry` *(proposed, ADR-0032)* | `POST /v1/telemetry` | **device** (`bundle_token`), **node** (mTLS `Node.sign_key`) | Canonical CBOR quality & traffic report (§10); `SenderID` must match authenticated identity |
 
-Note on `GetBundle` for devices: because `Device` in `spec/oplog/README.md` §5 holds only an X25519 `box_key` (no Ed25519 key) and `UserToken` is post-MVP (ADR-0027), `device` authenticates with a `sub_secret[g]`-derived `bundle_token` so unauthenticated callers cannot enumerate `device_id`s or scrape `ClientView.Entries` IP addresses. How the device obtains and refreshes the token: §5.4.
+Note on `GetBundle` for devices: because `Device` in `spec/oplog/README.md` §5 holds only an X25519 `box_key` (no Ed25519 key) and `UserToken` is post-MVP (ADR-0027), `device` authenticates with **both** a `sub_secret[g]`-derived `bundle_token` (pre-PoP anti-DoS gate and revocation factor) and a single-use X25519 PoP challenge-response over `Device.box_key` (§4.4a, §5.4.1). Requiring PoP ensures that copying `bundle_token` alone (e.g., from `state.json`) does not allow fetching future bundles without access to the device's private key (ADR-0036). How the device obtains and refreshes `bundle_token`: §5.4.
 
 ### 2.4. Issuer keys of authorities (`bundle:issue`, `awg:lease`, `res:lease`)
 
@@ -267,14 +270,21 @@ Conditional fetch of a signed `NetworkBundle` (`spec/bundle/README.md`) for a `n
 
 ```go
 type GetBundleRequest struct {
-    Version         uint8    // 1, req: always 1
-    NetworkID       []byte   // 2, req: 32 bytes
-    Audience        Audience // 3, req: {1: Kind (1 device | 2 node), 2: ID (1..64 bytes)}
-    KnownSeq        uint64   // 4, opt: >= 1, caller's current local NetworkBundle.Seq
-    KnownBundleHash []byte   // 5, opt: 32 bytes, local bundle_hash
-    KnownChainHead  []byte   // 6, opt: 32 bytes, local ChainHead
-    KnownOpsDigest  []byte   // 7, opt: 32 bytes, ops_digest corresponding to local bundle
-    KnownOpCount    uint64   // 8, opt: >= 1, op_count corresponding to local bundle
+    Version         uint8      // 1, req: always 1
+    NetworkID       []byte     // 2, req: 32 bytes
+    Audience        Audience   // 3, req: {1: Kind (1 device | 2 node), 2: ID (1..64 bytes)}
+    KnownSeq        uint64     // 4, opt: >= 1, <= 2^63 - 1, caller's current local NetworkBundle.Seq
+    KnownBundleHash []byte     // 5, opt: 32 bytes, local bundle_hash
+    KnownChainHead  []byte     // 6, opt: 32 bytes, local ChainHead
+    KnownOpsDigest  []byte     // 7, opt: 32 bytes, ops_digest corresponding to local bundle
+    KnownOpCount    uint64     // 8, opt: >= 1, <= 2^63 - 1, op_count corresponding to local bundle
+    Pop             *BundlePop // 9, opt (proposed, ADR-0036): X25519 PoP (§5.4.1); required iff caller
+                               //          authenticates as device (bundle_token), forbidden for node/admin mTLS
+}
+
+type BundlePop struct {
+    ChallengeID []byte // 1, req: 16 bytes, from GetBundleChallengeResponse.ChallengeID
+    Proof       []byte // 2, req: 32 bytes, HMAC-SHA256 proof (§5.4.1)
 }
 
 type Audience struct {
@@ -292,14 +302,52 @@ type GetBundleResponse struct {
 }
 ```
 
+**Device PoP verification and replay protection (before conditional checks, proposed ADR-0036):**
+- For **node** and **admin** callers (Ed25519 mTLS, which already proves key possession at the TLS handshake), `Pop` MUST be omitted (`400 bad_fields` if present).
+- For **device** callers (`Authorization: Bearer <bundle_token>`), after verifying `bundle_token` (`401 unauthorized`), active `User` / non-revoked `Device`, `Audience == {1, token.device_id}` (`403 forbidden`), and that `Device.manual != true` with 32-byte `Device.box_key` (`403 forbidden`):
+  1. `Pop` MUST be present, else `401` with `ErrorResponse{Code: "pop_required"}`.
+  2. The authority atomically looks up **and deletes** `Pop.ChallengeID` from its pending challenge store (single-use consumption: a failed attempt burns the challenge and cannot be retried or replayed).
+  3. If `ChallengeID` is unknown or already consumed → `401` (`ErrorResponse{Code: "pop_invalid"}`).
+  4. If `authority_now_unix_s > entry.expires_at` → `401` (`ErrorResponse{Code: "pop_expired"}`).
+  5. If `entry.device_id != Audience.ID` → `401` (`ErrorResponse{Code: "pop_invalid"}`).
+  6. Compute expected `Proof` over `(entry.nonce, Pop.ChallengeID, entry.expires_at, GetBundleRequest)` per §5.4.1 and compare in constant time; mismatch → `401` (`ErrorResponse{Code: "pop_invalid"}`).
+- Challenges are authority-local and never synced across authorities (`N >= 1`): on failover or `pop_expired`, the client requests a new challenge from the target authority via `GetBundleChallenge` (§4.4a).
+
 **Conditional and anti-rollback interplay across N ≥ 1 authorities:**
 1. **Stale authority check (`Status = 3 stale`):** The authority MUST return `Status = 3` (`stale`) with no bundle iff it is behind the caller: `KnownChainHead` is present and is **not in the authority's chain store** (the caller has seen an AUM the authority has not), OR `ChainHead` equals `KnownChainHead`, `KnownOpsDigest != ops_digest` and `KnownOpCount > op_count`. The caller keeps its fresher local bundle and tries another live authority.
    - `KnownChainHead` in the chain store but **not on the winning path** (the caller is on a fork branch that lost, CONTROL_PLANE §3.6) is **not** stale: the authority issues a bundle on the winning branch (`Status = 1`). The recipient gets `chain_diverged` at `spec/bundle/README.md` §6 step 8, hands both branches to its chain store, and after fork resolution accepts the bundle. Answering `stale` here would leave a device on a losing branch stale forever.
 2. **Not modified (`Status = 2 not_modified`):** If the authority's state matches the caller's (`KnownChainHead == ChainHead` and `KnownOpsDigest == ops_digest`, or `KnownBundleHash == current_bundle_hash` when no credentials/soft-state refresh is due), the authority returns `Status = 2` (`not_modified`) without sending the bundle payload. (We use HTTP `200` with `Status = 2` rather than HTTP `304` so the CBOR metadata `ChainHead` and `OpsDigest` are always delivered.)
 3. **New bundle (`Status = 1 ok`):** When issuing a fresh bundle across `N ≥ 1` independent authorities, `NetworkBundle.Seq` MUST be strictly greater than `max(authority_last_seq[(network_id, audience)], KnownSeq)` (`Seq = max(last_seq, KnownSeq) + 1`). This guarantees that switching from a dead authority A (at `Seq = 10`) to a freshly synced authority B produces `Seq >= 11` instead of triggering `rollback` or `seq_conflict` in `spec/bundle/README.md` §6 step 8. The bundle is signed with the authority's issuer key (§2.4).
-   - Node bundles carry `NodeKeys` (field 14) and `NodeSlots` (field 15, `spec/bundle/README.md` §4.1.1), computed by the authority; device bundles carry `DeviceCreds` with the current `bundle_token` (§5.4).
-   - **Polling.** Nodes call `GetBundle` every 30 s (jitter ±5 s) and devices every 5 min while connected (both within §6.2). End-to-end revocation latency on a node is then bounded by `SubmitOp` → peer sync (≤ 10 s, §7.1) + node poll (≤ 35 s) + engine apply (2 s): target ≤ 50 s with live authorities.
+   - Node bundles carry `NodeKeys` (field 14) and `NodeSlots` (field 15, `spec/bundle/README.md` §4.1.1), computed by the authority; device bundles carry `SealedView` (field 17, `purpose = "device-view"`) and `DeviceCreds` (field 12, `purpose = "device-creds"`) with the current `bundle_token` (§5.4).
+   - **Polling.** Nodes call `GetBundle` every 30 s (jitter ±5 s) and devices every 5 min while connected (both within §6.2; devices precede `GetBundle` with `GetBundleChallenge`). End-to-end revocation latency on a node is then bounded by `SubmitOp` → peer sync (≤ 10 s, §7.1) + node poll (≤ 35 s) + engine apply (2 s): target ≤ 50 s with live authorities.
 4. **Recipient verification:** The caller always executes the full `spec/bundle/README.md` §6 verification pipeline and merges the returned `Chain` and `Ops` into its local store.
+
+### 4.4a. `GetBundleChallenge` — `POST /v1/bundle/challenge` *(proposed, ADR-0036)*
+
+Issues a short-lived, single-use X25519 challenge sealed to `Device.box_key` so a device caller can prove key possession in `GetBundle` (§4.4).
+
+```go
+type GetBundleChallengeRequest struct {
+    Version   uint8  // 1, req: always 1
+    NetworkID []byte // 2, req: 32 bytes
+    DeviceID  []byte // 3, req: 1..64 bytes, Device entity id
+}
+
+type GetBundleChallengeResponse struct {
+    Version     uint8  // 1, req: always 1
+    ChallengeID []byte // 2, req: 16 bytes, opaque single-use challenge id
+    Box         []byte // 3, req: 80 bytes, sealed box v2 (ADR-0020, purpose "pop-challenge")
+                       //         encrypting raw 32-byte nonce to Device.box_key
+    ExpiresAt   uint64 // 4, req: >= 1, <= 2^63 - 1, Unix seconds at which the challenge expires
+}
+```
+
+**Semantics and limits:**
+1. Decode and check `GetBundleChallengeRequest` per §3 (`NetworkID != authority.network_id` → `400 wrong_network`).
+2. Authenticate caller via `Authorization: Bearer <bundle_token>` (§5.4): missing/invalid/expired token → `401 unauthorized`; revoked `Device`, suspended `User`, `DeviceID != token.device_id`, `Device.manual == true`, or missing 32-byte `Device.box_key` → `403 forbidden`.
+3. Generate a fresh 16-byte random `ChallengeID` and 32-byte random `nonce`, set `ExpiresAt = authority_now_unix_s + 60` (default TTL `60 s`, configurable up to `120 s`), and seal `nonce` to `Device.box_key` per §5.4.1 (`Box` is `32 + 48 = 80` bytes).
+4. Store `(ChallengeID -> {device_id, nonce, expires_at})` in a bounded in-memory pending-challenge cache (cap `<= 8` active challenges per `device_id`, evicting the oldest for that device; global cap `>= 65 536` entries with expired/LRU eviction).
+5. Return HTTP `200` with canonical CBOR `GetBundleChallengeResponse`.
 
 ### 4.5. `GetSubscription` — `GET /v1/sub/{token}?format={fmt}`
 
@@ -410,9 +458,43 @@ bundle_token = base64url_nopad(raw)   // 32 ASCII characters (RFC 4648 §5, no '
 
 - `user_id` (exactly 16 bytes, CONTROL_PLANE §5.1a; other lengths → `bad_length`) is `Device.user`; `device_id` (`1..32` bytes) is the `Device` entity ID.
 - The authority accepts `g` and (while `now < g_rotated_at + g_grace`) `g - 1`.
-- **Delivery.** The raw 24-byte token of the current generation `g` travels in `DeviceCreds.BundleToken` (field 4, `spec/bundle/README.md` §4.3), i.e. sealed for the device key inside every device bundle, including the first one the device imports (`meshctl device add` → bundle file / QR, ADR-0027). The device sends `Authorization: Bearer base64url_nopad(raw)` and replaces its stored token with the one from every bundle it accepts.
+- **Delivery.** The raw 24-byte token of the current generation `g` travels in `DeviceCreds.BundleToken` (field 4, `spec/bundle/README.md` §4.3), i.e. sealed for the device key inside every device bundle, including the first one the device imports (`meshctl device add` → bundle file / QR, ADR-0027) or the enrollment invite (§5.6). The device sends `Authorization: Bearer base64url_nopad(raw)` together with PoP (§5.4.1) on `GetBundle`, and replaces its stored token with the one from every bundle it accepts.
 - **Refresh after `RotateSecret(g+1)`.** The device still holds the `g` token; the authority accepts it during `g_grace` and answers with a bundle whose `DeviceCreds` carry the `g+1` token. A device offline for longer than `g_grace` loses bundle access and is re-provisioned with a new bundle file (`meshctl device export`); revoking the `Device` or suspending the `User` invalidates the token at once.
-- The token is a secret: never logged, never put in a URL, stored like the device's X25519 key.
+- The token is a secret: never logged, never put in a URL, stored like the device's X25519 key. With PoP (§5.4.1), `bundle_token` alone is insufficient to call `GetBundle`.
+
+### 5.4.1. Device `GetBundle` PoP challenge and proof *(proposed, ADR-0036)*
+
+1. **Challenge sealing (`GetBundleChallengeResponse.Box`):**
+   The authority seals the raw 32-byte random `nonce` to the device's X25519 `Device.box_key` using sealed box v2 (ADR-0020):
+   ```text
+   purpose      = "pop-challenge"
+   aad          = L("sealedbox/pop-challenge") ‖ lp(network_id) ‖ lp(device_id) ‖ u64(expires_at)
+   recipient_id = device_id
+   generation   = expires_at
+   plaintext    = nonce   // 32 bytes; Box length = 80 bytes
+   ```
+   The device opens `Box` with its private key (`KeyStore.Open`, passing `purpose = "pop-challenge"` so a challenge can never be confused with `device-creds` or `device-view`).
+
+2. **Proof computation (`BundlePop.Proof`):**
+   All integers entering the derivation (`audience.Kind`, `known_seq`, `known_op_count`, `expires_at`) MUST satisfy `0 <= n <= 2^63 - 1` (`bad_value` otherwise); omitted `KnownSeq` and `KnownOpCount` encode as `0`, and omitted `Known*Hash`/`Known*Digest` encode as `b""`:
+   ```text
+   request_hash = BLAKE2b-256(
+       L("bundle-pop-req")
+       ‖ lp(network_id)
+       ‖ u64(audience.Kind)
+       ‖ lp(audience.ID)
+       ‖ u64(known_seq)
+       ‖ lp(known_bundle_hash)
+       ‖ lp(known_chain_head)
+       ‖ lp(known_ops_digest)
+       ‖ u64(known_op_count)
+   )
+   proof = HMAC-SHA256(
+       key = nonce,
+       msg = L("bundle-pop") ‖ lp(challenge_id) ‖ u64(expires_at) ‖ request_hash
+   )   // 32 bytes
+   ```
+   Binding `request_hash` prevents a TLS-terminating proxy from altering `Known*` or `Audience` fields under a captured proof, and hashing `nonce` via HMAC ensures `nonce` itself is never sent in plaintext.
 
 ### 5.5. Subscription `sub_token` (`GetSubscription`)
 
@@ -489,13 +571,15 @@ Self-contained bootstrap artifact handed out-of-band to a native client (`meshvp
 | Max `SyncDigest` response body | 1 MiB | `Limit` capped at 256 authors / 1024 hashes or chain entries |
 | Max `SyncOps` request body | 64 KiB | ≤ 256 `AUMIDs`, ≤ 1024 `OpIDs`, ≤ 256 `Ranges` |
 | Max `SyncOps` response body | 4 MiB | `MaxOps` capped at 1024, `MaxBytes` capped at 4 MiB |
+| Max `GetBundleChallenge` request body *(proposed)* | 4 KiB | — |
+| Max `GetBundleChallenge` response body *(proposed)* | 4 KiB | — |
 | Max `GetBundle` request body | 4 KiB | — |
 | Max `GetBundle` response body | 8 MiB | Accommodates `NetworkBundle` up to 8 MiB |
 | Max `GetSubscription` response body | 1 MiB | — |
 | Max `SubmitTelemetry` request body *(proposed)* | 32 KiB | `Paths` ≤ 64 items, `Usage` ≤ 128 items (§10.4) |
 | Max `SubmitTelemetry` response body *(proposed)* | 4 KiB | — |
 | TLS handshake / header read timeout | 10 s / 5 s | — |
-| Request timeout (`SubmitOp`/`SyncDigest`/`Health`) | 15 s | `SyncOps` / `GetBundle` / `GetSubscription`: 30 s |
+| Request timeout (`SubmitOp`/`SyncDigest`/`GetBundleChallenge`/`Health`) | 15 s | `SyncOps` / `GetBundle` / `GetSubscription`: 30 s |
 
 ### 6.2. Rate limits (default token buckets, configurable)
 
@@ -503,6 +587,7 @@ Self-contained bootstrap artifact handed out-of-band to a native client (`meshvp
 |---|---|---|
 | `SubmitOp` | 60 req/min (burst 20) for admin; 300 req/min for peer authority | `key_id` / `node_id` |
 | `SyncDigest` / `SyncOps` | 120 req/min (burst 30) | `node_id` / `key_id` |
+| `GetBundleChallenge` *(proposed)* | 30 req/min (burst 5) per `device_id` (plus 120 req/min per source IP pre-auth guard) | `device_id` + source IP |
 | `GetBundle` | 30 req/min (burst 5) | `Audience` (`node_id` or `device_id`) |
 | `GetSubscription` | 30 req/min (burst 5) per token; 120 req/min per source IP | `sub_token` + source IP |
 | `Health` | 60 req/min (burst 15) | source IP |
@@ -515,7 +600,7 @@ Exceeding a rate limit returns `HTTP 429 Too Many Requests` with `Retry-After` h
 | HTTP Status | `ErrorResponse.Code` | When |
 |---|---|---|
 | `400` | `bad_cbor`, `non_canonical_record`, `missing_field`, `bad_version`, `bad_length`, `bad_value`, `bad_fields`, `bad_order`, `wrong_network`, `bad_op`, `bad_format` | Malformed CBOR/schema, invalid query parameter, or mismatched `NetworkID` |
-| `401` | `unauthorized` | Missing or invalid mTLS certificate or bearer token |
+| `401` | `unauthorized`, `pop_required`, `pop_expired`, `pop_invalid` | Missing or invalid mTLS certificate or bearer token; missing, expired, or invalid device `GetBundle` PoP (§4.4, §4.4a) |
 | `403` | `forbidden` | Valid identity lacks endpoint/audience permission, or node/device/key is revoked |
 | `404` | `not_found` | Unknown subscription token, unknown audience, or unknown path |
 | `409` | `stale_seq`, `replay`, `overlapping_interval` (returned as `SubmitTelemetryResponse`) | Monotonic sequence or interval replay check failed (§10.4) |
@@ -577,6 +662,7 @@ Every authority periodically (default every 10 s, plus immediately on `SubmitOp`
    - **From signed bundles, not from `Health`.** Clients and nodes keep the last signed bundle from each authority they used. Each one is a signed, transferable statement of that authority's view: its `ChainHead`, `Seq`, `Created` and the ops of the slice. A signed bundle whose `ChainHead` stays a strict ancestor of a head in a newer signed bundle from another authority (for longer than the sync period + poll interval), or whose slice lacks an op present in another authority's signed bundle of the same audience with an older `Created`, is reported as lagging/withholding (`meshvpn status`, `meshd` alarm, uploaded to the admin). Two bundles from one issuer key with one `Seq` and different hashes are an equivocation alarm (`seq_conflict`). `Health` is unsigned and is not used as evidence (§4.6).
    - **Admin view:** `meshctl` compares `SyncDigest` (`ChainHead`, `ChainTreeDigest`, `OpsDigest`) across live authorities over mTLS bound to each authority's key; persistent divergence of one authority while others agree exposes withholding or junk.
    - **Client/node anti-rollback (`spec/bundle/README.md` §6 step 8):** Recipients never accept a `ChainHead` behind their local head or `Seq < local.seq`, and always merge `Chain` and `Ops` from valid bundles — so a stale or malicious authority cannot resurrect a revoked node or key.
+   - **Device view confidentiality & PoP (ADR-0036, proposed):** Device `NetworkBundle`s seal both `ClientView` (`device-view`) and `DeviceCreds` (`device-creds`) to `Device.box_key`, and `GetBundle` requires single-use PoP of `Device.box_key` alongside `bundle_token`, preventing TLS-MITM/mirror scraping and `state.json`-only cloning.
 
 ---
 
@@ -584,8 +670,8 @@ Every authority periodically (default every 10 s, plus immediately on `SubmitOp`
 
 | Suite | What it pins down |
 |---|---|
-| `authority/encoding` | Canonical CBOR bytes of every request/response record (§4), unknown fields preserved/ignored, and deterministic decode error cases (§3) |
-| `authority/digest` | `chain_tree_digest`, `copies_hash`, `ops_digest`, `bucket_hash`, `frontier_hash` (§5.1–§5.3), and `bundle_token` / `sub_token` derivations from `sub_secret[g]` (§5.4–§5.5) |
+| `authority/encoding` | Canonical CBOR bytes of every request/response record (§4, including `GetBundleChallengeRequest`/`Response` and `BundlePop` *(vectors pending, ADR-0036)*), unknown fields preserved/ignored, and deterministic decode error cases (§3) |
+| `authority/digest` | `chain_tree_digest`, `copies_hash`, `ops_digest`, `bucket_hash`, `frontier_hash` (§5.1–§5.3), `bundle_token` / `sub_token` derivations from `sub_secret[g]` (§5.4–§5.5), and `pop-challenge` / `bundle-pop` PoP derivations (§5.4.1, *vectors pending, ADR-0036*) |
 | `authority/invite` | Device enrollment invite JSON and `meshvpn-invite:<base64url>` encoding, round-trip parsing, and deterministic validation order (§5.6) |
 
 ```sh

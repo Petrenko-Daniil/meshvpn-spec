@@ -19,6 +19,27 @@ Entry format:
 
 ## Unreleased (v0-draft)
 
+### Sealed device view (`device-view`) and `GetBundle` Proof of Possession (proposed, v0-draft, vectors pending, #8)
+- Suites: `bundle/encoding`, `bundle/verify`, `authority/encoding`, `authority/digest` (vectors
+  pending; to be regenerated in a separate commit).
+- Compatibility: **breaking** (`v0-draft`):
+  - `spec/bundle`: retires plaintext `NetworkBundle` field `11 View` (`bad_fields` on the wire; field
+    number `11` is not reused) and replaces it with field `17 SealedView` (device audience only,
+    required), sealing canonical `ClientView` with sealed box v2 (`purpose = "device-view"`,
+    `aad = L("sealedbox/device-view") ‖ lp(network_id) ‖ lp(device_id) ‖ u64(seq)`,
+    `generation = NetworkBundle.Seq`). Updates §6 verification order so chain, issuer signature,
+    and freshness run before `SealedView` decryption (`view_open_failed`, `bad_view`) and
+    `ClientView.DeviceID` check (§6.1 steps 1–3). `ViewFixture` (§4.5) keeps plaintext `ClientView`.
+  - `spec/proto/authority`: adds `GetBundleChallenge` (`POST /v1/bundle/challenge`) and
+    `GetBundleRequest` field `9 Pop` (`BundlePop{ChallengeID, Proof}`), requiring device callers to
+    prove possession of `Device.box_key` via a single-use sealed-box nonce challenge
+    (`purpose = "pop-challenge"`, `generation = ExpiresAt`) and HMAC-SHA256 proof bound to
+    `request_hash` (`bundle-pop-req` / `bundle-pop`) alongside `bundle_token`. Adds error codes
+    `pop_required`, `pop_expired`, `pop_invalid` (`401`). `node` and `admin` mTLS callers omit `Pop`.
+- Defined by: `docs/adr/0036-sealed-device-view-and-pop.md` (proposed), `spec/bundle/README.md` §1,
+  §2, §4.1, §4.2.2, §4.5, §5.4, §6, §6.1–§6.2, §11; `spec/proto/authority/README.md` §2.2–§2.3,
+  §4.4, §4.4a, §5.4, §5.4.1, §6.1–§6.3, §8–§9.
+
 ### Probe sink over L3 tunnel entries (issue #22)
 - Suites: none (spec text only).
 - Compatibility: **additive** (no wire or vector change; client and node behaviour clarified).
