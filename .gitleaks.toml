@@ -25,3 +25,15 @@ regexes = ['''192\.0\.2\.\d+''', '''198\.51\.100\.\d+''', '''203\.0\.113\.\d+'''
 description = "Fake secrets in generated reference vectors"
 targetRules = ["generic-api-key"]
 paths = ['''^(spec/)?vectors/[a-z0-9_-]+/[a-z0-9_-]+\.json$''']
+
+# Parser fixtures are share links by nature (vless://, ss://, ...). They use
+# documentation addresses, example.net names and fake keys; only the share-link
+# rule is relaxed, only for this suite (approved by the project lead,
+# 2026-12-17). Compensating controls: the core fixture test rejects any host
+# outside example.net and documentation ranges, `gen_fixtures.py --check`
+# regenerates the expectations, and the maintainer's local denylist
+# (pre-commit) blocks literals of real subscriptions.
+[[allowlists]]
+description = "Fake share links in subscription parser fixtures"
+targetRules = ["vless-uuid-in-share-link"]
+paths = ['''^(spec/)?vectors/extsub/parse/''']
