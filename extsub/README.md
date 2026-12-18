@@ -6,8 +6,9 @@
 > [ADR-0033](../../docs/adr/0033-policy-groups-quotas.md) (status `proposed`).
 >
 > **Vectors:** `spec/vectors/extsub/` pins §3 (KDF, item AEAD, `provider_domain_id`), the default
-> HWID (§4.2) and the §4 record encodings (§6). Parser fixtures and the `spec/vectors/oplog` /
-> `spec/vectors/bundle` extensions are pending.
+> HWID (§4.2) and the §4 record encodings (§6). Parser fixtures, the `spec/vectors/oplog` /
+> `spec/vectors/bundle` extensions, and the `NodeExtOutbound.AllowedUsers` (§4.4) vector update
+> are pending.
 
 ## 1. Scope and storage split
 
@@ -221,20 +222,53 @@ Sealed (`purpose = "node-ext-creds"`, `spec/bundle/README.md` §5.3) to the hold
 
 ```go
 type NodeExtOutbound struct {
-    Version     uint8              // 1, req: always 1
-    ResourceID  []byte             // 2, req: 16 bytes
-    SeatIdx     uint16             // 3, req: 0..65534
-    LeaseEpoch  uint64             // 4, req: 0..2^63-1
-    Provider    []byte             // 5, req: 16-byte provider_domain_id (§3.3)
-    OutboundTag string             // 6, req: deterministic engine outbound tag, [A-Za-z0-9._-]{1,64}
-    Endpoints   []ExternalEndpoint // 7, req: endpoints for this seat, sorted by Ref
-    NotAfter    uint64             // 8, req: HLC expiry of this projection
-    Profile     *DeviceProfile     // 9, opt: synthetic profile to present, when the protocol carries one
+    Version      uint8              // 1, req: always 1
+    ResourceID   []byte             // 2, req: 16 bytes
+    SeatIdx      uint16             // 3, req: 0..65534
+    LeaseEpoch   uint64             // 4, req: 0..2^63-1
+    Provider     []byte             // 5, req: 16-byte provider_domain_id (§3.3)
+    OutboundTag  string             // 6, req: deterministic engine outbound tag, [A-Za-z0-9._-]{1,64}
+    Endpoints    []ExternalEndpoint // 7, req: endpoints for this seat, sorted by Ref
+    NotAfter     uint64             // 8, req: HLC expiry of this projection
+    Profile      *DeviceProfile     // 9, opt: synthetic profile to present, when the protocol carries one
+    AllowedUsers []string           // 10, req (may be []): engine user keys "<uid_N hex>:<d decimal>"
+                                    //     allowed to use this seat, sorted strictly ascending bytewise
 }
 ```
 
 For a gateway seat the issuer sets `OutboundTag = "ext-" ‖ hex(ext_ref)`, `Endpoints` to the
-`Endpoints` of the resource's latest snapshot, and `NotAfter` as in `spec/bundle/README.md` §4.2.3.
+`Endpoints` of the resource's latest snapshot, `NotAfter` as in `spec/bundle/README.md` §4.2.3,
+and `AllowedUsers` to the sorted list of canonical engine user keys `<uid_G hex>:<d decimal>`
+(`docs/CONTROL_PLANE.md` §5.1a, `spec/bundle/README.md` §4.3: 32 lowercase hex digits of the
+gateway-scoped pseudonym `uid_G`, `":"`, and canonical unsigned decimal slot `0 <= d <= 2^63 - 1`
+without leading zeros or sign).
+
+- **Derivation and node blindness:** Because node bundles strip `User` and `Device` ops
+  (`docs/CONTROL_PLANE.md` §8.4) and gateway nodes do not hold `pseudo_secret`, the authority
+  derives `AllowedUsers` from the seat's `SeatLease.beneficiary`. When `beneficiary` is the
+  16-byte `user_id` of an active `User` (`status = 1`), the authority computes
+  `uid_G = HMAC-SHA256(pseudo_secret, L("uid") ‖ lp(G) ‖ lp(user_id))[0:16]` and includes
+  `<uid_G hex>:<d decimal>` for every active, non-revoked `Device` slot `d` belonging to
+  `user_id`. When `beneficiary` is omitted (unassigned pool seat), the `User` is absent or
+  inactive, or the user has no active devices, `AllowedUsers` is `[]` (empty). No `user_id`, user
+  name, or cross-node identity is ever exposed to `G`. If the authority lacks `pseudo_secret` (or a
+  beneficiary `user_id` is not 16 bytes) while compiling a seat with a `beneficiary`, compilation
+  fails rather than emitting an unrestricted outbound.
+- **Gateway enforcement and fail-closed behaviour:** `G` enforces `AllowedUsers` in routing rules
+  before redirecting client connections to the seat's inner SOCKS5 hop (`spec/bundle/README.md`
+  §4.2.3): `auth_user` matching `AllowedUsers` on inbounds that set `metadata.User` (`vless`,
+  `hysteria2`), and `source_ip_cidr` resolved from `NodeSlots` / `AwgLease` active peer addresses
+  for `AllowedUsers` on `awg` inbounds, immediately followed by an explicit `reject` rule for the
+  seat's inner exit destination `(ext_addr, ext_port)`. Missing field 10 fails bundle verification
+  (`non_canonical_record` → `bad_node_ext_creds`), an empty `AllowedUsers` (`[]`) admits nobody, and
+  unmatched users, unattributed inbounds, or slots without an active AWG lease on `G` are rejected
+  and never fall through to direct egress.
+- **Update propagation:** Adding, revoking, or tombstoning a `Device`, changing `User.status`,
+  updating `AwgLease`, or updating `SeatLease` changes the authority's `ops_digest`
+  (`spec/proto/authority/README.md` §5.2). On `G`'s next `GetBundle` poll, the authority issues a
+  new node bundle with updated `NodeSlots` and `NodeExtOutbound.AllowedUsers`; applying it updates
+  `G`'s route rules and terminates live seat sessions for removed identities.
+
 The gateway runs one outbound per seat, from the first endpoint (in `Ref` order) whose protocol and
 transport its engine supports, bound to one fixed local address; an endpoint it cannot run is skipped
 and reported, never silently replaced by another seat's endpoint.
@@ -405,8 +439,10 @@ Error codes: `bad_length` (wrong fixed size, ciphertext shorter than 40 bytes, I
 consumer/holder not 1..32 bytes), `bad_integer` (derivation input above `2^63 - 1`), `auth_failed`
 (AEAD), `bad_value` (out-of-range enum, unknown `kind`, `seat_idx > 65534`, URL scheme other than
 `http(s)://`, HWID not `[0-9A-Fa-f-]{16,64}`, label over 64 runes, port 0, protocol outside the §4.3
-list, `update_interval_s` outside `900..86400`, more than 256 endpoints, outbound tag syntax),
-`bad_order` (endpoints, allowances or consumers not strictly ascending by `Ref` / `Consumer`),
+list, `update_interval_s` outside `900..86400`, more than 256 endpoints, outbound tag syntax,
+`AllowedUsers` entry not matching canonical `<uid_N hex>:<d decimal>` with `0 <= d <= 2^63 - 1`),
+`bad_order` (endpoints, allowances, consumers, or `AllowedUsers` not strictly ascending by `Ref` /
+`Consumer` / element),
 `bad_version` (`Version != 1`), plus the `core/cbor` and schema codes (`type`,
 `non_canonical_record`, `record_key`). Decoding checks CBOR first, then the schema of the whole
 tree, then `Version` of every record, then the value rules record by record in pre-order; the first

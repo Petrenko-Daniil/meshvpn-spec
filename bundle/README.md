@@ -476,8 +476,11 @@ delivered seat:
 
 1. `G`'s node-audience bundle carries a `NodeExtCreds` entry (§5.3) whose `NodeExtOutbound` has
    `OutboundTag = "ext-" ‖ hex(ext_ref)`, the snapshot's `Endpoints`, `Provider = provider_domain_id`
-   (`spec/extsub` §3.3) and `NotAfter` = the bundle's `NotAfter`, or the seat's `not_after` (as HLC
-   with logical 0) when that is earlier.
+   (`spec/extsub` §3.3), `AllowedUsers` set to the sorted list of canonical engine user keys
+   (`<uid_G hex>:<d decimal>`) derived by the authority from the seat beneficiary's active,
+   non-revoked `Device` slots (or `[]` when `beneficiary` is omitted, the `User` is inactive, or
+   the user has no active devices; never exposing `user_id` or names to `G`), and `NotAfter` = the
+   bundle's `NotAfter`, or the seat's `not_after` (as HLC with logical 0) when that is earlier.
 2. A device whose view has an `EntryPoint` of `G` gets, in `ClientView.Nodes`:
    `LogicalNode{Ref: ext_ref, Overlay: ext_addr, Inbounds: [{Ref: ext_inbound, Port: ext_port,
    Transport: {Protocol: "socks"}}], Caps: exit (bit 2) | UDP (bit 0), Provider: provider_domain_id,
@@ -488,14 +491,37 @@ delivered seat:
 3. The client dials the path as two hops: the outer hop to one of `G`'s entry points with its usual
    `DeviceCreds`, and inside it an unauthenticated SOCKS5 hop (UDP over TCP, version 2) to
    `(ext_addr, ext_port)`. `DeviceCreds` has no entry for `ext_inbound`: the inner hop is authorized
-   by the outer one. `G` accepts connections to `(ext_addr, ext_port)` only from its own client
-   inbounds and sends everything the inner hop carries through the seat's outbound.
+   by the outer hop's authenticated device identity (`NodeExtOutbound.AllowedUsers`). `G` accepts
+   connections to `(ext_addr, ext_port)` only from its own client inbounds and enforces
+   `AllowedUsers` via routing rules **before** redirecting to the seat's inner SOCKS5 inbound:
+   - **Authenticated proxy inbounds (`vless`, `hysteria2`, and any inbound populating `metadata.User`):**
+     when `AllowedUsers` is non-empty, `G` installs a route rule matching `inbound` = those client
+     inbounds, `auth_user` = `AllowedUsers`, and destination `(ext_addr, ext_port)` redirecting to
+     the seat's inner SOCKS5 hop (which sends everything it carries through the seat's outbound).
+   - **AmneziaWG (`awg`) inbounds:** because `awg` does not populate `metadata.User` at route time,
+     `G` resolves each `<uid_G hex>:<d decimal>` in `AllowedUsers` against `G`'s active `awg` peer
+     lease prefixes (`NodeSlots.Slots[].AWG` / `AwgLease`, covering `c_d` and any active `c_d - 1`
+     grace peer). When the resolved prefix set is non-empty, `G` installs a route rule matching
+     `inbound` = the `awg` inbound(s), `source_ip_cidr` = those resolved peer prefixes, and
+     destination `(ext_addr, ext_port)` redirecting to the seat's inner SOCKS5 hop. An allowed slot
+     with no active AWG lease address on `G` contributes no `source_ip_cidr`.
+   - **Fail-closed catch-all:** immediately after the allow rule(s), `G` installs an explicit
+     `reject` rule for destination `(ext_addr, ext_port)` across all client inbounds (and any
+     overlay inbound). Empty `AllowedUsers` (`[]`), unauthenticated connections, non-allowed
+     `metadata.User`, AWG peers outside the resolved prefix set, and inbounds without user or
+     source-address attribution are rejected and never reach the seat outbound or fall through to
+     direct egress.
 4. Probes: the exit's probe target is `(ext_addr, ProbeSink.Port)` (§4.2.1, address omitted). `G`
    forwards such probes through the seat's outbound to a node-local upstream probe target, so a probe
    crosses the provider; a gateway without one fails the probes and the exit is never promoted.
-5. Seats that are not delivered (revoked or released lease, shed seat, paused resource, missing or
-   unhealthy snapshot) leave both bundles at the next compilation; `G` removes the outbound and ends
-   its connections when it applies the new bundle or when `NotAfter` passes.
+5. Updates, expiry, and revocation: adding, revoking, or tombstoning a `Device`, changing
+   `User.status`, updating `AwgLease`, or updating `SeatLease` alters the authority's `ops_digest`
+   (`spec/proto/authority/README.md` §5.2), so `G`'s next `GetBundle` poll receives a reissued node
+   bundle with updated `NodeSlots` and `NodeExtOutbound.AllowedUsers`; applying it updates `G`'s
+   route rules and terminates live sessions on the seat for removed identities. Seats that are not
+   delivered (revoked or released lease, shed seat, paused resource, missing or unhealthy snapshot)
+   leave both bundles at the next compilation; `G` removes the outbound, inner hop, and allow rules
+   and ends its connections when it applies the new bundle or when `NotAfter` passes.
 
 `ext_addr` is a synthetic name for routing on `G`: it is never assigned to an interface and never
 leaves `G`. Vectors: `bundle/gateway` (derivations and the projected `LogicalNode` / `CandidatePath`),
@@ -618,8 +644,10 @@ generation   = NetworkBundle.Seq
 ```
 
 Binding `seq` prevents replaying an older gateway lease box into a newer bundle after lease
-revocation or gateway migration. Plaintext `NodeExtOutbound` contains only allowlist-validated
-endpoints for the leased `(ResourceID, SeatIdx)` and never carries the upstream subscription URL.
+revocation, gateway migration, or a beneficiary/device ACL update. Plaintext `NodeExtOutbound`
+contains only allowlist-validated endpoints and pseudonymous `AllowedUsers`
+(`<uid_G hex>:<d decimal>`) for the leased `(ResourceID, SeatIdx)`, and never carries `user_id`, user
+names, or the upstream subscription URL.
 
 ### 5.4. Sealed device view (`device-view`, proposed by ADR-0036)
 
@@ -771,9 +799,11 @@ Checked only when `Audience.Kind == 2` (node) and field 16 (`NodeExtCreds`) is p
    (`purpose = "node-ext-creds"`, `network_id = NetworkBundle.NetworkID`,
    `recipient_id = Audience.ID`, `generation = NetworkBundle.Seq`); any failure of ADR-0020 `Open`
    → `node_ext_creds_open_failed`;
-3. the opened plaintext must decode as a canonical `NodeExtOutbound` (`spec/extsub/README.md` §4.4)
-   with `Version == 1`, `ResourceID == NodeExtCredBox.ResourceID`, and `SeatIdx == NodeExtCredBox.SeatIdx`,
-   else `bad_node_ext_creds`.
+3. the opened plaintext must decode and pass validation as a canonical `NodeExtOutbound`
+   (`spec/extsub/README.md` §4.4, §6 — including required field 10 `AllowedUsers`, canonical
+   `<uid_N hex>:<d decimal>` syntax, and strict ascending order) with `Version == 1`,
+   `ResourceID == NodeExtCredBox.ResourceID`, and `SeatIdx == NodeExtCredBox.SeatIdx`, else
+   `bad_node_ext_creds`.
 
 ## 7. Effective view (soft state)
 
@@ -855,8 +885,8 @@ issuer puts in, not the format.
 
 | Suite | What it pins down |
 |---|---|
-| `bundle/encoding` | Canonical bytes, hashes and signed messages of every record type, including `NodeExtCreds` (field 16) and `LogicalNode` fields 7–9; sealed box AAD of `device-creds`, `device-view` *(vectors pending, ADR-0036)*, `k-node` and `node-ext-creds`; decode errors (non-canonical input, lengths and values of the ADR-0032 fields) |
-| `bundle/verify` | Full §6 verification from bytes: valid bundles, bad signature, unauthorized issuer, wrong network/audience, broken chains, expiry, rollback and its variants, unknown fields preserved, sealed view and creds errors (`view_open_failed`, `bad_view` *(vectors pending, ADR-0036)*), node keys, node slots and node external credentials (§6.3–§6.5) |
+| `bundle/encoding` | Canonical bytes, hashes and signed messages of every record type, including `NodeExtCreds` (field 16) and `LogicalNode` fields 7–9; sealed box AAD of `device-creds`, `device-view` *(vectors pending, ADR-0036)*, `k-node` and `node-ext-creds` *(vectors pending for `NodeExtOutbound.AllowedUsers`)*; decode errors (non-canonical input, lengths and values of the ADR-0032 fields) |
+| `bundle/verify` | Full §6 verification from bytes: valid bundles, bad signature, unauthorized issuer, wrong network/audience, broken chains, expiry, rollback and its variants, unknown fields preserved, sealed view and creds errors (`view_open_failed`, `bad_view` *(vectors pending, ADR-0036)*), node keys, node slots and node external credentials (§6.3–§6.5, *vectors pending for `AllowedUsers`*) |
 | `bundle/clientview` | §6.1 view checks and §7 effective view on standalone views (the `ViewFixture` path) |
 | `bundle/project` | §9 projection from a network model for both visibility variants; no public address of a non-entry node in the bytes |
 | `bundle/gateway` | §4.2.3 gateway logical exits: `ext_ref`, `ext_inbound`, `ext_path`, `ext_addr` and the outbound tag of a seat; canonical `LogicalNode` and `CandidatePath` of a delivered seat |

@@ -19,6 +19,24 @@ Entry format:
 
 ## Unreleased (v0-draft)
 
+### Gateway per-seat user ACL (`NodeExtOutbound.AllowedUsers`, v0-draft, vectors pending, #8)
+- Suites: `extsub/encoding`, `bundle/encoding`, `bundle/verify` (vectors pending; to be regenerated in
+  a separate commit).
+- Compatibility: **breaking** (`v0-draft`):
+  - `spec/extsub`: adds required field `10 AllowedUsers` (`[]string`, may be `[]`) to
+    `NodeExtOutbound` (§4.4), holding canonical `<uid_N hex>:<d decimal>` engine user keys sorted
+    strictly ascending bytewise (`bad_value` on invalid key syntax, `bad_order` on unsorted or
+    duplicate entries, `non_canonical_record` when omitted). Derived by the authority from the seat
+    beneficiary's active `Device` slots using `pseudo_secret` (without exposing `user_id` or names
+    to the node).
+  - `spec/bundle`: updates §4.2.3, §5.3, and §6.5 so the gateway node enforces `AllowedUsers`
+    before the seat's inner SOCKS5 hop (`auth_user` rule on `vless`/`hysteria2` inbounds;
+    `source_ip_cidr` resolved from `NodeSlots.AWG` / `AwgLease` peer addresses on `awg` inbounds)
+    with a fail-closed catch-all `reject` rule on `(ext_addr, ext_port)`. Updates to `User`,
+    `Device`, `AwgLease`, or `SeatLease` change `ops_digest` so the node's next `GetBundle` poll
+    receives a reissued node bundle.
+- Defined by: `spec/extsub/README.md` §4.4, §6; `spec/bundle/README.md` §4.2.3, §5.3, §6.5.
+
 ### Sealed device view (`device-view`) and `GetBundle` Proof of Possession (proposed, v0-draft, vectors pending, #8)
 - Suites: `bundle/encoding`, `bundle/verify`, `authority/encoding`, `authority/digest` (vectors
   pending; to be regenerated in a separate commit).
