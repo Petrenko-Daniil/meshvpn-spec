@@ -253,7 +253,7 @@ REC = {
     "NodeExtOutbound": {1: ("version", "u8", R), 2: ("resource_id", "bin", R), 3: ("seat_idx", "u16", R),
                         4: ("lease_epoch", "u64", R), 5: ("provider", "bin", R), 6: ("outbound_tag", "str", R),
                         7: ("endpoints", "*ExternalEndpoint", R), 8: ("not_after", "u64", R),
-                        9: ("profile", "DeviceProfile", O)},
+                        9: ("profile", "DeviceProfile", O), 10: ("allowed_users", "*str", R)},
     "PaceState": {1: ("version", "u8", R), 2: ("resource_id", "bin", R), 3: ("computed_at", "u64", R),
                   4: ("mode", "u8", R), 5: ("used_bytes", "u64", R), 6: ("forecast", "u64", O),
                   7: ("share_ppm", "u32", O), 8: ("allowances", "*Allowance", O), 9: ("period_end", "u64", R)},
@@ -370,7 +370,12 @@ def rules(name, m):
         need_len(m[5], 16)
         if m[3] > 65534 or m[4] > TOP or not re.fullmatch(r"[A-Za-z0-9._-]{1,64}", m[6]):
             raise Err("bad_value")
+        for u in m[10]:
+            if not re.fullmatch(r"[0-9a-f]{32}:(0|[1-9][0-9]*)", u) or int(u.split(":", 1)[1]) > TOP:
+                raise Err("bad_value")
         if not strictly_up([e[1] for e in m[7]]):
+            raise Err("bad_order")
+        if not strictly_up([u.encode() for u in m[10]]):
             raise Err("bad_order")
     elif name == "PaceState":
         need_len(m[2], 16)

@@ -201,7 +201,7 @@ SnapshotEdge | 1 to bytes req | 2 estimate Estimate req | 3 link text opt
 ViewFixture | 1 version u8 req | 2 view ClientView req | 3 creds DeviceCreds req
 NodeExtOutbound | 1 version u8 req | 2 resource_id bytes req | 3 seat_idx u16 req | 4 lease_epoch u64 req
   | 5 provider bytes req | 6 outbound_tag text req | 7 endpoints ExternalEndpoint[] req | 8 not_after u64 req
-  | 9 profile DeviceProfile opt
+  | 9 profile DeviceProfile opt | 10 allowed_users text[] req
 ExternalEndpoint | 1 ref bytes req | 2 label text opt | 3 protocol text req | 4 host text req
   | 5 resolved_ips bytes[] opt | 6 port u16 req | 7 transport params opt | 8 creds params req
   | 9 region_hint text opt
@@ -680,13 +680,29 @@ TAG_CHARS = set("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789.
 HWID_CHARS = set("0123456789abcdefABCDEF-")
 
 
+def valid_user_key(s):
+    parts = s.split(":")
+    if len(parts) != 2:
+        return False
+    h, ds = parts
+    if len(h) != 32 or not set(h) <= set("0123456789abcdef"):
+        return False
+    if not ds or (len(ds) > 1 and ds[0] == "0") or not set(ds) <= set("0123456789"):
+        return False
+    return int(ds) < (1 << 63)
+
+
 def ext_values(name, m):
     if name == "NodeExtOutbound":
         if len(m[2]) != 16 or len(m[5]) != 16:
             raise Err("bad_length")
         if m[3] > 65534 or m[4] >= 1 << 63 or not 1 <= len(m[6]) <= 64 or not set(m[6]) <= TAG_CHARS:
             raise Err("bad_value")
+        if any(not valid_user_key(u) for u in m[10]):
+            raise Err("bad_value")
         if not strictly_up(e[1] for e in m[7]):
+            raise Err("bad_order")
+        if not strictly_up(u.encode() for u in m[10]):
             raise Err("bad_order")
     elif name == "ExternalEndpoint":
         if len(m[1]) != 16:

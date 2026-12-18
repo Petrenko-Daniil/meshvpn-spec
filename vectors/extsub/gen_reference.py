@@ -193,7 +193,7 @@ SCHEMAS = {
         1: ("version", "u8", True), 2: ("resource_id", "bytes", True), 3: ("seat_idx", "u16", True),
         4: ("lease_epoch", "u64", True), 5: ("provider", "bytes", True), 6: ("outbound_tag", "text", True),
         7: ("endpoints", ["ExternalEndpoint"], True), 8: ("not_after", "u64", True),
-        9: ("profile", "DeviceProfile", False)},
+        9: ("profile", "DeviceProfile", False), 10: ("allowed_users", ["text"], True)},
     "PaceState": {
         1: ("version", "u8", True), 2: ("resource_id", "bytes", True), 3: ("computed_at", "u64", True),
         4: ("mode", "u8", True), 5: ("used_bytes", "u64", True), 6: ("forecast", "u64", False),
@@ -280,6 +280,11 @@ def check_record(name, m, out):
 
 HWID_RE = re.compile(r"^[0-9A-Fa-f-]{16,64}$")
 TAG_RE = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
+USER_KEY_RE = re.compile(r"^[0-9a-f]{32}:(0|[1-9][0-9]*)$")
+
+
+def valid_user_key(s):
+    return bool(USER_KEY_RE.match(s)) and int(s.split(":", 1)[1]) <= MAX_INT
 
 
 def ascending(xs):
@@ -324,7 +329,11 @@ def check_values(name, m):
         chk_len(16, m[2], m[5])
         if m[3] > 65534 or m[4] > MAX_INT or not TAG_RE.match(m[6]):
             raise Fail("bad_value")
+        if any(not valid_user_key(u) for u in m[10]):
+            raise Fail("bad_value")
         if not ascending([e[1] for e in m[7]]):
+            raise Fail("bad_order")
+        if not ascending([u.encode() for u in m[10]]):
             raise Fail("bad_order")
     elif name == "PaceState":
         chk_len(16, m[2])
@@ -661,9 +670,16 @@ def gen_encoding():
        "ExternalSubSnapshot", w(minimal_snapshot(), f40=[1, "x"]))
     ok("envelope", "snapshot envelope", "ExternalSubSnapshotEnvelope",
        {1: 1, 2: 1, 3: seed("ct", 32) + seed("ct2", 16)})
-    ok("node-ext-outbound", "gateway projection of seat 2 with the synthetic profile", "NodeExtOutbound",
+    allowed_a = sorted([f"{UID_A.hex()}:0", f"{UID_A.hex()}:1"], key=str.encode)
+    ok("node-ext-outbound", "gateway projection of seat 2 with the synthetic profile and allowed_users",
+       "NodeExtOutbound",
        {1: 1, 2: RESOURCE_ID, 3: 2, 4: 5, 5: provider_domain_id("acme-vpn.example", RESOURCE_ID),
-        6: "ext-0123abcd.s2", 7: snap[11][:2], 8: 1797725000000 << 16, 9: device_profile(h)})
+        6: "ext-0123abcd.s2", 7: snap[11][:2], 8: 1797725000000 << 16, 9: device_profile(h),
+        10: allowed_a})
+    ok("node-ext-outbound-empty-users", "gateway projection of an unassigned pool seat (allowed_users is [])",
+       "NodeExtOutbound",
+       {1: 1, 2: RESOURCE_ID, 3: 0, 4: 1, 5: provider_domain_id("acme-vpn.example", RESOURCE_ID),
+        6: "ext-0123abcd.s0", 7: [], 8: 1797725000000 << 16, 10: []})
     ok("pace-state", "paced mode with two consumers", "PaceState",
        {1: 1, 2: RESOURCE_ID, 3: T0, 4: 3, 5: 50_000_000_000, 6: 90_000_000_000, 8: sorted(
            [{1: UID_B, 2: 125_000, 3: 1_000_000}, {1: UID_A, 2: 250_000, 3: 2_000_000}], key=lambda a: a[1]),
@@ -727,10 +743,28 @@ def gen_encoding():
         w(snap, f11=[w(ep0, f2="x" * 65)] + snap[11][1:]), "bad_value")
     bad("outbound-tag", "outbound_tag with a space", "NodeExtOutbound",
         {1: 1, 2: RESOURCE_ID, 3: 2, 4: 5, 5: provider_domain_id("", RESOURCE_ID), 6: "ext 1", 7: [],
-         8: 1}, "bad_value")
+         8: 1, 10: []}, "bad_value")
     bad("outbound-seat-65535", "seat_idx 65535", "NodeExtOutbound",
         {1: 1, 2: RESOURCE_ID, 3: 65535, 4: 5, 5: provider_domain_id("", RESOURCE_ID), 6: "ext-1", 7: [],
-         8: 1}, "bad_value")
+         8: 1, 10: []}, "bad_value")
+    bad("outbound-no-allowed-users", "required allowed_users missing", "NodeExtOutbound",
+        {1: 1, 2: RESOURCE_ID, 3: 2, 4: 5, 5: provider_domain_id("", RESOURCE_ID), 6: "ext-1", 7: [],
+         8: 1}, "non_canonical_record")
+    bad("outbound-allowed-user-bad-hex", "allowed_users entry with uppercase hex uid", "NodeExtOutbound",
+        {1: 1, 2: RESOURCE_ID, 3: 2, 4: 5, 5: provider_domain_id("", RESOURCE_ID), 6: "ext-1", 7: [],
+         8: 1, 10: [UID_A.hex().upper() + ":0"]}, "bad_value")
+    bad("outbound-allowed-user-leading-zero", "allowed_users entry with leading zero slot", "NodeExtOutbound",
+        {1: 1, 2: RESOURCE_ID, 3: 2, 4: 5, 5: provider_domain_id("", RESOURCE_ID), 6: "ext-1", 7: [],
+         8: 1, 10: [UID_A.hex() + ":01"]}, "bad_value")
+    bad("outbound-allowed-user-slot-overflow", "allowed_users entry with slot = 2^63", "NodeExtOutbound",
+        {1: 1, 2: RESOURCE_ID, 3: 2, 4: 5, 5: provider_domain_id("", RESOURCE_ID), 6: "ext-1", 7: [],
+         8: 1, 10: [f"{UID_A.hex()}:{1 << 63}"]}, "bad_value")
+    bad("outbound-allowed-users-unsorted", "allowed_users not strictly ascending bytewise", "NodeExtOutbound",
+        {1: 1, 2: RESOURCE_ID, 3: 2, 4: 5, 5: provider_domain_id("", RESOURCE_ID), 6: "ext-1", 7: [],
+         8: 1, 10: [f"{UID_A.hex()}:2", f"{UID_A.hex()}:10"]}, "bad_order")
+    bad("outbound-allowed-users-dup", "duplicate entry in allowed_users", "NodeExtOutbound",
+        {1: 1, 2: RESOURCE_ID, 3: 2, 4: 5, 5: provider_domain_id("", RESOURCE_ID), 6: "ext-1", 7: [],
+         8: 1, 10: [f"{UID_A.hex()}:0", f"{UID_A.hex()}:0"]}, "bad_order")
     bad("pace-mode-5", "mode outside 1..4", "PaceState",
         {1: 1, 2: RESOURCE_ID, 3: T0, 4: 5, 5: 0, 9: T0}, "bad_value")
     bad("pace-allowances-unsorted", "allowances not sorted by consumer", "PaceState",

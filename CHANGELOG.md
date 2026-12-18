@@ -19,8 +19,8 @@ Entry format:
 
 ## Unreleased (v0-draft)
 
-### Gateway per-seat user ACL (`NodeExtOutbound.AllowedUsers`, v0-draft, vectors pending, #8)
-- Suites: `extsub/encoding`, `bundle/encoding`, `bundle/verify` (vectors pending; to be regenerated in
+### Gateway per-seat user ACL (`NodeExtOutbound.AllowedUsers`, v0-draft, #8)
+- Suites: `extsub/encoding`, `bundle/encoding`, `bundle/verify` (regenerated in
   a separate commit).
 - Compatibility: **breaking** (`v0-draft`):
   - `spec/extsub`: adds required field `10 AllowedUsers` (`[]string`, may be `[]`) to

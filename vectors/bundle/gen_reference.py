@@ -901,12 +901,14 @@ GW_PROVIDER_B = EX.provider_domain_id(None, GW_RES_B)
 GW_PROFILE = {1: 1, 2: "123e4567-e89b-42d3-a456-426614174000", 3: "v2rayN/7.12.7", 6: "server-gw"}
 
 
-def ext_outbound(resource_id, seat_idx, provider, lease_epoch=3, not_after=None, endpoints=None, **over):
+def ext_outbound(resource_id, seat_idx, provider, lease_epoch=3, not_after=None, endpoints=None,
+                 allowed_users=None, **over):
     """NodeExtOutbound (spec/extsub §4.4) the issuer seals for the gateway node."""
     m = {1: 1, 2: resource_id, 3: seat_idx, 4: lease_epoch, 5: provider,
          6: outbound_tag(resource_id, seat_idx),
          7: EX.endpoints() if endpoints is None else endpoints,
-         8: not_after if not_after is not None else hlc(MS + 30 * DAY)}
+         8: not_after if not_after is not None else hlc(MS + 30 * DAY),
+         10: [f"{UID_S1.hex()}:0", f"{UID_S1.hex()}:1"] if allowed_users is None else allowed_users}
     for k, v in over.items():
         f = int(k[1:])
         if v is None:
@@ -933,11 +935,11 @@ def ext_box(resource_id, seat_idx, plaintext=None, seq=7, **kw):
 
 
 def ext_boxes(seq=7):
-    """Two boxes sorted by (ResourceID, SeatIdx)."""
+    """Two boxes sorted by (ResourceID, SeatIdx): one with two allowed users, one empty pool seat."""
     return sorted([ext_box(GW_RES_A, 0, seq=seq),
                    ext_box(GW_RES_B, 65534, plaintext=enc(ext_outbound(
                        GW_RES_B, 65534, GW_PROVIDER_B, lease_epoch=11, endpoints=EX.endpoints()[:1],
-                       f9=GW_PROFILE)), seq=seq)],
+                       allowed_users=[], f9=GW_PROFILE)), seq=seq)],
                   key=lambda x: (x[1], x[2]))
 
 
@@ -1603,6 +1605,25 @@ def gen_verify():
     case("node-ext-creds-bad-tag", "plaintext outbound_tag with a space (spec/extsub §4.4 value rule)",
          bundle(kind=NODE, aud=NODE_ID, node_ext_creds=[ext_box(GW_RES_A, 0, plaintext=enc(
              ext_outbound(GW_RES_A, 0, GW_PROVIDER_A, f6="ext 00")))]), nctx, "bad_node_ext_creds")
+    case("node-ext-creds-no-allowed-users", "plaintext missing required field 10 allowed_users",
+         bundle(kind=NODE, aud=NODE_ID, node_ext_creds=[ext_box(GW_RES_A, 0, plaintext=enc(
+             ext_outbound(GW_RES_A, 0, GW_PROVIDER_A, f10=None)))]), nctx, "bad_node_ext_creds")
+    case("node-ext-creds-allowed-users-unsorted", "plaintext allowed_users not strictly ascending bytewise",
+         bundle(kind=NODE, aud=NODE_ID, node_ext_creds=[ext_box(GW_RES_A, 0, plaintext=enc(
+             ext_outbound(GW_RES_A, 0, GW_PROVIDER_A, allowed_users=[f"{UID_S1.hex()}:2", f"{UID_S1.hex()}:10"])))]),
+         nctx, "bad_node_ext_creds")
+    case("node-ext-creds-allowed-users-dup", "plaintext allowed_users with duplicate user key",
+         bundle(kind=NODE, aud=NODE_ID, node_ext_creds=[ext_box(GW_RES_A, 0, plaintext=enc(
+             ext_outbound(GW_RES_A, 0, GW_PROVIDER_A, allowed_users=[f"{UID_S1.hex()}:0", f"{UID_S1.hex()}:0"])))]),
+         nctx, "bad_node_ext_creds")
+    case("node-ext-creds-allowed-users-malformed", "plaintext allowed_users entry is not <uid hex>:<d>",
+         bundle(kind=NODE, aud=NODE_ID, node_ext_creds=[ext_box(GW_RES_A, 0, plaintext=enc(
+             ext_outbound(GW_RES_A, 0, GW_PROVIDER_A, allowed_users=["bad-user-key"])))]),
+         nctx, "bad_node_ext_creds")
+    case("node-ext-creds-allowed-users-leading-zero", "plaintext allowed_users entry with leading zero slot",
+         bundle(kind=NODE, aud=NODE_ID, node_ext_creds=[ext_box(GW_RES_A, 0, plaintext=enc(
+             ext_outbound(GW_RES_A, 0, GW_PROVIDER_A, allowed_users=[f"{UID_S1.hex()}:01"])))]),
+         nctx, "bad_node_ext_creds")
     case("node-ext-creds-garbage", "plaintext is not a NodeExtOutbound record",
          bundle(kind=NODE, aud=NODE_ID, node_ext_creds=[ext_box(GW_RES_A, 0, plaintext=b"\x01\x02")]),
          nctx, "bad_node_ext_creds")
