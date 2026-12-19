@@ -38,8 +38,9 @@ Entry format:
 - Defined by: `spec/extsub/README.md` §4.4, §6; `spec/bundle/README.md` §4.2.3, §5.3, §6.5.
 
 ### Sealed device view (`device-view`) and `GetBundle` Proof of Possession (proposed, v0-draft, vectors pending, #8)
-- Suites: `bundle/encoding`, `bundle/verify`, `authority/encoding`, `authority/digest` (vectors
-  pending; to be regenerated in a separate commit).
+- Suites: `devicepop/view`, `devicepop/pop` (new: sealed device view and PoP vectors, ADR-0036);
+  `bundle/encoding`, `bundle/verify`, `authority/encoding`, `authority/digest` (still pending: to be
+  regenerated in a separate commit).
 - Compatibility: **breaking** (`v0-draft`):
   - `spec/bundle`: retires plaintext `NetworkBundle` field `11 View` (`bad_fields` on the wire; field
     number `11` is not reused) and replaces it with field `17 SealedView` (device audience only,

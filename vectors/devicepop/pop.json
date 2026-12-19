@@ -1,0 +1,540 @@
+{
+  "suite": "devicepop/pop",
+  "version": 1,
+  "spec": "spec/proto/authority/README.md §4.4, §4.4a, §5.4.1",
+  "generator": "spec/vectors/devicepop/gen_reference.py",
+  "description": "GetBundle proof of possession (ADR-0036): pop-challenge sealed box (80 bytes), request_hash = BLAKE2b-256 over bundle-pop-req fields, proof = HMAC-SHA256(nonce, bundle-pop ‖ challenge_id ‖ expires_at ‖ request_hash), and the authority verification order (unknown or consumed -> pop_invalid, now > expires_at -> pop_expired, device mismatch -> pop_invalid, proof mismatch -> pop_invalid). Inputs with store=null model a consumed or unknown challenge.",
+  "cases": [
+    {
+      "name": "challenge_seal_open",
+      "comment": "authority seals the 32-byte nonce to Device.box_key (purpose pop-challenge, generation = ExpiresAt); 80-byte box",
+      "input": {
+        "esk": "6599884a999dd4b5b77b56934e7c7f1c058842316ce25abc3d350fbcb6420c57",
+        "device_pk": "87911386b757fefa4ac2762b7624aede29f16f02b6d773afd31cc7d328af4c6d",
+        "network_id": "879c7589333ebeaa6948d2a4a96aa06725bc462ff4d5046852710674fcd324a2",
+        "device_id": "39ce85e3933f494a12cb3c3a7ef2905e",
+        "expires_at": 1800000060,
+        "nonce": "8396c2394e8abc94bc7d4a84e44d7e429e811f3502f5a7f8e4113009518dc432"
+      },
+      "expect": {
+        "ok": true,
+        "box": "b696a5d10e517af8595d0c434a5372af358689cfb8307a40650db5526b9c624a0561eb72708b291a02ff912d688bb7ff7fcfee87f6a652917f2f5577a0f2bbea7b81c5fc1b30791f5949fa483d025b60",
+        "box_length": 80,
+        "aad": "00226d65736876706e2f76312f7365616c6564626f782f706f702d6368616c6c656e67650020879c7589333ebeaa6948d2a4a96aa06725bc462ff4d5046852710674fcd324a2001039ce85e3933f494a12cb3c3a7ef2905e000000006b49d23c"
+      }
+    },
+    {
+      "name": "challenge_open",
+      "comment": "device opens the box with its key and purpose pop-challenge",
+      "input": {
+        "device_sk": "a2a9fef673ccc2012f35d1cbda9db5f5bd0696622276247b3b7688cafd883c6a",
+        "network_id": "879c7589333ebeaa6948d2a4a96aa06725bc462ff4d5046852710674fcd324a2",
+        "device_id": "39ce85e3933f494a12cb3c3a7ef2905e",
+        "expires_at": 1800000060,
+        "box": "b696a5d10e517af8595d0c434a5372af358689cfb8307a40650db5526b9c624a0561eb72708b291a02ff912d688bb7ff7fcfee87f6a652917f2f5577a0f2bbea7b81c5fc1b30791f5949fa483d025b60"
+      },
+      "expect": {
+        "ok": true,
+        "nonce": "8396c2394e8abc94bc7d4a84e44d7e429e811f3502f5a7f8e4113009518dc432"
+      }
+    },
+    {
+      "name": "challenge_open_wrong_device_key",
+      "comment": "challenge for device 1 opened with device 2's key",
+      "input": {
+        "device_sk": "37b759385a7b746339b8ff00c0edd5dd12184fadc5ae5b8be574637f45f944c6",
+        "network_id": "879c7589333ebeaa6948d2a4a96aa06725bc462ff4d5046852710674fcd324a2",
+        "device_id": "39ce85e3933f494a12cb3c3a7ef2905e",
+        "expires_at": 1800000060,
+        "box": "b696a5d10e517af8595d0c434a5372af358689cfb8307a40650db5526b9c624a0561eb72708b291a02ff912d688bb7ff7fcfee87f6a652917f2f5577a0f2bbea7b81c5fc1b30791f5949fa483d025b60"
+      },
+      "expect": {
+        "error": "auth_failed"
+      }
+    },
+    {
+      "name": "challenge_tampered",
+      "comment": "one bit flipped in the boxed nonce",
+      "input": {
+        "device_sk": "a2a9fef673ccc2012f35d1cbda9db5f5bd0696622276247b3b7688cafd883c6a",
+        "network_id": "879c7589333ebeaa6948d2a4a96aa06725bc462ff4d5046852710674fcd324a2",
+        "device_id": "39ce85e3933f494a12cb3c3a7ef2905e",
+        "expires_at": 1800000060,
+        "box": "b696a5d10e517af8595d0c434a5372af358689cfb8307a40650db5526b9c624a0561eb72708b291a02ff912d688bb7ff7fcfee87f6a652917f2f5577a4f2bbea7b81c5fc1b30791f5949fa483d025b60"
+      },
+      "expect": {
+        "error": "auth_failed"
+      }
+    },
+    {
+      "name": "challenge_wrong_purpose_device_view",
+      "comment": "pop-challenge box opened with purpose device-view",
+      "input": {
+        "device_sk": "a2a9fef673ccc2012f35d1cbda9db5f5bd0696622276247b3b7688cafd883c6a",
+        "network_id": "879c7589333ebeaa6948d2a4a96aa06725bc462ff4d5046852710674fcd324a2",
+        "device_id": "39ce85e3933f494a12cb3c3a7ef2905e",
+        "expires_at": 1800000060,
+        "box": "b696a5d10e517af8595d0c434a5372af358689cfb8307a40650db5526b9c624a0561eb72708b291a02ff912d688bb7ff7fcfee87f6a652917f2f5577a0f2bbea7b81c5fc1b30791f5949fa483d025b60",
+        "purpose": "device-view"
+      },
+      "expect": {
+        "error": "wrong_aad"
+      }
+    },
+    {
+      "name": "challenge_wrong_expires_at",
+      "comment": "box replayed with a different ExpiresAt (generation)",
+      "input": {
+        "device_sk": "a2a9fef673ccc2012f35d1cbda9db5f5bd0696622276247b3b7688cafd883c6a",
+        "network_id": "879c7589333ebeaa6948d2a4a96aa06725bc462ff4d5046852710674fcd324a2",
+        "device_id": "39ce85e3933f494a12cb3c3a7ef2905e",
+        "expires_at": 1800000120,
+        "box": "b696a5d10e517af8595d0c434a5372af358689cfb8307a40650db5526b9c624a0561eb72708b291a02ff912d688bb7ff7fcfee87f6a652917f2f5577a0f2bbea7b81c5fc1b30791f5949fa483d025b60"
+      },
+      "expect": {
+        "error": "wrong_aad"
+      }
+    },
+    {
+      "name": "challenge_for_other_device",
+      "comment": "challenge issued to device 1 presented as device 2 (recipient_id)",
+      "input": {
+        "device_sk": "a2a9fef673ccc2012f35d1cbda9db5f5bd0696622276247b3b7688cafd883c6a",
+        "network_id": "879c7589333ebeaa6948d2a4a96aa06725bc462ff4d5046852710674fcd324a2",
+        "device_id": "fea2c4230104e8491db3dd4f282a61c0",
+        "expires_at": 1800000060,
+        "box": "b696a5d10e517af8595d0c434a5372af358689cfb8307a40650db5526b9c624a0561eb72708b291a02ff912d688bb7ff7fcfee87f6a652917f2f5577a0f2bbea7b81c5fc1b30791f5949fa483d025b60"
+      },
+      "expect": {
+        "error": "wrong_aad"
+      }
+    },
+    {
+      "name": "challenge_wrong_network",
+      "comment": "challenge moved to another network",
+      "input": {
+        "device_sk": "a2a9fef673ccc2012f35d1cbda9db5f5bd0696622276247b3b7688cafd883c6a",
+        "network_id": "11a2bca304a1771a71916710aa02b1a4348d4526c46b8bf0b3a0074ac1534a1e",
+        "device_id": "39ce85e3933f494a12cb3c3a7ef2905e",
+        "expires_at": 1800000060,
+        "box": "b696a5d10e517af8595d0c434a5372af358689cfb8307a40650db5526b9c624a0561eb72708b291a02ff912d688bb7ff7fcfee87f6a652917f2f5577a0f2bbea7b81c5fc1b30791f5949fa483d025b60"
+      },
+      "expect": {
+        "error": "wrong_aad"
+      }
+    },
+    {
+      "name": "proof_full_request",
+      "comment": "request_hash and proof for a GetBundle with all known_* fields present",
+      "input": {
+        "nonce": "8396c2394e8abc94bc7d4a84e44d7e429e811f3502f5a7f8e4113009518dc432",
+        "challenge_id": "f6195e4e82146f07da3fbd23d898f20d",
+        "expires_at": 1800000060,
+        "network_id": "879c7589333ebeaa6948d2a4a96aa06725bc462ff4d5046852710674fcd324a2",
+        "audience_kind": 1,
+        "audience_id": "39ce85e3933f494a12cb3c3a7ef2905e",
+        "known_seq": 7,
+        "known_bundle_hash": "3b77313ef9618e9a0081549ddb88fdc1e27c1708f7afdb51a8fe5dcb48ed5a46",
+        "known_chain_head": "2963e3662ee081d3d79e2659f1dda78435d7b7bc3b243372f5897c678060e314",
+        "known_ops_digest": "d20309c3be9abf10e6e4ef7538132c9605d9997de4f80df4535f5f75e7766284",
+        "known_op_count": 12
+      },
+      "expect": {
+        "request_hash": "22b55a3ed277adb8ea6d10a7f4082b244b99d4b16bcb65beb58d1aad2ae50218",
+        "proof": "2a139ce2e8b3a6d004b166ede430a43c132f9773989d95821b0612b0a120c26a"
+      }
+    },
+    {
+      "name": "proof_omitted_known_fields",
+      "comment": "omitted KnownSeq/KnownOpCount encode as 0 and omitted hashes as empty byte strings",
+      "input": {
+        "nonce": "8396c2394e8abc94bc7d4a84e44d7e429e811f3502f5a7f8e4113009518dc432",
+        "challenge_id": "f6195e4e82146f07da3fbd23d898f20d",
+        "expires_at": 1800000060,
+        "network_id": "879c7589333ebeaa6948d2a4a96aa06725bc462ff4d5046852710674fcd324a2",
+        "audience_kind": 1,
+        "audience_id": "39ce85e3933f494a12cb3c3a7ef2905e",
+        "known_seq": 0,
+        "known_bundle_hash": "",
+        "known_chain_head": "",
+        "known_ops_digest": "",
+        "known_op_count": 0
+      },
+      "expect": {
+        "request_hash": "401dbc508b715119110f9d1cd8d178e57e17b95e088354baeb4f709d1fed4f29",
+        "proof": "c3f06e65f7a6fb46096e3c7c7ab9ecccfccefa4f696a9efd92087f4442f05743"
+      }
+    },
+    {
+      "name": "proof_out_of_range_known_seq",
+      "comment": "KnownSeq = 2^63 is outside 0..2^63-1 (bad_value before hashing)",
+      "input": {
+        "nonce": "8396c2394e8abc94bc7d4a84e44d7e429e811f3502f5a7f8e4113009518dc432",
+        "challenge_id": "f6195e4e82146f07da3fbd23d898f20d",
+        "expires_at": 1800000060,
+        "network_id": "879c7589333ebeaa6948d2a4a96aa06725bc462ff4d5046852710674fcd324a2",
+        "audience_kind": 1,
+        "audience_id": "39ce85e3933f494a12cb3c3a7ef2905e",
+        "known_seq": 9223372036854775808,
+        "known_bundle_hash": "3b77313ef9618e9a0081549ddb88fdc1e27c1708f7afdb51a8fe5dcb48ed5a46",
+        "known_chain_head": "2963e3662ee081d3d79e2659f1dda78435d7b7bc3b243372f5897c678060e314",
+        "known_ops_digest": "d20309c3be9abf10e6e4ef7538132c9605d9997de4f80df4535f5f75e7766284",
+        "known_op_count": 12
+      },
+      "expect": {
+        "error": "bad_value"
+      }
+    },
+    {
+      "name": "proof_out_of_range_expires_at",
+      "comment": "ExpiresAt = 2^63 is outside 0..2^63-1",
+      "input": {
+        "nonce": "8396c2394e8abc94bc7d4a84e44d7e429e811f3502f5a7f8e4113009518dc432",
+        "challenge_id": "f6195e4e82146f07da3fbd23d898f20d",
+        "expires_at": 9223372036854775808,
+        "network_id": "879c7589333ebeaa6948d2a4a96aa06725bc462ff4d5046852710674fcd324a2",
+        "audience_kind": 1,
+        "audience_id": "39ce85e3933f494a12cb3c3a7ef2905e",
+        "known_seq": 7,
+        "known_bundle_hash": "3b77313ef9618e9a0081549ddb88fdc1e27c1708f7afdb51a8fe5dcb48ed5a46",
+        "known_chain_head": "2963e3662ee081d3d79e2659f1dda78435d7b7bc3b243372f5897c678060e314",
+        "known_ops_digest": "d20309c3be9abf10e6e4ef7538132c9605d9997de4f80df4535f5f75e7766284",
+        "known_op_count": 12
+      },
+      "expect": {
+        "error": "bad_value"
+      }
+    },
+    {
+      "name": "proof_wrong_nonce",
+      "comment": "proof computed with another device's nonce",
+      "input": {
+        "authority_nonce": "fe247e964d92d5c7ea37f9c53dc396bb216596867b93fcb734e9c7597ee64b7f",
+        "challenge_id": "f6195e4e82146f07da3fbd23d898f20d",
+        "expires_at": 1800000060,
+        "network_id": "879c7589333ebeaa6948d2a4a96aa06725bc462ff4d5046852710674fcd324a2",
+        "audience_kind": 1,
+        "audience_id": "39ce85e3933f494a12cb3c3a7ef2905e",
+        "known_seq": 7,
+        "known_bundle_hash": "3b77313ef9618e9a0081549ddb88fdc1e27c1708f7afdb51a8fe5dcb48ed5a46",
+        "known_chain_head": "2963e3662ee081d3d79e2659f1dda78435d7b7bc3b243372f5897c678060e314",
+        "known_ops_digest": "d20309c3be9abf10e6e4ef7538132c9605d9997de4f80df4535f5f75e7766284",
+        "known_op_count": 12,
+        "proof": "2a139ce2e8b3a6d004b166ede430a43c132f9773989d95821b0612b0a120c26a"
+      },
+      "expect": {
+        "verify": "pop_invalid"
+      }
+    },
+    {
+      "name": "proof_request_known_seq_altered",
+      "comment": "KnownSeq changed in flight (TLS proxy rewrite)",
+      "input": {
+        "authority_nonce": "8396c2394e8abc94bc7d4a84e44d7e429e811f3502f5a7f8e4113009518dc432",
+        "challenge_id": "f6195e4e82146f07da3fbd23d898f20d",
+        "expires_at": 1800000060,
+        "network_id": "879c7589333ebeaa6948d2a4a96aa06725bc462ff4d5046852710674fcd324a2",
+        "audience_kind": 1,
+        "audience_id": "39ce85e3933f494a12cb3c3a7ef2905e",
+        "known_seq": 6,
+        "known_bundle_hash": "3b77313ef9618e9a0081549ddb88fdc1e27c1708f7afdb51a8fe5dcb48ed5a46",
+        "known_chain_head": "2963e3662ee081d3d79e2659f1dda78435d7b7bc3b243372f5897c678060e314",
+        "known_ops_digest": "d20309c3be9abf10e6e4ef7538132c9605d9997de4f80df4535f5f75e7766284",
+        "known_op_count": 12,
+        "proof": "2a139ce2e8b3a6d004b166ede430a43c132f9773989d95821b0612b0a120c26a"
+      },
+      "expect": {
+        "verify": "pop_invalid"
+      }
+    },
+    {
+      "name": "proof_request_audience_altered",
+      "comment": "Audience.ID changed to device 2 in flight",
+      "input": {
+        "authority_nonce": "8396c2394e8abc94bc7d4a84e44d7e429e811f3502f5a7f8e4113009518dc432",
+        "challenge_id": "f6195e4e82146f07da3fbd23d898f20d",
+        "expires_at": 1800000060,
+        "network_id": "879c7589333ebeaa6948d2a4a96aa06725bc462ff4d5046852710674fcd324a2",
+        "audience_kind": 1,
+        "audience_id": "fea2c4230104e8491db3dd4f282a61c0",
+        "known_seq": 7,
+        "known_bundle_hash": "3b77313ef9618e9a0081549ddb88fdc1e27c1708f7afdb51a8fe5dcb48ed5a46",
+        "known_chain_head": "2963e3662ee081d3d79e2659f1dda78435d7b7bc3b243372f5897c678060e314",
+        "known_ops_digest": "d20309c3be9abf10e6e4ef7538132c9605d9997de4f80df4535f5f75e7766284",
+        "known_op_count": 12,
+        "proof": "2a139ce2e8b3a6d004b166ede430a43c132f9773989d95821b0612b0a120c26a"
+      },
+      "expect": {
+        "verify": "pop_invalid"
+      }
+    },
+    {
+      "name": "proof_request_chain_head_altered",
+      "comment": "KnownChainHead changed in flight",
+      "input": {
+        "authority_nonce": "8396c2394e8abc94bc7d4a84e44d7e429e811f3502f5a7f8e4113009518dc432",
+        "challenge_id": "f6195e4e82146f07da3fbd23d898f20d",
+        "expires_at": 1800000060,
+        "network_id": "879c7589333ebeaa6948d2a4a96aa06725bc462ff4d5046852710674fcd324a2",
+        "audience_kind": 1,
+        "audience_id": "39ce85e3933f494a12cb3c3a7ef2905e",
+        "known_seq": 7,
+        "known_bundle_hash": "3b77313ef9618e9a0081549ddb88fdc1e27c1708f7afdb51a8fe5dcb48ed5a46",
+        "known_chain_head": "d20309c3be9abf10e6e4ef7538132c9605d9997de4f80df4535f5f75e7766284",
+        "known_ops_digest": "d20309c3be9abf10e6e4ef7538132c9605d9997de4f80df4535f5f75e7766284",
+        "known_op_count": 12,
+        "proof": "2a139ce2e8b3a6d004b166ede430a43c132f9773989d95821b0612b0a120c26a"
+      },
+      "expect": {
+        "verify": "pop_invalid"
+      }
+    },
+    {
+      "name": "proof_request_op_count_altered",
+      "comment": "KnownOpCount changed in flight",
+      "input": {
+        "authority_nonce": "8396c2394e8abc94bc7d4a84e44d7e429e811f3502f5a7f8e4113009518dc432",
+        "challenge_id": "f6195e4e82146f07da3fbd23d898f20d",
+        "expires_at": 1800000060,
+        "network_id": "879c7589333ebeaa6948d2a4a96aa06725bc462ff4d5046852710674fcd324a2",
+        "audience_kind": 1,
+        "audience_id": "39ce85e3933f494a12cb3c3a7ef2905e",
+        "known_seq": 7,
+        "known_bundle_hash": "3b77313ef9618e9a0081549ddb88fdc1e27c1708f7afdb51a8fe5dcb48ed5a46",
+        "known_chain_head": "2963e3662ee081d3d79e2659f1dda78435d7b7bc3b243372f5897c678060e314",
+        "known_ops_digest": "d20309c3be9abf10e6e4ef7538132c9605d9997de4f80df4535f5f75e7766284",
+        "known_op_count": 13,
+        "proof": "2a139ce2e8b3a6d004b166ede430a43c132f9773989d95821b0612b0a120c26a"
+      },
+      "expect": {
+        "verify": "pop_invalid"
+      }
+    },
+    {
+      "name": "verify_ok",
+      "comment": "valid response inside the TTL",
+      "input": {
+        "store": {
+          "device_id": "39ce85e3933f494a12cb3c3a7ef2905e",
+          "nonce": "8396c2394e8abc94bc7d4a84e44d7e429e811f3502f5a7f8e4113009518dc432",
+          "expires_at": 1800000060
+        },
+        "now": 1800000030,
+        "audience_id": "39ce85e3933f494a12cb3c3a7ef2905e",
+        "challenge_id": "f6195e4e82146f07da3fbd23d898f20d",
+        "proof": "2a139ce2e8b3a6d004b166ede430a43c132f9773989d95821b0612b0a120c26a",
+        "network_id": "879c7589333ebeaa6948d2a4a96aa06725bc462ff4d5046852710674fcd324a2",
+        "audience_kind": 1,
+        "known_seq": 7,
+        "known_bundle_hash": "3b77313ef9618e9a0081549ddb88fdc1e27c1708f7afdb51a8fe5dcb48ed5a46",
+        "known_chain_head": "2963e3662ee081d3d79e2659f1dda78435d7b7bc3b243372f5897c678060e314",
+        "known_ops_digest": "d20309c3be9abf10e6e4ef7538132c9605d9997de4f80df4535f5f75e7766284",
+        "known_op_count": 12,
+        "request_hash_check": "22b55a3ed277adb8ea6d10a7f4082b244b99d4b16bcb65beb58d1aad2ae50218"
+      },
+      "expect": {
+        "verify": "ok"
+      }
+    },
+    {
+      "name": "verify_ok_at_expiry",
+      "comment": "now == ExpiresAt is still valid (now <= ExpiresAt)",
+      "input": {
+        "store": {
+          "device_id": "39ce85e3933f494a12cb3c3a7ef2905e",
+          "nonce": "8396c2394e8abc94bc7d4a84e44d7e429e811f3502f5a7f8e4113009518dc432",
+          "expires_at": 1800000060
+        },
+        "now": 1800000060,
+        "audience_id": "39ce85e3933f494a12cb3c3a7ef2905e",
+        "challenge_id": "f6195e4e82146f07da3fbd23d898f20d",
+        "proof": "2a139ce2e8b3a6d004b166ede430a43c132f9773989d95821b0612b0a120c26a",
+        "network_id": "879c7589333ebeaa6948d2a4a96aa06725bc462ff4d5046852710674fcd324a2",
+        "audience_kind": 1,
+        "known_seq": 7,
+        "known_bundle_hash": "3b77313ef9618e9a0081549ddb88fdc1e27c1708f7afdb51a8fe5dcb48ed5a46",
+        "known_chain_head": "2963e3662ee081d3d79e2659f1dda78435d7b7bc3b243372f5897c678060e314",
+        "known_ops_digest": "d20309c3be9abf10e6e4ef7538132c9605d9997de4f80df4535f5f75e7766284",
+        "known_op_count": 12,
+        "request_hash_check": "22b55a3ed277adb8ea6d10a7f4082b244b99d4b16bcb65beb58d1aad2ae50218"
+      },
+      "expect": {
+        "verify": "ok"
+      }
+    },
+    {
+      "name": "verify_replayed",
+      "comment": "the same response after the challenge was consumed (entry deleted at first lookup)",
+      "input": {
+        "store": null,
+        "now": 1800000030,
+        "audience_id": "39ce85e3933f494a12cb3c3a7ef2905e",
+        "challenge_id": "f6195e4e82146f07da3fbd23d898f20d",
+        "proof": "2a139ce2e8b3a6d004b166ede430a43c132f9773989d95821b0612b0a120c26a",
+        "network_id": "879c7589333ebeaa6948d2a4a96aa06725bc462ff4d5046852710674fcd324a2",
+        "audience_kind": 1,
+        "known_seq": 7,
+        "known_bundle_hash": "3b77313ef9618e9a0081549ddb88fdc1e27c1708f7afdb51a8fe5dcb48ed5a46",
+        "known_chain_head": "2963e3662ee081d3d79e2659f1dda78435d7b7bc3b243372f5897c678060e314",
+        "known_ops_digest": "d20309c3be9abf10e6e4ef7538132c9605d9997de4f80df4535f5f75e7766284",
+        "known_op_count": 12,
+        "request_hash_check": "22b55a3ed277adb8ea6d10a7f4082b244b99d4b16bcb65beb58d1aad2ae50218"
+      },
+      "expect": {
+        "verify": "pop_invalid"
+      }
+    },
+    {
+      "name": "verify_unknown_challenge",
+      "comment": "ChallengeID never issued by this authority",
+      "input": {
+        "store": null,
+        "now": 1800000030,
+        "audience_id": "39ce85e3933f494a12cb3c3a7ef2905e",
+        "challenge_id": "d8ea9dc4e00e1141ce9b3ca40984113e",
+        "proof": "2a139ce2e8b3a6d004b166ede430a43c132f9773989d95821b0612b0a120c26a",
+        "network_id": "879c7589333ebeaa6948d2a4a96aa06725bc462ff4d5046852710674fcd324a2",
+        "audience_kind": 1,
+        "known_seq": 7,
+        "known_bundle_hash": "3b77313ef9618e9a0081549ddb88fdc1e27c1708f7afdb51a8fe5dcb48ed5a46",
+        "known_chain_head": "2963e3662ee081d3d79e2659f1dda78435d7b7bc3b243372f5897c678060e314",
+        "known_ops_digest": "d20309c3be9abf10e6e4ef7538132c9605d9997de4f80df4535f5f75e7766284",
+        "known_op_count": 12,
+        "request_hash_check": "22b55a3ed277adb8ea6d10a7f4082b244b99d4b16bcb65beb58d1aad2ae50218"
+      },
+      "expect": {
+        "verify": "pop_invalid"
+      }
+    },
+    {
+      "name": "verify_expired",
+      "comment": "response one second after ExpiresAt",
+      "input": {
+        "store": {
+          "device_id": "39ce85e3933f494a12cb3c3a7ef2905e",
+          "nonce": "8396c2394e8abc94bc7d4a84e44d7e429e811f3502f5a7f8e4113009518dc432",
+          "expires_at": 1800000060
+        },
+        "now": 1800000061,
+        "audience_id": "39ce85e3933f494a12cb3c3a7ef2905e",
+        "challenge_id": "f6195e4e82146f07da3fbd23d898f20d",
+        "proof": "2a139ce2e8b3a6d004b166ede430a43c132f9773989d95821b0612b0a120c26a",
+        "network_id": "879c7589333ebeaa6948d2a4a96aa06725bc462ff4d5046852710674fcd324a2",
+        "audience_kind": 1,
+        "known_seq": 7,
+        "known_bundle_hash": "3b77313ef9618e9a0081549ddb88fdc1e27c1708f7afdb51a8fe5dcb48ed5a46",
+        "known_chain_head": "2963e3662ee081d3d79e2659f1dda78435d7b7bc3b243372f5897c678060e314",
+        "known_ops_digest": "d20309c3be9abf10e6e4ef7538132c9605d9997de4f80df4535f5f75e7766284",
+        "known_op_count": 12,
+        "request_hash_check": "22b55a3ed277adb8ea6d10a7f4082b244b99d4b16bcb65beb58d1aad2ae50218"
+      },
+      "expect": {
+        "verify": "pop_expired"
+      }
+    },
+    {
+      "name": "verify_challenge_for_other_device",
+      "comment": "challenge issued to device 2 (store entry) answered for device 1 request",
+      "input": {
+        "store": {
+          "device_id": "fea2c4230104e8491db3dd4f282a61c0",
+          "nonce": "8396c2394e8abc94bc7d4a84e44d7e429e811f3502f5a7f8e4113009518dc432",
+          "expires_at": 1800000060
+        },
+        "now": 1800000030,
+        "audience_id": "39ce85e3933f494a12cb3c3a7ef2905e",
+        "challenge_id": "f6195e4e82146f07da3fbd23d898f20d",
+        "proof": "2a139ce2e8b3a6d004b166ede430a43c132f9773989d95821b0612b0a120c26a",
+        "network_id": "879c7589333ebeaa6948d2a4a96aa06725bc462ff4d5046852710674fcd324a2",
+        "audience_kind": 1,
+        "known_seq": 7,
+        "known_bundle_hash": "3b77313ef9618e9a0081549ddb88fdc1e27c1708f7afdb51a8fe5dcb48ed5a46",
+        "known_chain_head": "2963e3662ee081d3d79e2659f1dda78435d7b7bc3b243372f5897c678060e314",
+        "known_ops_digest": "d20309c3be9abf10e6e4ef7538132c9605d9997de4f80df4535f5f75e7766284",
+        "known_op_count": 12,
+        "request_hash_check": "22b55a3ed277adb8ea6d10a7f4082b244b99d4b16bcb65beb58d1aad2ae50218"
+      },
+      "expect": {
+        "verify": "pop_invalid"
+      }
+    },
+    {
+      "name": "verify_wrong_device_key",
+      "comment": "response computed from a nonce sealed to another device key",
+      "input": {
+        "store": {
+          "device_id": "39ce85e3933f494a12cb3c3a7ef2905e",
+          "nonce": "fe247e964d92d5c7ea37f9c53dc396bb216596867b93fcb734e9c7597ee64b7f",
+          "expires_at": 1800000060
+        },
+        "now": 1800000030,
+        "audience_id": "39ce85e3933f494a12cb3c3a7ef2905e",
+        "challenge_id": "f6195e4e82146f07da3fbd23d898f20d",
+        "proof": "2a139ce2e8b3a6d004b166ede430a43c132f9773989d95821b0612b0a120c26a",
+        "network_id": "879c7589333ebeaa6948d2a4a96aa06725bc462ff4d5046852710674fcd324a2",
+        "audience_kind": 1,
+        "known_seq": 7,
+        "known_bundle_hash": "3b77313ef9618e9a0081549ddb88fdc1e27c1708f7afdb51a8fe5dcb48ed5a46",
+        "known_chain_head": "2963e3662ee081d3d79e2659f1dda78435d7b7bc3b243372f5897c678060e314",
+        "known_ops_digest": "d20309c3be9abf10e6e4ef7538132c9605d9997de4f80df4535f5f75e7766284",
+        "known_op_count": 12,
+        "request_hash_check": "22b55a3ed277adb8ea6d10a7f4082b244b99d4b16bcb65beb58d1aad2ae50218"
+      },
+      "expect": {
+        "verify": "pop_invalid"
+      }
+    },
+    {
+      "name": "verify_flipped_proof_bit",
+      "comment": "proof with one flipped bit",
+      "input": {
+        "store": {
+          "device_id": "39ce85e3933f494a12cb3c3a7ef2905e",
+          "nonce": "8396c2394e8abc94bc7d4a84e44d7e429e811f3502f5a7f8e4113009518dc432",
+          "expires_at": 1800000060
+        },
+        "now": 1800000030,
+        "audience_id": "39ce85e3933f494a12cb3c3a7ef2905e",
+        "challenge_id": "f6195e4e82146f07da3fbd23d898f20d",
+        "proof": "2b139ce2e8b3a6d004b166ede430a43c132f9773989d95821b0612b0a120c26a",
+        "network_id": "879c7589333ebeaa6948d2a4a96aa06725bc462ff4d5046852710674fcd324a2",
+        "audience_kind": 1,
+        "known_seq": 7,
+        "known_bundle_hash": "3b77313ef9618e9a0081549ddb88fdc1e27c1708f7afdb51a8fe5dcb48ed5a46",
+        "known_chain_head": "2963e3662ee081d3d79e2659f1dda78435d7b7bc3b243372f5897c678060e314",
+        "known_ops_digest": "d20309c3be9abf10e6e4ef7538132c9605d9997de4f80df4535f5f75e7766284",
+        "known_op_count": 12,
+        "request_hash_check": "22b55a3ed277adb8ea6d10a7f4082b244b99d4b16bcb65beb58d1aad2ae50218"
+      },
+      "expect": {
+        "verify": "pop_invalid"
+      }
+    },
+    {
+      "name": "verify_wrong_request",
+      "comment": "valid proof presented with a request that changed KnownOpCount",
+      "input": {
+        "store": {
+          "device_id": "39ce85e3933f494a12cb3c3a7ef2905e",
+          "nonce": "8396c2394e8abc94bc7d4a84e44d7e429e811f3502f5a7f8e4113009518dc432",
+          "expires_at": 1800000060
+        },
+        "now": 1800000030,
+        "audience_id": "39ce85e3933f494a12cb3c3a7ef2905e",
+        "challenge_id": "f6195e4e82146f07da3fbd23d898f20d",
+        "proof": "2a139ce2e8b3a6d004b166ede430a43c132f9773989d95821b0612b0a120c26a",
+        "network_id": "879c7589333ebeaa6948d2a4a96aa06725bc462ff4d5046852710674fcd324a2",
+        "audience_kind": 1,
+        "known_seq": 7,
+        "known_bundle_hash": "3b77313ef9618e9a0081549ddb88fdc1e27c1708f7afdb51a8fe5dcb48ed5a46",
+        "known_chain_head": "2963e3662ee081d3d79e2659f1dda78435d7b7bc3b243372f5897c678060e314",
+        "known_ops_digest": "d20309c3be9abf10e6e4ef7538132c9605d9997de4f80df4535f5f75e7766284",
+        "known_op_count": 13,
+        "request_hash_check": "dcb833d16964255e8d3cc6b8252935bff0228b5db0941e53a39b8afaa0e0b2ec"
+      },
+      "expect": {
+        "verify": "pop_invalid"
+      }
+    }
+  ]
+}
