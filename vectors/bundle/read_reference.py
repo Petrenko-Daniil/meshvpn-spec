@@ -157,9 +157,9 @@ def L(name):
 SCHEMA_TEXT = """
 NetworkBundle | 1 version u8 req | 2 network_id bytes req | 3 audience Audience req | 4 seq u64 req
   | 5 created u64 req | 6 not_after u64 req | 7 chain bytes[] req | 8 chain_head bytes req
-  | 9 ops bytes[] opt | 10 snapshots bytes[] opt | 11 view ClientView opt | 12 device_creds bytes opt
+  | 9 ops bytes[] opt | 10 snapshots bytes[] opt | 11 legacy_view ClientView opt | 12 device_creds bytes opt
   | 13 mirrors text[] opt | 14 node_keys NodeKeyBox[] opt | 15 node_slots NodeSlots opt
-  | 16 node_ext_creds NodeExtCredBox[] opt | 23 signatures sigs req
+  | 16 node_ext_creds NodeExtCredBox[] opt | 17 sealed_view bytes opt | 23 signatures sigs req
 NodeKeyBox | 1 generation u64 req | 2 box bytes req
 NodeExtCredBox | 1 resource_id bytes req | 2 seat_idx u16 req | 3 box bytes req
 NodeSlots | 1 secret_gen u64 req | 2 g_rotated_at u64 opt | 3 g_grace u64 opt | 4 slots NodeSlot[] req
