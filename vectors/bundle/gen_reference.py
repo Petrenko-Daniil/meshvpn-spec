@@ -290,9 +290,9 @@ def static_checks(recs, top):
     if top == "NetworkBundle":
         b = recs[0][1]
         kind = b[3][1]
-        if kind == 1 and (11 not in b or 12 not in b or 10 in b or 14 in b or 15 in b or 16 in b):
+        if kind == 1 and (17 not in b or 12 not in b or 10 in b or 11 in b or 14 in b or 15 in b or 16 in b):
             raise Fail("bad_fields")
-        if kind == 2 and (11 in b or 12 in b):
+        if kind == 2 and (11 in b or 12 in b or 17 in b):
             raise Fail("bad_fields")
 
 
@@ -483,8 +483,6 @@ def verify(raw, ctx):
             raise Fail("wrong_network")
         if m[3][1] != ctx["kind"] or m[3][2] != ctx["id"]:
             raise Fail("wrong_audience")
-        if m[3][1] == DEVICE and m[11][2] != m[3][2]:
-            raise Fail("wrong_audience")
         chain, head = verify_chain(m)
         state = chain.aums[head]["state"]
         h = bundle_hash(m)
@@ -522,14 +520,27 @@ def verify(raw, ctx):
                 raise Fail("bad_snapshot")
         creds = None
         node_keys_out = None
+        view_m = view_pt = None
         if m[3][1] == DEVICE:
-            check_view(m[11])
+            # §6.1: open the sealed view, then its step 1-4 checks.
+            try:
+                view_pt = SB.sealedbox_open(ctx["device_sk"], m[17], "device-view", m[2], m[3][2], m[4])
+            except Exception:
+                raise Fail("view_open_failed")
+            try:
+                view_m, view_recs = decode(view_pt, "ClientView")
+                static_checks(view_recs, "ClientView")
+            except Fail:
+                raise Fail("bad_view")
+            if view_m[2] != m[3][2]:
+                raise Fail("wrong_audience")
+            check_view(view_m)
             try:
                 pt = SB.sealedbox_open(ctx["device_sk"], m[12], "device-creds", m[2], m[3][2], m[4])
             except Exception:
                 raise Fail("creds_open_failed")
             creds = decode_creds(pt)
-            check_creds(creds, m[11], m[3][2])
+            check_creds(creds, view_m, m[3][2])
         elif m[3][1] == NODE and 14 in m:
             nks = m[14]
             if not ascending([nk[1] for nk in nks]):
@@ -567,9 +578,9 @@ def verify(raw, ctx):
         return out
     out = {"result": result, "bundle_hash": h.hex(), "chain_head": head.hex(), "issuer": issuer.hex()}
     if creds is not None:
-        out["view"] = enc(m[11]).hex()
+        out["view"] = view_pt.hex()
         out["creds"] = pt.hex()
-        out["effective"] = effective(m[11], ctx["now"], creds)
+        out["effective"] = effective(view_m, ctx["now"], creds)
     if node_keys_out is not None:
         out["node_keys"] = node_keys_out
     if ext_out is not None:
@@ -854,6 +865,14 @@ def seal(plaintext, seq, network_id=None, device_id=DEVICE_ID, pk=None):
     return box
 
 
+def seal_view(view_cbor, seq, network_id=None, device_id=DEVICE_ID, pk=None):
+    """Sealed device view (README §5.4): purpose device-view, generation = bundle Seq."""
+    esk = seed("esk device-view %d" % seq)
+    _, _, _, box = SB.sealedbox_seal(esk, pk or DEVICE_PK, "device-view", network_id or NETWORK_ID,
+                                     device_id, seq, view_cbor)
+    return box
+
+
 def seal_knode(key_bytes, gen, network_id=None, node_id=NODE_ID, pk=None):
     esk = seed("esk k-node %d" % gen)
     _, _, _, box = SB.sealedbox_seal(esk, pk or NODE_PK, "k-node", network_id or NETWORK_ID,
@@ -986,7 +1005,7 @@ def sorted_ops(ops):
 
 def bundle(seq=7, view=None, creds=None, kind=DEVICE, aud=DEVICE_ID, chain=None, signers=("issuer",),
            created=None, not_after=None, ops=None, snapshots=None, mirrors=None, node_keys=None,
-           node_slots=None, node_ext_creds=None, extra=None, sealed=None, post=None):
+           node_slots=None, node_ext_creds=None, extra=None, sealed=None, sealed_view=None, post=None):
     chain = CHAIN if chain is None else chain
     m = {1: 1, 2: NETWORK_ID, 3: {1: kind, 2: aud}, 4: seq,
          5: created if created is not None else hlc(MS),
@@ -998,7 +1017,7 @@ def bundle(seq=7, view=None, creds=None, kind=DEVICE, aud=DEVICE_ID, chain=None,
         m[10] = snapshots
     if kind == DEVICE:
         v = view if view is not None else project("logical", BUCKET_A, aud)
-        m[11] = v
+        m[17] = sealed_view if sealed_view is not None else seal_view(enc(v), seq, device_id=aud)
         m[12] = sealed if sealed is not None else seal(enc(creds or creds_for(v, aud)), seq, device_id=aud)
     if mirrors:
         m[13] = mirrors
@@ -1395,12 +1414,12 @@ def gen_verify():
 
     def unknown_post(m):
         m[30] = "future bundle field"
-        v = dict(m[11])
+        v = dict(project("logical", BUCKET_A, DEVICE_ID))
         v[40] = {1: b"future view field"}
         e = dict(v[4][0])
         e[9] = 1
         v[4] = [e] + v[4][1:]
-        m[11] = v
+        m[17] = seal_view(enc(v), m[4])
     case("unknown-fields-preserved", "unknown fields 30 (bundle), 40 (view), 9 (entry) are kept and covered "
          "by the hash and signature", bundle(post=unknown_post), dctx(), "ok")
     case("extra-signatures", "an outsider's and a no-scope admin's signatures next to the issuer's are ignored",
@@ -1478,8 +1497,25 @@ def gen_verify():
         def p(m):
             del m[f]
         return p
-    case("device-without-view", "device audience requires field 11", bundle(post=drop(11)), dctx(), "bad_fields")
+    case("device-without-view", "device audience requires field 17 (SealedView)", bundle(post=drop(17)), dctx(),
+         "bad_fields")
+    case("device-with-legacy-view", "plaintext field 11 is retired and never accepted (ADR-0036)",
+         bundle(post=setf(11, project("logical", BUCKET_A, DEVICE_ID))), dctx(), "bad_fields")
     case("device-without-creds", "device audience requires field 12", bundle(post=drop(12)), dctx(), "bad_fields")
+    vdev = project("logical", BUCKET_A, DEVICE_ID)
+    case("view-wrong-device-key", "sealed view for another device key (open fails before any view check)",
+         bundle(sealed_view=seal_view(enc(vdev), 7, pk=SB.x25519(OTHER_SK, SB.BASEPOINT))), dctx(),
+         "view_open_failed")
+    case("view-seq-moved", "view sealed with seq 6 placed in bundle seq 7 (generation binding)",
+         bundle(sealed_view=seal_view(enc(vdev), 6)), dctx(), "view_open_failed")
+    case("view-network-moved", "view sealed with another network_id (AAD binding)",
+         bundle(sealed_view=seal_view(enc(vdev), 7, network_id=blake(b"x"))), dctx(), "view_open_failed")
+    tv = bytearray(seal_view(enc(vdev), 7))
+    tv[40] ^= 0x01
+    case("view-tampered-ciphertext", "one bit flipped in the sealed view ciphertext",
+         bundle(sealed_view=bytes(tv)), dctx(), "view_open_failed")
+    case("view-plaintext-garbage", "sealed plaintext is not a ClientView record",
+         bundle(sealed_view=seal_view(b"\x01\x02", 7)), dctx(), "bad_view")
     case("node-with-view", "node audience forbids a view",
          bundle(kind=NODE, aud=NODE_ID, post=setf(11, project("logical", BUCKET_A, NODE_ID))),
          dctx(kind=NODE, id=NODE_ID), "bad_fields")

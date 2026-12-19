@@ -402,9 +402,9 @@ def static(tree, top):
     if top == "NetworkBundle":
         b = tree.of("NetworkBundle")[0]
         present = set(b)
-        if b[3][1] == 1 and not ({11, 12} <= present and not (present & {10, 14, 15, 16})):
+        if b[3][1] == 1 and not ({12, 17} <= present and not (present & {10, 11, 14, 15, 16})):
             raise Err("bad_fields")
-        if b[3][1] == 2 and present & {11, 12}:
+        if b[3][1] == 2 and present & {11, 12, 17}:
             raise Err("bad_fields")
 
 
@@ -807,8 +807,6 @@ def check_bundle(buf, ctx):
             raise Err("wrong_network")
         if (b[3][1], b[3][2]) != (ctx["kind"], ctx["id"]):
             raise Err("wrong_audience")
-        if b[3][1] == 1 and b[11][2] != b[3][2]:
-            raise Err("wrong_audience")
         head, keys, path = check_chain(b)
         bh = blake256(without_sigs(buf, b))
         msg = L("bundle") + bh
@@ -845,7 +843,14 @@ def check_bundle(buf, ctx):
         out_creds = None
         out_node_keys = None
         if b[3][1] == 1:
-            v = b[11]
+            # §6.1: open the sealed view (generation = Seq), then its decode, audience and view checks.
+            view_pt = open_sealed(ctx["sk"], b[17], "device-view", b[2], b[3][2], b[4], "view_open_failed")[0]
+            try:
+                v, _ = load(view_pt, "ClientView")
+            except Err:
+                raise Err("bad_view")
+            if v[2] != b[3][2]:
+                raise Err("wrong_audience")
             view_checks(v)
             pt, _, _ = open_device_creds(ctx["sk"], b[12], b[2], b[3][2], b[4])
             try:
@@ -853,7 +858,7 @@ def check_bundle(buf, ctx):
             except Err:
                 raise Err("bad_creds")
             creds_checks(creds, v, b[3][2])
-            out_creds = (pt, creds)
+            out_creds = (pt, creds, view_pt)
         elif b[3][1] == 2 and 14 in b:
             if not strictly_up([nk[1] for nk in b[14]]):
                 raise Err("bad_order")
@@ -906,11 +911,9 @@ def check_bundle(buf, ctx):
         return r
     r = {"result": result, "bundle_hash": bh.hex(), "chain_head": head.hex(), "issuer": issuer.hex()}
     if out_creds:
-        s, e = b.span[11]
-        key_len = 1  # field 11 key is one byte
-        r["view"] = buf[s + key_len:e].hex()
+        r["view"] = out_creds[2].hex()
         r["creds"] = out_creds[0].hex()
-        r["effective"] = effective_view(b[11], ctx["now"], out_creds[1])
+        r["effective"] = effective_view(load(out_creds[2], "ClientView")[0], ctx["now"], out_creds[1])
     if out_node_keys is not None:
         r["node_keys"] = out_node_keys
     if out_ext is not None:
