@@ -179,10 +179,14 @@ SyncOpsResponse    | 1 version u8 req | 2 network_id bytes req | 3 aums bytes[] 
 GetBundleRequest   | 1 version u8 req | 2 network_id bytes req | 3 audience Audience req
                      | 4 known_seq u64 opt | 5 known_bundle_hash bytes opt
                      | 6 known_chain_head bytes opt | 7 known_ops_digest bytes opt
-                     | 8 known_op_count u64 opt
+                     | 8 known_op_count u64 opt | 9 pop BundlePop opt
+BundlePop          | 1 challenge_id bytes req | 2 proof bytes req
 Audience           | 1 kind u8 req | 2 id bytes req
 GetBundleResponse  | 1 version u8 req | 2 status u8 req | 3 chain_head bytes req
                      | 4 ops_digest bytes req | 5 bundle bytes opt | 6 seq u64 opt
+GetBundleChallengeRequest  | 1 version u8 req | 2 network_id bytes req | 3 device_id bytes req
+GetBundleChallengeResponse | 1 version u8 req | 2 challenge_id bytes req | 3 box bytes req
+                           | 4 expires_at u64 req
 HealthResponse     | 1 version u8 req | 2 ok bool req | 3 network_id bytes opt | 4 authority_id bytes opt
                      | 5 time_hlc u64 opt | 6 chain_head bytes opt | 7 ops_digest bytes opt
                      | 8 proto_min u16 opt | 9 proto_max u16 opt
@@ -322,10 +326,20 @@ def validate_semantic(name, m):
         for f in (5, 6, 7):
             if f in m:
                 b32(m[f])
+        if 9 in m:
+            if len(m[9][1]) != 16 or len(m[9][2]) != 32:
+                raise Err("bad_length")
     elif name == "GetBundleResponse":
         b32(m[3])
         b32(m[4])
         if 5 in m and len(m[5]) == 0:
+            raise Err("bad_length")
+    elif name == "GetBundleChallengeRequest":
+        b32(m[2])
+        if not (1 <= len(m[3]) <= 64):
+            raise Err("bad_length")
+    elif name == "GetBundleChallengeResponse":
+        if len(m[2]) != 16 or len(m[3]) != 80:
             raise Err("bad_length")
     elif name == "HealthResponse":
         for f in (3, 4, 6, 7):
@@ -350,10 +364,14 @@ def validate_semantic(name, m):
                 or any(max(r[2], r[3]) > MAX_INT64 for r in m.get(5, [])):
             raise Err("bad_value")
     if name == "GetBundleRequest":
-        if m[3][1] not in (1, 2) or (4 in m and m[4] < 1) or (8 in m and m[8] < 1):
+        if m[3][1] not in (1, 2) or (4 in m and (m[4] < 1 or m[4] > MAX_INT64)) \
+                or (8 in m and (m[8] < 1 or m[8] > MAX_INT64)):
             raise Err("bad_value")
     if name == "GetBundleResponse":
         if m[2] not in (1, 2, 3) or (6 in m and m[6] < 1):
+            raise Err("bad_value")
+    if name == "GetBundleChallengeResponse":
+        if m[4] < 1 or m[4] > MAX_INT64:
             raise Err("bad_value")
     if name == "HealthResponse" and 8 in m and 9 in m and (m[8] < 1 or m[9] < m[8]):
         raise Err("bad_value")
@@ -368,6 +386,8 @@ def validate_semantic(name, m):
     if name == "SyncDigestResponse" and sum(1 for f in (8, 9, 10, 11) if f in m) > 1:
         raise Err("bad_fields")
     if name == "SyncOpsRequest" and not any(f in m for f in (3, 4, 5, 8)):
+        raise Err("bad_fields")
+    if name == "GetBundleRequest" and 9 in m and m[3][1] == 2:
         raise Err("bad_fields")
     if name == "GetBundleResponse" and ((m[2] == 1) != (5 in m)):
         raise Err("bad_fields")

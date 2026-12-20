@@ -144,6 +144,11 @@ SCHEMAS = {
         6: ("known_chain_head", "bytes", False),
         7: ("known_ops_digest", "bytes", False),
         8: ("known_op_count", "u64", False),
+        9: ("pop", "BundlePop", False),
+    },
+    "BundlePop": {
+        1: ("challenge_id", "bytes", True),
+        2: ("proof", "bytes", True),
     },
     "Audience": {
         1: ("kind", "u8", True),
@@ -156,6 +161,17 @@ SCHEMAS = {
         4: ("ops_digest", "bytes", True),
         5: ("bundle", "bytes", False),
         6: ("seq", "u64", False),
+    },
+    "GetBundleChallengeRequest": {
+        1: ("version", "u8", True),
+        2: ("network_id", "bytes", True),
+        3: ("device_id", "bytes", True),
+    },
+    "GetBundleChallengeResponse": {
+        1: ("version", "u8", True),
+        2: ("challenge_id", "bytes", True),
+        3: ("box", "bytes", True),
+        4: ("expires_at", "u64", True),
     },
     "HealthResponse": {
         1: ("version", "u8", True),
@@ -283,9 +299,19 @@ def check_lengths(name, m):
         for f in (5, 6, 7):
             if f in m:
                 need32(m[f])
+        if 9 in m:
+            if len(m[9][1]) != 16 or len(m[9][2]) != 32:
+                raise Fail("bad_length")
     elif name == "GetBundleResponse":
         need32(m[3], m[4])
         if 5 in m and len(m[5]) == 0:
+            raise Fail("bad_length")
+    elif name == "GetBundleChallengeRequest":
+        need32(m[2])
+        if not (1 <= len(m[3]) <= 64):
+            raise Fail("bad_length")
+    elif name == "GetBundleChallengeResponse":
+        if len(m[2]) != 16 or len(m[3]) != 80:
             raise Fail("bad_length")
     elif name == "HealthResponse":
         need32(*(m[f] for f in (3, 4, 6, 7) if f in m))
@@ -320,14 +346,17 @@ def check_values(name, m):
     elif name == "GetBundleRequest":
         if m[3][1] not in (1, 2):
             raise Fail("bad_value")
-        if 4 in m and m[4] < 1:
+        if 4 in m and (m[4] < 1 or m[4] > MAX_INT64):
             raise Fail("bad_value")
-        if 8 in m and m[8] < 1:
+        if 8 in m and (m[8] < 1 or m[8] > MAX_INT64):
             raise Fail("bad_value")
     elif name == "GetBundleResponse":
         if m[2] not in (1, 2, 3):
             raise Fail("bad_value")
         if 6 in m and m[6] < 1:
+            raise Fail("bad_value")
+    elif name == "GetBundleChallengeResponse":
+        if m[4] < 1 or m[4] > MAX_INT64:
             raise Fail("bad_value")
     elif name == "HealthResponse":
         if 8 in m and 9 in m and (m[8] < 1 or m[9] < m[8]):
@@ -347,6 +376,9 @@ def check_fields(name, m):
             raise Fail("bad_fields")
     elif name == "SyncOpsRequest":
         if not any(f in m for f in (3, 4, 5, 8)):
+            raise Fail("bad_fields")
+    elif name == "GetBundleRequest":
+        if 9 in m and m[3][1] == 2:
             raise Fail("bad_fields")
     elif name == "GetBundleResponse":
         if (m[2] == 1) != (5 in m):
@@ -578,6 +610,10 @@ USER_ID_1 = bytes.fromhex("00112233445566778899aabbccddeeff")
 COPIES_1 = h256("auth-vec/copies-1")
 COPIES_2 = h256("auth-vec/copies-2")
 COPIES_3 = h256("auth-vec/copies-3")
+POP_CHALLENGE_ID = h256("auth-vec/pop-challenge-id")[:16]
+POP_PROOF = h256("auth-vec/pop-proof")
+POP_BOX = (h256("auth-vec/pop-box-0") + h256("auth-vec/pop-box-1") + h256("auth-vec/pop-box-2"))[:80]
+POP_EXPIRES_AT = 1800000060
 
 
 def fake_sig(tag):
@@ -733,10 +769,21 @@ def gen_encoding():
 
     ok("get-bundle-req-node-initial", "GetBundleRequest initial fetch for node audience",
        "GetBundleRequest", {1: 1, 2: NET_ID, 3: {1: 2, 2: NODE_ID}})
-    ok("get-bundle-req-device-conditional", "GetBundleRequest conditional fetch for device audience",
+    ok("get-bundle-req-device-conditional", "GetBundleRequest conditional fetch for device audience (admin mTLS omits Pop)",
        "GetBundleRequest", {
            1: 1, 2: NET_ID, 3: {1: 1, 2: DEV_ID},
            4: 11, 5: BUNDLE_HASH, 6: CHAIN_HEAD, 7: OPS_DIG, 8: 42,
+       })
+    ok("get-bundle-req-device-initial-pop", "GetBundleRequest initial device fetch with BundlePop (ADR-0036)",
+       "GetBundleRequest", {
+           1: 1, 2: NET_ID, 3: {1: 1, 2: DEV_ID},
+           9: {1: POP_CHALLENGE_ID, 2: POP_PROOF},
+       })
+    ok("get-bundle-req-device-conditional-pop", "GetBundleRequest conditional device fetch with BundlePop (ADR-0036)",
+       "GetBundleRequest", {
+           1: 1, 2: NET_ID, 3: {1: 1, 2: DEV_ID},
+           4: 11, 5: BUNDLE_HASH, 6: CHAIN_HEAD, 7: OPS_DIG, 8: 42,
+           9: {1: POP_CHALLENGE_ID, 2: POP_PROOF},
        })
     ok("get-bundle-resp-ok", "GetBundleResponse ok with bundle and seq",
        "GetBundleResponse", {1: 1, 2: 1, 3: CHAIN_HEAD, 4: OPS_DIG, 5: b"\xa1\x01\x01", 6: 12})
@@ -744,6 +791,12 @@ def gen_encoding():
        "GetBundleResponse", {1: 1, 2: 2, 3: CHAIN_HEAD, 4: OPS_DIG, 6: 11})
     ok("get-bundle-resp-stale", "GetBundleResponse stale without bundle",
        "GetBundleResponse", {1: 1, 2: 3, 3: CHAIN_HEAD, 4: OPS_DIG})
+    ok("get-bundle-challenge-req", "GetBundleChallengeRequest for device PoP (ADR-0036)",
+       "GetBundleChallengeRequest", {1: 1, 2: NET_ID, 3: DEV_ID})
+    ok("get-bundle-challenge-req-unknown", "GetBundleChallengeRequest preserving unknown integer field",
+       "GetBundleChallengeRequest", {1: 1, 2: NET_ID, 3: DEV_ID, 99: b"\xca\xfe"})
+    ok("get-bundle-challenge-resp", "GetBundleChallengeResponse with 16-byte id and 80-byte sealed box (ADR-0036)",
+       "GetBundleChallengeResponse", {1: 1, 2: POP_CHALLENGE_ID, 3: POP_BOX, 4: POP_EXPIRES_AT})
 
     ok("health-resp-anonymous", "HealthResponse to an anonymous caller: only Version and OK",
        "HealthResponse", {1: 1, 2: True})
@@ -855,6 +908,47 @@ def gen_encoding():
             1: 1, 2: NET_ID,
             5: [{1: k_hi, 2: 1, 3: 0}, {1: k_lo, 2: 1, 3: 0}],
         }, "bad_order")
+
+    # GetBundle PoP and GetBundleChallenge negative cases (ADR-0036)
+    err("err-missing-pop-proof", "BundlePop missing required Proof",
+        "GetBundleRequest", {1: 1, 2: NET_ID, 3: {1: 1, 2: DEV_ID}, 9: {1: POP_CHALLENGE_ID}}, "missing_field")
+    err("err-null-pop", "GetBundleRequest optional Pop written as null",
+        "GetBundleRequest", {1: 1, 2: NET_ID, 3: {1: 1, 2: DEV_ID}, 9: None}, "non_canonical_record")
+    err("err-bad-length-pop-challenge-id", "BundlePop.ChallengeID of 15 bytes",
+        "GetBundleRequest", {
+            1: 1, 2: NET_ID, 3: {1: 1, 2: DEV_ID},
+            9: {1: POP_CHALLENGE_ID[:15], 2: POP_PROOF},
+        }, "bad_length")
+    err("err-bad-length-pop-proof", "BundlePop.Proof of 31 bytes",
+        "GetBundleRequest", {
+            1: 1, 2: NET_ID, 3: {1: 1, 2: DEV_ID},
+            9: {1: POP_CHALLENGE_ID, 2: POP_PROOF[:31]},
+        }, "bad_length")
+    err("err-bad-value-known-seq-u63", "GetBundleRequest.KnownSeq = 2^63 exceeds u63 bound",
+        "GetBundleRequest", {1: 1, 2: NET_ID, 3: {1: 1, 2: DEV_ID}, 4: 1 << 63}, "bad_value")
+    err("err-bad-value-known-op-count-u63", "GetBundleRequest.KnownOpCount = 2^63 exceeds u63 bound",
+        "GetBundleRequest", {1: 1, 2: NET_ID, 3: {1: 1, 2: DEV_ID}, 8: 1 << 63}, "bad_value")
+    err("err-bad-fields-pop-on-node-audience", "GetBundleRequest forbids Pop when Audience.Kind == 2 (node)",
+        "GetBundleRequest", {
+            1: 1, 2: NET_ID, 3: {1: 2, 2: NODE_ID},
+            9: {1: POP_CHALLENGE_ID, 2: POP_PROOF},
+        }, "bad_fields")
+    err("err-bad-version-challenge-req", "GetBundleChallengeRequest Version != 1",
+        "GetBundleChallengeRequest", {1: 2, 2: NET_ID, 3: DEV_ID}, "bad_version")
+    err("err-bad-length-challenge-req-network-id", "GetBundleChallengeRequest 31-byte NetworkID",
+        "GetBundleChallengeRequest", {1: 1, 2: NET_ID[:31], 3: DEV_ID}, "bad_length")
+    err("err-bad-length-challenge-req-device-id", "GetBundleChallengeRequest empty DeviceID",
+        "GetBundleChallengeRequest", {1: 1, 2: NET_ID, 3: b""}, "bad_length")
+    err("err-missing-challenge-resp-expires", "GetBundleChallengeResponse missing required ExpiresAt",
+        "GetBundleChallengeResponse", {1: 1, 2: POP_CHALLENGE_ID, 3: POP_BOX}, "missing_field")
+    err("err-bad-length-challenge-resp-id", "GetBundleChallengeResponse 15-byte ChallengeID",
+        "GetBundleChallengeResponse", {1: 1, 2: POP_CHALLENGE_ID[:15], 3: POP_BOX, 4: POP_EXPIRES_AT}, "bad_length")
+    err("err-bad-length-challenge-resp-box", "GetBundleChallengeResponse 79-byte Box (must be 80)",
+        "GetBundleChallengeResponse", {1: 1, 2: POP_CHALLENGE_ID, 3: POP_BOX[:79], 4: POP_EXPIRES_AT}, "bad_length")
+    err("err-bad-value-challenge-resp-expires-zero", "GetBundleChallengeResponse ExpiresAt = 0",
+        "GetBundleChallengeResponse", {1: 1, 2: POP_CHALLENGE_ID, 3: POP_BOX, 4: 0}, "bad_value")
+    err("err-bad-value-challenge-resp-expires-u63", "GetBundleChallengeResponse ExpiresAt = 2^63",
+        "GetBundleChallengeResponse", {1: 1, 2: POP_CHALLENGE_ID, 3: POP_BOX, 4: 1 << 63}, "bad_value")
 
     write("authority/encoding",
           "Canonical CBOR wire encodings and validation errors for authority/sync v1 endpoints.",

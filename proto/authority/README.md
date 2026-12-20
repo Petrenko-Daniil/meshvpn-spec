@@ -4,7 +4,7 @@
 >
 > **Draft addition (§10):** `SubmitTelemetry` (`POST /v1/telemetry`) is **draft** (`v0-draft`, part of proposed [ADR-0032](../../../docs/adr/0032-external-subscriptions.md)), with no reference vectors yet.
 >
-> **Draft addition (§4.4, §4.4a, §5.4.1):** `GetBundle` device Proof of Possession (`GetBundleChallenge` at `POST /v1/bundle/challenge` and `GetBundleRequest.Pop`) is **draft** (`v0-draft`, part of proposed [ADR-0036](../../../docs/adr/0036-sealed-device-view-and-pop.md)), with reference vectors pending.
+> **Draft addition (§4.4, §4.4a, §5.4.1):** `GetBundle` device Proof of Possession (`GetBundleChallenge` at `POST /v1/bundle/challenge` and `GetBundleRequest.Pop`) is **draft** (`v0-draft`, part of proposed [ADR-0036](../../../docs/adr/0036-sealed-device-view-and-pop.md)). Wire encoding vectors are in `spec/vectors/authority/encoding.json`; challenge sealing, `request_hash`, proof, and verification state-machine vectors are in `spec/vectors/devicepop/pop.json`.
 >
 > Defined by: [ADR-0031](../../../docs/adr/0031-authority-sync-v1.md), [ADR-0003](../../../docs/adr/0003-control-plane-crdt.md), [ADR-0004](../../../docs/adr/0004-secrets-and-credentials.md), [ADR-0016](../../../docs/adr/0016-canonical-cbor-rules.md), [ADR-0017](../../../docs/adr/0017-key-admission-and-signature-free-identity.md), [ADR-0020](../../../docs/adr/0020-sealed-box-format.md), [ADR-0021](../../../docs/adr/0021-aum-wire-format.md), [ADR-0027](../../../docs/adr/0027-control-plane-order-and-bundle.md), [ADR-0036](../../../docs/adr/0036-sealed-device-view-and-pop.md) (proposed), `spec/oplog/README.md`, `spec/bundle/README.md`, `docs/CONTROL_PLANE.md` §3–5, §8–9.
 > Vectors: `spec/vectors/authority/`. Implementation: `core/sync`, `core/cmd/meshctl`, `server/` (`meshd`), `client/` (`meshvpn`).
@@ -303,7 +303,7 @@ type GetBundleResponse struct {
 ```
 
 **Device PoP verification and replay protection (before conditional checks, proposed ADR-0036):**
-- For **node** and **admin** callers (Ed25519 mTLS, which already proves key possession at the TLS handshake), `Pop` MUST be omitted (`400 bad_fields` if present).
+- For **node** and **admin** callers (Ed25519 mTLS, which already proves key possession at the TLS handshake), `Pop` MUST be omitted (`400 bad_fields` if present). At wire decode, `Pop` with `Audience.Kind == 2` (node) is likewise rejected as `bad_fields`.
 - For **device** callers (`Authorization: Bearer <bundle_token>`), after verifying `bundle_token` (`401 unauthorized`), active `User` / non-revoked `Device`, `Audience == {1, token.device_id}` (`403 forbidden`), and that `Device.manual != true` with 32-byte `Device.box_key` (`403 forbidden`):
   1. `Pop` MUST be present, else `401` with `ErrorResponse{Code: "pop_required"}`.
   2. The authority atomically looks up **and deletes** `Pop.ChallengeID` from its pending challenge store (single-use consumption: a failed attempt burns the challenge and cannot be retried or replayed).
@@ -670,8 +670,8 @@ Every authority periodically (default every 10 s, plus immediately on `SubmitOp`
 
 | Suite | What it pins down |
 |---|---|
-| `authority/encoding` | Canonical CBOR bytes of every request/response record (§4, including `GetBundleChallengeRequest`/`Response` and `BundlePop` *(vectors pending, ADR-0036)*), unknown fields preserved/ignored, and deterministic decode error cases (§3) |
-| `authority/digest` | `chain_tree_digest`, `copies_hash`, `ops_digest`, `bucket_hash`, `frontier_hash` (§5.1–§5.3), `bundle_token` / `sub_token` derivations from `sub_secret[g]` (§5.4–§5.5), and `pop-challenge` / `bundle-pop` PoP derivations (§5.4.1, *vectors pending, ADR-0036*) |
+| `authority/encoding` | Canonical CBOR bytes of every request/response record (§4, including `GetBundleChallengeRequest`/`Response` and `GetBundleRequest.Pop`/`BundlePop`), unknown fields preserved/ignored, and deterministic decode error cases (§3) |
+| `authority/digest` | `chain_tree_digest`, `copies_hash`, `ops_digest`, `bucket_hash`, `frontier_hash` (§5.1–§5.3), and `bundle_token` / `sub_token` derivations from `sub_secret[g]` (§5.4–§5.5). PoP challenge sealing, `request_hash`, `proof`, and authority verification order (§5.4.1) are covered by `devicepop/pop` (`spec/vectors/devicepop/pop.json`). |
 | `authority/invite` | Device enrollment invite JSON and `meshvpn-invite:<base64url>` encoding, round-trip parsing, and deterministic validation order (§5.6) |
 
 ```sh

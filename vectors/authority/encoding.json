@@ -408,7 +408,7 @@
     },
     {
       "name": "get-bundle-req-device-conditional",
-      "comment": "GetBundleRequest conditional fetch for device audience",
+      "comment": "GetBundleRequest conditional fetch for device audience (admin mTLS omits Pop)",
       "input": {
         "record": "GetBundleRequest",
         "cbor": "a80101025820a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d6986771703a20101024d6465762d6c6170746f702d3031040b055820a5407f69a239dad7afd01ebf7e48cc3997f6cd0c752474c77f3784e2a940c4fd0658205d776e65667cd095e84981aaf190fdff03658397f4b8124906d7c32aba89c1060758200c64e20bec4c8e2e3c1b4d938dc9072acdaec50583ab8c7c141d8ae022680ef708182a"
@@ -426,6 +426,55 @@
           "known_chain_head": "5d776e65667cd095e84981aaf190fdff03658397f4b8124906d7c32aba89c106",
           "known_ops_digest": "0c64e20bec4c8e2e3c1b4d938dc9072acdaec50583ab8c7c141d8ae022680ef7",
           "known_op_count": 42
+        }
+      }
+    },
+    {
+      "name": "get-bundle-req-device-initial-pop",
+      "comment": "GetBundleRequest initial device fetch with BundlePop (ADR-0036)",
+      "input": {
+        "record": "GetBundleRequest",
+        "cbor": "a40101025820a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d6986771703a20101024d6465762d6c6170746f702d303109a20150ef95ae0477d4f9b63b7404e2deed69e4025820ff2e6758b01b607552138955aa0706a0564d6dc4c75d849ab7db23efdd8382f7"
+      },
+      "expect": {
+        "decoded": {
+          "version": 1,
+          "network_id": "a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d69867717",
+          "audience": {
+            "kind": 1,
+            "id": "6465762d6c6170746f702d3031"
+          },
+          "pop": {
+            "challenge_id": "ef95ae0477d4f9b63b7404e2deed69e4",
+            "proof": "ff2e6758b01b607552138955aa0706a0564d6dc4c75d849ab7db23efdd8382f7"
+          }
+        }
+      }
+    },
+    {
+      "name": "get-bundle-req-device-conditional-pop",
+      "comment": "GetBundleRequest conditional device fetch with BundlePop (ADR-0036)",
+      "input": {
+        "record": "GetBundleRequest",
+        "cbor": "a90101025820a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d6986771703a20101024d6465762d6c6170746f702d3031040b055820a5407f69a239dad7afd01ebf7e48cc3997f6cd0c752474c77f3784e2a940c4fd0658205d776e65667cd095e84981aaf190fdff03658397f4b8124906d7c32aba89c1060758200c64e20bec4c8e2e3c1b4d938dc9072acdaec50583ab8c7c141d8ae022680ef708182a09a20150ef95ae0477d4f9b63b7404e2deed69e4025820ff2e6758b01b607552138955aa0706a0564d6dc4c75d849ab7db23efdd8382f7"
+      },
+      "expect": {
+        "decoded": {
+          "version": 1,
+          "network_id": "a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d69867717",
+          "audience": {
+            "kind": 1,
+            "id": "6465762d6c6170746f702d3031"
+          },
+          "known_seq": 11,
+          "known_bundle_hash": "a5407f69a239dad7afd01ebf7e48cc3997f6cd0c752474c77f3784e2a940c4fd",
+          "known_chain_head": "5d776e65667cd095e84981aaf190fdff03658397f4b8124906d7c32aba89c106",
+          "known_ops_digest": "0c64e20bec4c8e2e3c1b4d938dc9072acdaec50583ab8c7c141d8ae022680ef7",
+          "known_op_count": 42,
+          "pop": {
+            "challenge_id": "ef95ae0477d4f9b63b7404e2deed69e4",
+            "proof": "ff2e6758b01b607552138955aa0706a0564d6dc4c75d849ab7db23efdd8382f7"
+          }
         }
       }
     },
@@ -477,6 +526,55 @@
           "status": 3,
           "chain_head": "5d776e65667cd095e84981aaf190fdff03658397f4b8124906d7c32aba89c106",
           "ops_digest": "0c64e20bec4c8e2e3c1b4d938dc9072acdaec50583ab8c7c141d8ae022680ef7"
+        }
+      }
+    },
+    {
+      "name": "get-bundle-challenge-req",
+      "comment": "GetBundleChallengeRequest for device PoP (ADR-0036)",
+      "input": {
+        "record": "GetBundleChallengeRequest",
+        "cbor": "a30101025820a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d69867717034d6465762d6c6170746f702d3031"
+      },
+      "expect": {
+        "decoded": {
+          "version": 1,
+          "network_id": "a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d69867717",
+          "device_id": "6465762d6c6170746f702d3031"
+        }
+      }
+    },
+    {
+      "name": "get-bundle-challenge-req-unknown",
+      "comment": "GetBundleChallengeRequest preserving unknown integer field",
+      "input": {
+        "record": "GetBundleChallengeRequest",
+        "cbor": "a40101025820a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d69867717034d6465762d6c6170746f702d3031186342cafe"
+      },
+      "expect": {
+        "decoded": {
+          "version": 1,
+          "network_id": "a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d69867717",
+          "device_id": "6465762d6c6170746f702d3031",
+          "unknown": {
+            "99": "42cafe"
+          }
+        }
+      }
+    },
+    {
+      "name": "get-bundle-challenge-resp",
+      "comment": "GetBundleChallengeResponse with 16-byte id and 80-byte sealed box (ADR-0036)",
+      "input": {
+        "record": "GetBundleChallengeResponse",
+        "cbor": "a401010250ef95ae0477d4f9b63b7404e2deed69e403585073ce36af0b32f3fa587f0f9426202504fcd54ca8bdce573be8dcc0e0fe011f7e294bcf8909bd5addf422ea7ab5f0f0ba6a6fd7e66eeb361e73324ccb41b173c688a9aa83a45dbd9aa0425f2fd7cc65b0041a6b49d23c"
+      },
+      "expect": {
+        "decoded": {
+          "version": 1,
+          "challenge_id": "ef95ae0477d4f9b63b7404e2deed69e4",
+          "box": "73ce36af0b32f3fa587f0f9426202504fcd54ca8bdce573be8dcc0e0fe011f7e294bcf8909bd5addf422ea7ab5f0f0ba6a6fd7e66eeb361e73324ccb41b173c688a9aa83a45dbd9aa0425f2fd7cc65b0",
+          "expires_at": 1800000060
         }
       }
     },
@@ -950,6 +1048,171 @@
       },
       "expect": {
         "error": "bad_order"
+      }
+    },
+    {
+      "name": "err-missing-pop-proof",
+      "comment": "BundlePop missing required Proof",
+      "input": {
+        "record": "GetBundleRequest",
+        "cbor": "a40101025820a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d6986771703a20101024d6465762d6c6170746f702d303109a10150ef95ae0477d4f9b63b7404e2deed69e4"
+      },
+      "expect": {
+        "error": "missing_field"
+      }
+    },
+    {
+      "name": "err-null-pop",
+      "comment": "GetBundleRequest optional Pop written as null",
+      "input": {
+        "record": "GetBundleRequest",
+        "cbor": "a40101025820a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d6986771703a20101024d6465762d6c6170746f702d303109f6"
+      },
+      "expect": {
+        "error": "non_canonical_record"
+      }
+    },
+    {
+      "name": "err-bad-length-pop-challenge-id",
+      "comment": "BundlePop.ChallengeID of 15 bytes",
+      "input": {
+        "record": "GetBundleRequest",
+        "cbor": "a40101025820a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d6986771703a20101024d6465762d6c6170746f702d303109a2014fef95ae0477d4f9b63b7404e2deed69025820ff2e6758b01b607552138955aa0706a0564d6dc4c75d849ab7db23efdd8382f7"
+      },
+      "expect": {
+        "error": "bad_length"
+      }
+    },
+    {
+      "name": "err-bad-length-pop-proof",
+      "comment": "BundlePop.Proof of 31 bytes",
+      "input": {
+        "record": "GetBundleRequest",
+        "cbor": "a40101025820a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d6986771703a20101024d6465762d6c6170746f702d303109a20150ef95ae0477d4f9b63b7404e2deed69e402581fff2e6758b01b607552138955aa0706a0564d6dc4c75d849ab7db23efdd8382"
+      },
+      "expect": {
+        "error": "bad_length"
+      }
+    },
+    {
+      "name": "err-bad-value-known-seq-u63",
+      "comment": "GetBundleRequest.KnownSeq = 2^63 exceeds u63 bound",
+      "input": {
+        "record": "GetBundleRequest",
+        "cbor": "a40101025820a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d6986771703a20101024d6465762d6c6170746f702d3031041b8000000000000000"
+      },
+      "expect": {
+        "error": "bad_value"
+      }
+    },
+    {
+      "name": "err-bad-value-known-op-count-u63",
+      "comment": "GetBundleRequest.KnownOpCount = 2^63 exceeds u63 bound",
+      "input": {
+        "record": "GetBundleRequest",
+        "cbor": "a40101025820a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d6986771703a20101024d6465762d6c6170746f702d3031081b8000000000000000"
+      },
+      "expect": {
+        "error": "bad_value"
+      }
+    },
+    {
+      "name": "err-bad-fields-pop-on-node-audience",
+      "comment": "GetBundleRequest forbids Pop when Audience.Kind == 2 (node)",
+      "input": {
+        "record": "GetBundleRequest",
+        "cbor": "a40101025820a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d6986771703a2010202582006ba3867edb1baad48ff43dc1a28e4463a6110976c3712da508d3bcabb1202e209a20150ef95ae0477d4f9b63b7404e2deed69e4025820ff2e6758b01b607552138955aa0706a0564d6dc4c75d849ab7db23efdd8382f7"
+      },
+      "expect": {
+        "error": "bad_fields"
+      }
+    },
+    {
+      "name": "err-bad-version-challenge-req",
+      "comment": "GetBundleChallengeRequest Version != 1",
+      "input": {
+        "record": "GetBundleChallengeRequest",
+        "cbor": "a30102025820a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d69867717034d6465762d6c6170746f702d3031"
+      },
+      "expect": {
+        "error": "bad_version"
+      }
+    },
+    {
+      "name": "err-bad-length-challenge-req-network-id",
+      "comment": "GetBundleChallengeRequest 31-byte NetworkID",
+      "input": {
+        "record": "GetBundleChallengeRequest",
+        "cbor": "a3010102581fa2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d698677034d6465762d6c6170746f702d3031"
+      },
+      "expect": {
+        "error": "bad_length"
+      }
+    },
+    {
+      "name": "err-bad-length-challenge-req-device-id",
+      "comment": "GetBundleChallengeRequest empty DeviceID",
+      "input": {
+        "record": "GetBundleChallengeRequest",
+        "cbor": "a30101025820a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d698677170340"
+      },
+      "expect": {
+        "error": "bad_length"
+      }
+    },
+    {
+      "name": "err-missing-challenge-resp-expires",
+      "comment": "GetBundleChallengeResponse missing required ExpiresAt",
+      "input": {
+        "record": "GetBundleChallengeResponse",
+        "cbor": "a301010250ef95ae0477d4f9b63b7404e2deed69e403585073ce36af0b32f3fa587f0f9426202504fcd54ca8bdce573be8dcc0e0fe011f7e294bcf8909bd5addf422ea7ab5f0f0ba6a6fd7e66eeb361e73324ccb41b173c688a9aa83a45dbd9aa0425f2fd7cc65b0"
+      },
+      "expect": {
+        "error": "missing_field"
+      }
+    },
+    {
+      "name": "err-bad-length-challenge-resp-id",
+      "comment": "GetBundleChallengeResponse 15-byte ChallengeID",
+      "input": {
+        "record": "GetBundleChallengeResponse",
+        "cbor": "a40101024fef95ae0477d4f9b63b7404e2deed6903585073ce36af0b32f3fa587f0f9426202504fcd54ca8bdce573be8dcc0e0fe011f7e294bcf8909bd5addf422ea7ab5f0f0ba6a6fd7e66eeb361e73324ccb41b173c688a9aa83a45dbd9aa0425f2fd7cc65b0041a6b49d23c"
+      },
+      "expect": {
+        "error": "bad_length"
+      }
+    },
+    {
+      "name": "err-bad-length-challenge-resp-box",
+      "comment": "GetBundleChallengeResponse 79-byte Box (must be 80)",
+      "input": {
+        "record": "GetBundleChallengeResponse",
+        "cbor": "a401010250ef95ae0477d4f9b63b7404e2deed69e403584f73ce36af0b32f3fa587f0f9426202504fcd54ca8bdce573be8dcc0e0fe011f7e294bcf8909bd5addf422ea7ab5f0f0ba6a6fd7e66eeb361e73324ccb41b173c688a9aa83a45dbd9aa0425f2fd7cc65041a6b49d23c"
+      },
+      "expect": {
+        "error": "bad_length"
+      }
+    },
+    {
+      "name": "err-bad-value-challenge-resp-expires-zero",
+      "comment": "GetBundleChallengeResponse ExpiresAt = 0",
+      "input": {
+        "record": "GetBundleChallengeResponse",
+        "cbor": "a401010250ef95ae0477d4f9b63b7404e2deed69e403585073ce36af0b32f3fa587f0f9426202504fcd54ca8bdce573be8dcc0e0fe011f7e294bcf8909bd5addf422ea7ab5f0f0ba6a6fd7e66eeb361e73324ccb41b173c688a9aa83a45dbd9aa0425f2fd7cc65b00400"
+      },
+      "expect": {
+        "error": "bad_value"
+      }
+    },
+    {
+      "name": "err-bad-value-challenge-resp-expires-u63",
+      "comment": "GetBundleChallengeResponse ExpiresAt = 2^63",
+      "input": {
+        "record": "GetBundleChallengeResponse",
+        "cbor": "a401010250ef95ae0477d4f9b63b7404e2deed69e403585073ce36af0b32f3fa587f0f9426202504fcd54ca8bdce573be8dcc0e0fe011f7e294bcf8909bd5addf422ea7ab5f0f0ba6a6fd7e66eeb361e73324ccb41b173c688a9aa83a45dbd9aa0425f2fd7cc65b0041b8000000000000000"
+      },
+      "expect": {
+        "error": "bad_value"
       }
     }
   ]
