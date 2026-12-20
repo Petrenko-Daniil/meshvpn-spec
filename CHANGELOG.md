@@ -37,10 +37,12 @@ Entry format:
     receives a reissued node bundle.
 - Defined by: `spec/extsub/README.md` §4.4, §6; `spec/bundle/README.md` §4.2.3, §5.3, §6.5.
 
-### Sealed device view (`device-view`) and `GetBundle` Proof of Possession (proposed, v0-draft, vectors pending, #8)
-- Suites: `devicepop/view`, `devicepop/pop` (new: sealed device view and PoP vectors, ADR-0036),
-  `bundle/encoding`, `bundle/verify` (regenerated: device bundles carry field 17 instead of 11);
-  `authority/encoding`, `authority/digest` (still pending).
+### Sealed device view (`device-view`) and `GetBundle` Proof of Possession (proposed, v0-draft, #8)
+- Suites: `devicepop/view`, `devicepop/pop` (new: sealed device view and PoP derivation/verification
+  vectors, ADR-0036), `bundle/encoding`, `bundle/verify` (regenerated: device bundles carry field 17
+  instead of 11), `authority/encoding` (updated: `GetBundleChallengeRequest`,
+  `GetBundleChallengeResponse`, `GetBundleRequest.Pop`/`BundlePop`, `u63` bounds on
+  `KnownSeq`/`KnownOpCount`, and `bad_fields` for `Pop` on node audience).
 - Compatibility: **breaking** (`v0-draft`):
   - `spec/bundle`: retires plaintext `NetworkBundle` field `11 View` (`bad_fields` on the wire; field
     number `11` is not reused) and replaces it with field `17 SealedView` (device audience only,
