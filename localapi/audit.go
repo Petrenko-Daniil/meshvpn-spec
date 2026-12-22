@@ -61,7 +61,7 @@ var (
 	stackRegexp     = regexp.MustCompile(`(?m)\bgoroutine \d+ \[|panic:|runtime/[a-z_]+\.go:\d+`)
 	unixPathRegexp  = regexp.MustCompile(`(?:/var/lib/meshvpn|/etc/meshvpn|/run/meshvpn|/root/|/home/[^/\s]+/)`)
 	winPathRegexp   = regexp.MustCompile(`(?i)\b[A-Z]:\\(?:ProgramData|Users|Windows)\\`)
-	ipTokenTrim     = "[](),;:\"'<>"
+	addrTrimChars   = "[](),;:\"'<>"
 	addrPortTrim    = "(),;:\"'<>"
 )
 
@@ -227,7 +227,7 @@ func containsIPAddress(msg string) bool {
 				}
 			}
 		}
-		cand := strings.Trim(tok, ipTokenTrim)
+		cand := strings.Trim(tok, addrTrimChars)
 		if cand == "" {
 			continue
 		}

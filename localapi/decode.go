@@ -593,7 +593,7 @@ func DecodeDisconnectResult(raw []byte) (DisconnectResult, error) {
 	if err != nil {
 		return DisconnectResult{}, err
 	}
-	return DisconnectResult{Accepted: cr.Accepted, Status: cr.Status}, nil
+	return DisconnectResult(cr), nil
 }
 
 // DecodeEventsResult decodes an events initial response result payload.

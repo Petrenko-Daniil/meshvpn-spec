@@ -93,7 +93,7 @@ func TestVectorsFraming(t *testing.T) {
 			if err != nil {
 				t.Fatalf("ReadFrame boundary len %d: %v", dl, err)
 			}
-			if uint32(len(got)) != dl {
+			if int64(len(got)) != int64(dl) {
 				t.Fatalf("got len %d, want %d", len(got), dl)
 			}
 			return

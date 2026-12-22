@@ -87,7 +87,7 @@ func TestReadFrameNegative(t *testing.T) {
 	t.Run("bad_utf8", func(t *testing.T) {
 		bad := []byte{0xff, 0xfe, 0xfd}
 		var hdr [4]byte
-		binary.BigEndian.PutUint32(hdr[:], uint32(len(bad)))
+		binary.BigEndian.PutUint32(hdr[:], 3)
 		_, err := ReadFrame(io.MultiReader(bytes.NewReader(hdr[:]), bytes.NewReader(bad)), DefaultMaxRequestBytes)
 		requireCode(t, err, ErrInvalidRequest)
 	})
