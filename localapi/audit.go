@@ -7,6 +7,7 @@ import (
 	"net/netip"
 	"regexp"
 	"strings"
+	"unicode"
 )
 
 // forbiddenAgentKeys enumerates field names that must never appear anywhere in
@@ -57,53 +58,65 @@ var forbiddenAgentKeys = map[string]struct{}{
 }
 
 var (
-	urlSchemeRegexp = regexp.MustCompile(`(?i)\b(?:https?|socks5h?|wss?|meshvpn-invite|vless|vmess|trojan|hysteria2|hy2|awg|wg|ss):`)
+	urlSchemeRegexp = regexp.MustCompile(`(?i)(?:\b(?:https?|socks5h?|wss?|meshvpn-invite|vless|vmess|trojan|hysteria2|hy2|awg|wg|ss):|[a-z][a-z0-9+.-]*://)`)
 	stackRegexp     = regexp.MustCompile(`(?m)\bgoroutine \d+ \[|panic:|runtime/[a-z_]+\.go:\d+`)
 	unixPathRegexp  = regexp.MustCompile(`(?:/var/lib/meshvpn|/etc/meshvpn|/run/meshvpn|/root/|/home/[^/\s]+/)`)
 	winPathRegexp   = regexp.MustCompile(`(?i)\b[A-Z]:\\(?:ProgramData|Users|Windows)\\`)
-	addrTrimChars   = "[](),;:\"'<>"
-	addrPortTrim    = "(),;:\"'<>"
+	ipv4Regexp      = regexp.MustCompile(`\d{1,3}(?:\.\d{1,3}){3}`)
+	// labelRegexp matches a leading "name:" whose name cannot be an IPv6 group.
+	labelRegexp = regexp.MustCompile(`^[^:]*[^0-9a-fA-F:][^:]*:`)
 )
 
 // AuditAgentMessage checks ADR-0039 §10 redaction rules on an agent -> app
 // JSON message:
+//   - the message is at most MaxAgentFrameBytes;
 //   - no forbidden secret or infrastructure key names anywhere in the JSON tree;
-//   - no control chars, oversized text (> 512 bytes), URLs, invite URIs,
-//     share-link schemes, IPv4/IPv6 addresses, privileged filesystem paths, or
-//     stack traces in free-text fields (error.message, status.last_error,
-//     status.warning, and event warning/error message).
+//   - no URLs, invite URIs, share-link schemes, IPv4/IPv6 addresses, privileged
+//     filesystem paths, or stack traces in any string value or field name. The
+//     only exception is a well-formed top-level "id", which the client chose;
+//   - no control chars or oversized text (> 512 bytes) in free-text fields
+//     (error.message, status.last_error, status.warning, and event
+//     warning/error message).
 //
 // This check is separate from DecodeResponse/DecodeEvent, which ignore unknown
 // optional fields per ADR-0039 §5.
 func AuditAgentMessage(raw []byte) error {
+	if len(raw) > MaxAgentFrameBytes {
+		return newPayloadTooLargeError(MaxAgentFrameBytes, "agent frame exceeds 64 KiB cap")
+	}
 	obj, err := parseStrictObject(raw)
 	if err != nil {
 		return err
 	}
-	if err := auditObjectKeys(obj, ""); err != nil {
+	if err := auditObject(obj, ""); err != nil {
 		return err
 	}
 	return auditFreeTextFields(obj)
 }
 
-func auditObjectKeys(obj map[string]json.RawMessage, prefix string) error {
+func auditObject(obj map[string]json.RawMessage, prefix string) error {
 	for k, v := range obj {
-		lk := strings.ToLower(k)
-		if _, bad := forbiddenAgentKeys[lk]; bad {
-			path := k
-			if prefix != "" {
-				path = prefix + "." + k
-			}
+		// The key is checked first so that error paths never repeat a leak.
+		if err := auditContent(joinPath(prefix, "<field name>"), k); err != nil {
+			return err
+		}
+		path := joinPath(prefix, k)
+		if _, bad := forbiddenAgentKeys[strings.ToLower(k)]; bad {
 			return fmt.Errorf("forbidden field %q in agent->app message", path)
 		}
-		if err := auditValueKeys(v, joinPath(prefix, k)); err != nil {
+		if path == "id" {
+			if id, ok := parseStrictString(v); ok && IsValidID(id) {
+				continue
+			}
+		}
+		if err := auditValue(v, path); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func auditValueKeys(raw json.RawMessage, prefix string) error {
+func auditValue(raw json.RawMessage, path string) error {
 	trimmed := bytes.TrimSpace(raw)
 	if len(trimmed) == 0 {
 		return nil
@@ -114,21 +127,23 @@ func auditValueKeys(raw json.RawMessage, prefix string) error {
 		if err != nil {
 			return err
 		}
-		return auditObjectKeys(sub, prefix)
+		return auditObject(sub, path)
 	case '[':
-		dec := json.NewDecoder(bytes.NewReader(trimmed))
-		if _, err := dec.Token(); err != nil {
+		var elems []json.RawMessage
+		if err := json.Unmarshal(trimmed, &elems); err != nil {
 			return err
 		}
-		for dec.More() {
-			var elem json.RawMessage
-			if err := dec.Decode(&elem); err != nil {
-				return err
-			}
-			if err := auditValueKeys(elem, prefix+"[]"); err != nil {
+		for _, elem := range elems {
+			if err := auditValue(elem, path+"[]"); err != nil {
 				return err
 			}
 		}
+	case '"':
+		s, ok := parseStrictString(trimmed)
+		if !ok {
+			return fmt.Errorf("%s: invalid string", path)
+		}
+		return auditContent(path, s)
 	}
 	return nil
 }
@@ -197,47 +212,52 @@ func auditFreeText(field, msg string) error {
 	if err := validateSanitizedMessage(msg); err != nil {
 		return fmt.Errorf("%s: %w", field, err)
 	}
-	if urlSchemeRegexp.MatchString(msg) {
+	return auditContent(field, msg)
+}
+
+// auditContent rejects infrastructure and diagnostic data in any string.
+func auditContent(field, s string) error {
+	if urlSchemeRegexp.MatchString(s) {
 		return fmt.Errorf("%s: contains URL or share/invite scheme", field)
 	}
-	if stackRegexp.MatchString(msg) {
+	if stackRegexp.MatchString(s) {
 		return fmt.Errorf("%s: contains stack trace", field)
 	}
-	if unixPathRegexp.MatchString(msg) || winPathRegexp.MatchString(msg) {
+	if unixPathRegexp.MatchString(s) || winPathRegexp.MatchString(s) {
 		return fmt.Errorf("%s: contains privileged filesystem path", field)
 	}
-	if containsIPAddress(msg) {
+	if containsIPAddress(s) {
 		return fmt.Errorf("%s: contains IP address", field)
 	}
 	return nil
 }
 
-func containsIPAddress(msg string) bool {
-	for _, tok := range strings.Fields(msg) {
-		apCand := strings.Trim(tok, addrPortTrim)
-		if apCand != "" {
-			if ap, err := netip.ParseAddrPort(apCand); err == nil {
-				if ap.Addr().Is4() || ap.Addr().Is6() {
-					return true
-				}
-			}
-			if pfx, err := netip.ParsePrefix(apCand); err == nil {
-				if pfx.Addr().Is4() || pfx.Addr().Is6() {
-					return true
-				}
-			}
+func containsIPAddress(s string) bool {
+	// IPv4 is matched anywhere, also when glued to other text.
+	for _, cand := range ipv4Regexp.FindAllString(s, -1) {
+		if _, err := netip.ParseAddr(cand); err == nil {
+			return true
 		}
-		cand := strings.Trim(tok, addrTrimChars)
-		if cand == "" {
+	}
+	// IPv6: brackets, "/", "@" and "=" separate an address from its port,
+	// prefix length or label.
+	for _, tok := range strings.FieldsFunc(s, isAddressSeparator) {
+		tok = strings.TrimRight(tok, ".")
+		if strings.Count(tok, ":") < 2 || !strings.ContainsAny(tok, "0123456789abcdefABCDEF") {
 			continue
 		}
-		if addr, err := netip.ParseAddr(cand); err == nil {
-			if addr.Is4() || addr.Is6() {
+		unlabeled := labelRegexp.ReplaceAllString(tok, "")
+		for _, cand := range []string{tok, strings.TrimSuffix(tok, ":"), unlabeled, strings.TrimSuffix(unlabeled, ":")} {
+			if _, err := netip.ParseAddr(cand); err == nil {
 				return true
 			}
 		}
 	}
 	return false
+}
+
+func isAddressSeparator(r rune) bool {
+	return unicode.IsSpace(r) || unicode.IsControl(r) || strings.ContainsRune("[](){}<>,;=|/@\\\"'`", r)
 }
 
 func joinPath(prefix, key string) string {

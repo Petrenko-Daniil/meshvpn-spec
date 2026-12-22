@@ -94,7 +94,7 @@ Additive evolution within `v = 1`:
 | `status` | `{}` | `StatusReport` (optional `api_min`, `api_max`) |
 | `connect` | `{}` | `{ "accepted": bool, "status": StatusReport }` |
 | `disconnect` | `{}` | `{ "accepted": bool, "status": StatusReport }` |
-| `events` | `{ "types"?: [event_type, ...] }` | `{ "subscribed": bool, "status": StatusReport }` |
+| `events` | `{ "types"?: [event_type, ...] }` (one or more if present) | `{ "subscribed": bool, "status": StatusReport }` |
 | `import` | `{ "kind": "invite"\|"bundle", "payload": string, "replace"?: bool }` | `{ "kind", "result": "enrolled"\|"updated"\|"not_modified", "bundle_seq": uint64, "bundle_soft_expiry_at"?: string }` |
 
 Per ADR-0039 §12 (D3), `replace: true` remains valid in the wire schema and is rejected by the
@@ -128,10 +128,14 @@ Separately from client decoding (which ignores unknown optional fields per ADR-0
   `pseudo_secret`, `sub_secret`, `cred_n`, `bundle_token`, `sub_token`, `network_id`, `device_id`,
   `authority_url`, server IPs/ports/hostnames/SNIs, Reality keys/short IDs, XHTTP paths, raw
   bundles/views, PSKs, UUIDs, etc.).
-- Rejects sensitive content in free-text fields (`error.message`, `status.last_error`,
-  `status.warning`, event `warning`/`error` `message`): control characters, lengths `> 512` bytes,
-  URLs (`http://`, `https://`, etc.), `meshvpn-invite:` URIs, share-link schemes, IPv4/IPv6
-  addresses, privileged filesystem paths, and Go stack traces.
+- Rejects sensitive content in **every string value and field name**, known or unknown: URLs
+  (any `scheme://`), `meshvpn-invite:` URIs, share-link schemes, IPv4/IPv6 addresses (alone or
+  inside other text), privileged filesystem paths, and Go stack traces. This includes identifier
+  fields such as `server`, `exit`, `path_id` and `transport`, so identifiers must not be built from
+  addresses. The only exception is a well-formed top-level `id`: the client chose it.
+- Rejects control characters and lengths `> 512` bytes in free-text fields (`error.message`,
+  `status.last_error`, `status.warning`, event `warning`/`error` `message`).
+- Rejects input longer than `MaxAgentFrameBytes` (`payload_too_large`) before parsing it.
 
 ## 7. Open ambiguities noted from ADR-0039
 
@@ -148,7 +152,7 @@ choice made for strict decoding/validation and leaves them open for project-lead
    `StatusReport.path_state`, `path_changed.reason`, or event `warning`/`error` `code`; left as
    strings here.
 5. **`api_min` / `api_max` pairing:** optional individually or required all-or-none.
-6. **`events.types` edge cases:** empty array `[]` and duplicate entries.
+6. **`events.types` edge cases:** duplicate entries.
 7. **`events` `seq` vs `dropped` and "terminal" events:** whether `seq` skips dropped events and
    which events are terminal.
 8. **Forward-compatible unknown `event` type names** within `v = 1`.

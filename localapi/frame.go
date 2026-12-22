@@ -54,6 +54,9 @@ func WriteFrame(w io.Writer, body []byte, maxBytes uint32) error {
 	if err != nil {
 		return err
 	}
-	_, err = w.Write(frame)
+	n, err := w.Write(frame)
+	if err == nil && n < len(frame) {
+		return io.ErrShortWrite
+	}
 	return err
 }

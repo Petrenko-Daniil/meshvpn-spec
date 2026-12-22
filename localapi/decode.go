@@ -108,6 +108,9 @@ func DecodeRequest(raw []byte) (Request, error) {
 			if err != nil {
 				return Request{}, newCodeError(ErrInvalidRequest, "events.types must be an array of strings")
 			}
+			if len(types) == 0 {
+				return Request{}, newCodeError(ErrInvalidRequest, "events.types must not be empty")
+			}
 			for _, et := range types {
 				if !IsValidEventType(et) {
 					return Request{}, newCodeError(ErrInvalidRequest, fmt.Sprintf("unknown event type %q", et))

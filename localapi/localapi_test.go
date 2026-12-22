@@ -217,3 +217,71 @@ func TestAuditAgentMessageDetectsSecrets(t *testing.T) {
 		}
 	}
 }
+
+func TestAuditAgentMessageScansEveryString(t *testing.T) {
+	event := func(data string) string {
+		return `{"v":1,"id":"sub-1","event":"path_changed","seq":1,"ts":"2026-12-22T12:00:00.5Z","dropped":0,"data":` + data + `}`
+	}
+	bad := []string{
+		"198.51.100.10", "198.51.100.10:443", "server=198.51.100.10", "n1/reality@198.51.100.10",
+		"192.0.2.0/24", "2001:db8::1", "[2001:db8::1]:443", "2001:db8::", "::1", "addr:2001:db8::1",
+		"dial 2001:db8::1: refused", "https://a.example.invalid", "tcp://a.example.invalid",
+		"vless:x@a.example.invalid", "/etc/meshvpn/paths.json",
+	}
+	for _, v := range bad {
+		for _, raw := range []string{
+			event(`{"server":"` + v + `"}`),
+			event(`{"path_id":"` + v + `"}`),
+			event(`{"future":{"list":["` + v + `"]}}`),
+			event(`{"` + v + `":1}`),
+		} {
+			if err := AuditAgentMessage([]byte(raw)); err == nil {
+				t.Errorf("AuditAgentMessage passed: %s", raw)
+			}
+		}
+	}
+
+	good := []string{
+		"", "n1", "n1/reality", "n1/hy2@chain-1", "reality.sni1.addr0", "vless-reality", "1.2.3",
+		"2026-12-22T12:00:00Z", "2026-12-22T12:00:00.123456789Z", "at 12:00:00", "status: ok",
+		"00000000-0000-4000-8000-000000000001", "localapi::decode",
+	}
+	for _, v := range good {
+		if err := AuditAgentMessage([]byte(event(`{"server":"` + v + `"}`))); err != nil {
+			t.Errorf("AuditAgentMessage(%q): %v", v, err)
+		}
+	}
+
+	// The correlation id is chosen by the client and echoed back to it.
+	if err := AuditAgentMessage([]byte(`{"v":1,"id":"192.0.2.1","ok":true,"result":{}}`)); err != nil {
+		t.Errorf("echoed id: %v", err)
+	}
+	if err := AuditAgentMessage([]byte(`{"v":1,"id":"r1","ok":true,"result":{"id":"192.0.2.1"}}`)); err == nil {
+		t.Error("nested id with address passed")
+	}
+}
+
+func TestAuditAgentMessageSizeCap(t *testing.T) {
+	raw := []byte(`{"v":1,"id":"r1","ok":true,"result":{}}`)
+	raw = append(raw, bytes.Repeat([]byte(" "), MaxAgentFrameBytes-len(raw))...)
+	if err := AuditAgentMessage(raw); err != nil {
+		t.Fatalf("at cap: %v", err)
+	}
+	requireCode(t, AuditAgentMessage(append(raw, ' ')), ErrPayloadTooLarge)
+}
+
+func TestDecodeRequestRejectsEmptyEventTypes(t *testing.T) {
+	_, err := DecodeRequest([]byte(`{"v":1,"id":"r1","cmd":"events","params":{"types":[]}}`))
+	requireCode(t, err, ErrInvalidRequest)
+}
+
+type shortWriter struct{}
+
+func (shortWriter) Write(p []byte) (int, error) { return len(p) - 1, nil }
+
+func TestWriteFrameShortWrite(t *testing.T) {
+	err := WriteFrame(shortWriter{}, []byte(`{}`), DefaultMaxRequestBytes)
+	if !errors.Is(err, io.ErrShortWrite) {
+		t.Fatalf("got %v, want io.ErrShortWrite", err)
+	}
+}

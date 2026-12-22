@@ -19,6 +19,15 @@ Entry format:
 
 ## Unreleased (v0-draft)
 
+### Local agent IPC: stricter redaction audit and request checks (#26)
+- Suites: `localapi/requests`, `localapi/secrets` (new negative cases in the following separate
+  commit).
+- Compatibility: **breaking** for `events` with `"types": []`, now `invalid_request` (ADR-0039 §7.5
+  requires one or more types). `AuditAgentMessage` now rejects URLs, addresses, privileged paths and
+  stack traces in every string value and field name, and input over the 64 KiB agent frame cap.
+  `WriteFrame` returns `io.ErrShortWrite` on a silent short write. The wire encoding is unchanged.
+- Defined by: `docs/adr/0039-local-agent-api.md` §7.5 and §10, `spec/localapi/README.md`.
+
 ### Local agent IPC API contract (`spec/localapi`, v0-draft, #26)
 - Suites: `localapi/framing`, `localapi/requests`, `localapi/responses`, `localapi/events`,
   `localapi/secrets` (added in the following separate commit).
