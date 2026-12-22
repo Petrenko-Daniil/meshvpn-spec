@@ -1,0 +1,489 @@
+{
+  "suite": "localapi/requests",
+  "version": 1,
+  "spec": "docs/adr/0039-local-agent-api.md \u00a75\u2013\u00a78",
+  "generator": "spec/vectors/localapi/gen_reference.py",
+  "description": "Strict request decoding for all v1 commands, version negotiation, unknown-field/duplicate-key/bad-UTF-8 rejection, and import size limits.",
+  "cases": [
+    {
+      "name": "status_empty_params",
+      "input": {
+        "raw_json": "{\"v\":1,\"id\":\"req-1\",\"cmd\":\"status\",\"params\":{}}"
+      },
+      "expect": {
+        "ok": true,
+        "v": 1,
+        "id": "req-1",
+        "cmd": "status"
+      }
+    },
+    {
+      "name": "status_omitted_params",
+      "input": {
+        "raw_json": "{\"v\":1,\"id\":\"req_2.a\",\"cmd\":\"status\"}"
+      },
+      "expect": {
+        "ok": true,
+        "v": 1,
+        "id": "req_2.a",
+        "cmd": "status"
+      }
+    },
+    {
+      "name": "connect_valid",
+      "input": {
+        "raw_json": "{\"v\":1,\"id\":\"req-3\",\"cmd\":\"connect\",\"params\":{}}"
+      },
+      "expect": {
+        "ok": true,
+        "v": 1,
+        "id": "req-3",
+        "cmd": "connect"
+      }
+    },
+    {
+      "name": "disconnect_valid",
+      "input": {
+        "raw_json": "{\"v\":1,\"id\":\"req-4\",\"cmd\":\"disconnect\",\"params\":{}}"
+      },
+      "expect": {
+        "ok": true,
+        "v": 1,
+        "id": "req-4",
+        "cmd": "disconnect"
+      }
+    },
+    {
+      "name": "events_all",
+      "input": {
+        "raw_json": "{\"v\":1,\"id\":\"sub-1\",\"cmd\":\"events\",\"params\":{}}"
+      },
+      "expect": {
+        "ok": true,
+        "v": 1,
+        "id": "sub-1",
+        "cmd": "events"
+      }
+    },
+    {
+      "name": "events_filtered",
+      "input": {
+        "raw_json": "{\"v\":1,\"id\":\"sub-2\",\"cmd\":\"events\",\"params\":{\"types\":[\"status_changed\",\"path_changed\",\"heartbeat\"]}}"
+      },
+      "expect": {
+        "ok": true,
+        "v": 1,
+        "id": "sub-2",
+        "cmd": "events"
+      }
+    },
+    {
+      "name": "import_invite_uri",
+      "input": {
+        "raw_json": "{\"v\":1,\"id\":\"imp-1\",\"cmd\":\"import\",\"params\":{\"kind\":\"invite\",\"payload\":\"meshvpn-invite:ZmFrZS1pbnZpdGUtMDAwMQ\"}}"
+      },
+      "expect": {
+        "ok": true,
+        "v": 1,
+        "id": "imp-1",
+        "cmd": "import",
+        "replace": false
+      }
+    },
+    {
+      "name": "import_invite_json",
+      "input": {
+        "raw_json": "{\"v\":1,\"id\":\"imp-2\",\"cmd\":\"import\",\"params\":{\"kind\":\"invite\",\"payload\":\"{\\\"v\\\":1,\\\"token\\\":\\\"fake-invite-token-0001\\\",\\\"note\\\":\\\"doc-only\\\"}\"}}"
+      },
+      "expect": {
+        "ok": true,
+        "v": 1,
+        "id": "imp-2",
+        "cmd": "import",
+        "replace": false
+      }
+    },
+    {
+      "name": "import_invite_replace_true_schema_valid",
+      "comment": "Per ADR-0039 \u00a712 D3, replace=true stays in the wire schema; the agent handler rejects it with unauthorized.",
+      "input": {
+        "raw_json": "{\"v\":1,\"id\":\"imp-3\",\"cmd\":\"import\",\"params\":{\"kind\":\"invite\",\"payload\":\"meshvpn-invite:ZmFrZS1pbnZpdGUtMDAwMQ\",\"replace\":true}}"
+      },
+      "expect": {
+        "ok": true,
+        "v": 1,
+        "id": "imp-3",
+        "cmd": "import",
+        "replace": true
+      }
+    },
+    {
+      "name": "import_bundle_valid",
+      "input": {
+        "raw_json": "{\"v\":1,\"id\":\"imp-4\",\"cmd\":\"import\",\"params\":{\"kind\":\"bundle\",\"payload\":\"bWVzaHZwbi1mYWtlLWNib3ItYnVuZGxlLTAwMDE=\"}}"
+      },
+      "expect": {
+        "ok": true,
+        "v": 1,
+        "id": "imp-4",
+        "cmd": "import",
+        "replace": false,
+        "decoded_bundle_len": 29
+      }
+    },
+    {
+      "name": "id_max_len_64",
+      "input": {
+        "raw_json": "{\"v\":1,\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"cmd\":\"status\"}"
+      },
+      "expect": {
+        "ok": true,
+        "v": 1,
+        "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "cmd": "status"
+      }
+    },
+    {
+      "name": "invite_payload_exact_64k",
+      "input": {
+        "synth": "invite_max"
+      },
+      "expect": {
+        "ok": true,
+        "v": 1,
+        "id": "imp-max",
+        "cmd": "import",
+        "replace": false
+      }
+    },
+    {
+      "name": "version_missing",
+      "input": {
+        "raw_json": "{\"id\":\"r1\",\"cmd\":\"status\"}"
+      },
+      "expect": {
+        "error": "unsupported_version",
+        "details": {
+          "min_v": 1,
+          "max_v": 1
+        }
+      }
+    },
+    {
+      "name": "version_zero",
+      "input": {
+        "raw_json": "{\"v\":0,\"id\":\"r1\",\"cmd\":\"status\"}"
+      },
+      "expect": {
+        "error": "unsupported_version",
+        "details": {
+          "min_v": 1,
+          "max_v": 1
+        }
+      }
+    },
+    {
+      "name": "version_negative",
+      "input": {
+        "raw_json": "{\"v\":-1,\"id\":\"r1\",\"cmd\":\"status\"}"
+      },
+      "expect": {
+        "error": "unsupported_version",
+        "details": {
+          "min_v": 1,
+          "max_v": 1
+        }
+      }
+    },
+    {
+      "name": "version_two",
+      "input": {
+        "raw_json": "{\"v\":2,\"id\":\"r1\",\"cmd\":\"status\"}"
+      },
+      "expect": {
+        "error": "unsupported_version",
+        "details": {
+          "min_v": 1,
+          "max_v": 1
+        }
+      }
+    },
+    {
+      "name": "version_float",
+      "input": {
+        "raw_json": "{\"v\":1.0,\"id\":\"r1\",\"cmd\":\"status\"}"
+      },
+      "expect": {
+        "error": "unsupported_version",
+        "details": {
+          "min_v": 1,
+          "max_v": 1
+        }
+      }
+    },
+    {
+      "name": "version_string",
+      "input": {
+        "raw_json": "{\"v\":\"1\",\"id\":\"r1\",\"cmd\":\"status\"}"
+      },
+      "expect": {
+        "error": "unsupported_version",
+        "details": {
+          "min_v": 1,
+          "max_v": 1
+        }
+      }
+    },
+    {
+      "name": "version_bool",
+      "input": {
+        "raw_json": "{\"v\":true,\"id\":\"r1\",\"cmd\":\"status\"}"
+      },
+      "expect": {
+        "error": "unsupported_version",
+        "details": {
+          "min_v": 1,
+          "max_v": 1
+        }
+      }
+    },
+    {
+      "name": "version_null",
+      "input": {
+        "raw_json": "{\"v\":null,\"id\":\"r1\",\"cmd\":\"status\"}"
+      },
+      "expect": {
+        "error": "unsupported_version",
+        "details": {
+          "min_v": 1,
+          "max_v": 1
+        }
+      }
+    },
+    {
+      "name": "unknown_command",
+      "input": {
+        "raw_json": "{\"v\":1,\"id\":\"r1\",\"cmd\":\"shell\"}"
+      },
+      "expect": {
+        "error": "unknown_command"
+      }
+    },
+    {
+      "name": "id_empty",
+      "input": {
+        "raw_json": "{\"v\":1,\"id\":\"\",\"cmd\":\"status\"}"
+      },
+      "expect": {
+        "error": "invalid_request"
+      }
+    },
+    {
+      "name": "id_too_long_65",
+      "input": {
+        "raw_json": "{\"v\":1,\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"cmd\":\"status\"}"
+      },
+      "expect": {
+        "error": "invalid_request"
+      }
+    },
+    {
+      "name": "id_invalid_char",
+      "input": {
+        "raw_json": "{\"v\":1,\"id\":\"req/1\",\"cmd\":\"status\"}"
+      },
+      "expect": {
+        "error": "invalid_request"
+      }
+    },
+    {
+      "name": "unknown_envelope_field",
+      "input": {
+        "raw_json": "{\"v\":1,\"id\":\"r1\",\"cmd\":\"status\",\"extra\":true}"
+      },
+      "expect": {
+        "error": "invalid_request"
+      }
+    },
+    {
+      "name": "unknown_param_field_connect",
+      "input": {
+        "raw_json": "{\"v\":1,\"id\":\"r1\",\"cmd\":\"connect\",\"params\":{\"dns\":\"192.0.2.1\"}}"
+      },
+      "expect": {
+        "error": "invalid_request"
+      }
+    },
+    {
+      "name": "unknown_param_field_import",
+      "input": {
+        "raw_json": "{\"v\":1,\"id\":\"r1\",\"cmd\":\"import\",\"params\":{\"kind\":\"invite\",\"payload\":\"meshvpn-invite:ZmFrZS1pbnZpdGUtMDAwMQ\",\"path\":\"/etc/passwd\"}}"
+      },
+      "expect": {
+        "error": "invalid_request"
+      }
+    },
+    {
+      "name": "wrong_key_case",
+      "input": {
+        "raw_json": "{\"v\":1,\"id\":\"r1\",\"Cmd\":\"status\"}"
+      },
+      "expect": {
+        "error": "invalid_request"
+      }
+    },
+    {
+      "name": "duplicate_key",
+      "input": {
+        "raw_json": "{\"v\":1,\"id\":\"r1\",\"cmd\":\"status\",\"cmd\":\"connect\"}"
+      },
+      "expect": {
+        "error": "invalid_request"
+      }
+    },
+    {
+      "name": "params_null",
+      "input": {
+        "raw_json": "{\"v\":1,\"id\":\"r1\",\"cmd\":\"status\",\"params\":null}"
+      },
+      "expect": {
+        "error": "invalid_request"
+      }
+    },
+    {
+      "name": "non_object_array",
+      "input": {
+        "raw_json": "[\"status\"]"
+      },
+      "expect": {
+        "error": "invalid_request"
+      }
+    },
+    {
+      "name": "non_object_string",
+      "input": {
+        "raw_json": "\"status\""
+      },
+      "expect": {
+        "error": "invalid_request"
+      }
+    },
+    {
+      "name": "trailing_garbage",
+      "input": {
+        "raw_json": "{\"v\":1,\"id\":\"r1\",\"cmd\":\"status\"}{}"
+      },
+      "expect": {
+        "error": "invalid_request"
+      }
+    },
+    {
+      "name": "bad_utf8_in_json",
+      "input": {
+        "raw_hex": "7b2276223a312c226964223a227231222c22636d64223a22737461747573222c2278223a22ff227d"
+      },
+      "expect": {
+        "error": "invalid_request"
+      }
+    },
+    {
+      "name": "events_unknown_event_type",
+      "input": {
+        "raw_json": "{\"v\":1,\"id\":\"r1\",\"cmd\":\"events\",\"params\":{\"types\":[\"unknown_ev\"]}}"
+      },
+      "expect": {
+        "error": "invalid_request"
+      }
+    },
+    {
+      "name": "import_bad_kind",
+      "input": {
+        "raw_json": "{\"v\":1,\"id\":\"r1\",\"cmd\":\"import\",\"params\":{\"kind\":\"file\",\"payload\":\"x\"}}"
+      },
+      "expect": {
+        "error": "invalid_request"
+      }
+    },
+    {
+      "name": "import_empty_payload",
+      "input": {
+        "raw_json": "{\"v\":1,\"id\":\"r1\",\"cmd\":\"import\",\"params\":{\"kind\":\"invite\",\"payload\":\"\"}}"
+      },
+      "expect": {
+        "error": "invalid_request"
+      }
+    },
+    {
+      "name": "import_replace_non_bool",
+      "input": {
+        "raw_json": "{\"v\":1,\"id\":\"r1\",\"cmd\":\"import\",\"params\":{\"kind\":\"invite\",\"payload\":\"meshvpn-invite:ZmFrZS1pbnZpdGUtMDAwMQ\",\"replace\":\"yes\"}}"
+      },
+      "expect": {
+        "error": "invalid_request"
+      }
+    },
+    {
+      "name": "import_bundle_bad_base64",
+      "input": {
+        "raw_json": "{\"v\":1,\"id\":\"r1\",\"cmd\":\"import\",\"params\":{\"kind\":\"bundle\",\"payload\":\"not!b64\"}}"
+      },
+      "expect": {
+        "error": "invalid_request"
+      }
+    },
+    {
+      "name": "import_bundle_unpadded_base64",
+      "input": {
+        "raw_json": "{\"v\":1,\"id\":\"r1\",\"cmd\":\"import\",\"params\":{\"kind\":\"bundle\",\"payload\":\"bWVzaHZwbi1mYWtlLWNib3ItYnVuZGxlLTAwMDE\"}}"
+      },
+      "expect": {
+        "error": "invalid_request"
+      }
+    },
+    {
+      "name": "import_bundle_whitespace_base64",
+      "input": {
+        "raw_json": "{\"v\":1,\"id\":\"r1\",\"cmd\":\"import\",\"params\":{\"kind\":\"bundle\",\"payload\":\"ZmFr\\nZQ==\"}}"
+      },
+      "expect": {
+        "error": "invalid_request"
+      }
+    },
+    {
+      "name": "status_frame_over_128k",
+      "input": {
+        "synth": "status_oversized_frame"
+      },
+      "expect": {
+        "error": "payload_too_large",
+        "details": {
+          "max_bytes": 131072
+        }
+      }
+    },
+    {
+      "name": "invite_payload_over_64k",
+      "input": {
+        "synth": "invite_oversized"
+      },
+      "expect": {
+        "error": "payload_too_large",
+        "details": {
+          "max_bytes": 65536
+        }
+      }
+    },
+    {
+      "name": "bundle_decoded_over_8m",
+      "input": {
+        "synth": "bundle_decoded_oversized"
+      },
+      "expect": {
+        "error": "payload_too_large",
+        "details": {
+          "max_bytes": 8388608
+        }
+      }
+    }
+  ]
+}

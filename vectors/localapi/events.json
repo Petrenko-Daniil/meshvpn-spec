@@ -1,0 +1,172 @@
+{
+  "suite": "localapi/events",
+  "version": 1,
+  "spec": "docs/adr/0039-local-agent-api.md \u00a77.1, \u00a77.5",
+  "generator": "spec/vectors/localapi/gen_reference.py",
+  "description": "Event frames for all 6 v1 event types, backpressure dropped counter, unknown-field tolerance, and negative cases.",
+  "cases": [
+    {
+      "name": "status_changed",
+      "input": {
+        "raw_json": "{\"v\":1,\"id\":\"sub-1\",\"event\":\"status_changed\",\"seq\":1,\"ts\":\"2026-12-22T12:00:00Z\",\"dropped\":0,\"data\":{\"state\":\"connected\",\"mode\":\"tun\",\"pid\":1234,\"running\":true,\"started_at\":\"2026-12-22T12:00:00Z\",\"updated_at\":\"2026-12-22T12:01:00Z\",\"uptime_seconds\":60,\"path_id\":\"p1\",\"server\":\"entry-a\",\"exit\":\"exit-b\",\"transport\":\"vless-reality\",\"path_state\":\"healthy\",\"last_error\":\"\",\"bundle_seq\":42}}"
+      },
+      "expect": {
+        "ok": true,
+        "v": 1,
+        "id": "sub-1",
+        "event": "status_changed",
+        "seq": 1,
+        "ts": "2026-12-22T12:00:00Z",
+        "dropped": 0
+      }
+    },
+    {
+      "name": "path_changed",
+      "input": {
+        "raw_json": "{\"v\":1,\"id\":\"sub-1\",\"event\":\"path_changed\",\"seq\":2,\"ts\":\"2026-12-22T12:00:05.500Z\",\"dropped\":0,\"data\":{\"path_id\":\"p2\",\"server\":\"entry-b\",\"exit\":\"exit-c\",\"transport\":\"awg\",\"path_state\":\"healthy\",\"reason\":\"primary_switch\"}}"
+      },
+      "expect": {
+        "ok": true,
+        "v": 1,
+        "id": "sub-1",
+        "event": "path_changed",
+        "seq": 2,
+        "ts": "2026-12-22T12:00:05.500Z",
+        "dropped": 0
+      }
+    },
+    {
+      "name": "bundle_updated",
+      "input": {
+        "raw_json": "{\"v\":1,\"id\":\"sub-1\",\"event\":\"bundle_updated\",\"seq\":3,\"ts\":\"2026-12-22T12:00:10Z\",\"dropped\":0,\"data\":{\"bundle_seq\":43,\"bundle_soft_expired\":false,\"bundle_soft_expiry_at\":\"2027-01-15T00:00:00Z\"}}"
+      },
+      "expect": {
+        "ok": true,
+        "v": 1,
+        "id": "sub-1",
+        "event": "bundle_updated",
+        "seq": 3,
+        "ts": "2026-12-22T12:00:10Z",
+        "dropped": 0
+      }
+    },
+    {
+      "name": "warning_with_dropped",
+      "input": {
+        "raw_json": "{\"v\":1,\"id\":\"sub-1\",\"event\":\"warning\",\"seq\":10,\"ts\":\"2026-12-22T12:00:20Z\",\"dropped\":4,\"data\":{\"code\":\"bundle_soft_expiry\",\"message\":\"active bundle is past soft expiry\"}}"
+      },
+      "expect": {
+        "ok": true,
+        "v": 1,
+        "id": "sub-1",
+        "event": "warning",
+        "seq": 10,
+        "ts": "2026-12-22T12:00:20Z",
+        "dropped": 4
+      }
+    },
+    {
+      "name": "error_event",
+      "input": {
+        "raw_json": "{\"v\":1,\"id\":\"sub-1\",\"event\":\"error\",\"seq\":11,\"ts\":\"2026-12-22T12:00:25Z\",\"dropped\":0,\"data\":{\"code\":\"timeout\",\"message\":\"control transition timed out\"}}"
+      },
+      "expect": {
+        "ok": true,
+        "v": 1,
+        "id": "sub-1",
+        "event": "error",
+        "seq": 11,
+        "ts": "2026-12-22T12:00:25Z",
+        "dropped": 0
+      }
+    },
+    {
+      "name": "heartbeat_ignores_unknown_optional_fields",
+      "input": {
+        "raw_json": "{\"v\":1,\"id\":\"sub-1\",\"event\":\"heartbeat\",\"seq\":12,\"ts\":\"2026-12-22T12:00:30Z\",\"dropped\":0,\"future\":true,\"data\":{\"future_data\":1}}"
+      },
+      "expect": {
+        "ok": true,
+        "v": 1,
+        "id": "sub-1",
+        "event": "heartbeat",
+        "seq": 12,
+        "ts": "2026-12-22T12:00:30Z",
+        "dropped": 0,
+        "ignored_unknown": true
+      }
+    },
+    {
+      "name": "neg_seq_zero",
+      "input": {
+        "raw_json": "{\"v\":1,\"id\":\"sub-1\",\"event\":\"heartbeat\",\"seq\":0,\"ts\":\"2026-12-22T12:00:30Z\",\"dropped\":0,\"data\":{}}"
+      },
+      "expect": {
+        "error": "invalid_request"
+      }
+    },
+    {
+      "name": "neg_missing_dropped",
+      "input": {
+        "raw_json": "{\"v\":1,\"id\":\"sub-1\",\"event\":\"heartbeat\",\"seq\":1,\"ts\":\"2026-12-22T12:00:30Z\",\"data\":{}}"
+      },
+      "expect": {
+        "error": "invalid_request"
+      }
+    },
+    {
+      "name": "neg_dropped_negative",
+      "input": {
+        "raw_json": "{\"v\":1,\"id\":\"sub-1\",\"event\":\"heartbeat\",\"seq\":1,\"ts\":\"2026-12-22T12:00:30Z\",\"dropped\":-1,\"data\":{}}"
+      },
+      "expect": {
+        "error": "invalid_request"
+      }
+    },
+    {
+      "name": "neg_non_utc_timestamp",
+      "input": {
+        "raw_json": "{\"v\":1,\"id\":\"sub-1\",\"event\":\"heartbeat\",\"seq\":1,\"ts\":\"2026-12-22T15:00:30+03:00\",\"dropped\":0,\"data\":{}}"
+      },
+      "expect": {
+        "error": "invalid_request"
+      }
+    },
+    {
+      "name": "neg_unknown_event_type",
+      "input": {
+        "raw_json": "{\"v\":1,\"id\":\"sub-1\",\"event\":\"secret_dump\",\"seq\":1,\"ts\":\"2026-12-22T12:00:30Z\",\"dropped\":0,\"data\":{}}"
+      },
+      "expect": {
+        "error": "invalid_request"
+      }
+    },
+    {
+      "name": "neg_bad_utf8",
+      "input": {
+        "raw_hex": "7b2276223a312c226964223a227375622d31222c226576656e74223a22686561727462656174222c22736571223a312c227473223a22323032362d31322d32325431323a30303a33305a222c2264726f70706564223a302c2264617461223a7b2278223a2280227d7d"
+      },
+      "expect": {
+        "error": "invalid_request"
+      }
+    },
+    {
+      "name": "neg_event_message_control_char",
+      "input": {
+        "raw_json": "{\"v\":1,\"id\":\"sub-1\",\"event\":\"warning\",\"seq\":1,\"ts\":\"2026-12-22T12:00:30Z\",\"dropped\":0,\"data\":{\"code\":\"warn\",\"message\":\"bad\\u0007bell\"}}"
+      },
+      "expect": {
+        "error": "invalid_request"
+      }
+    },
+    {
+      "name": "neg_event_message_too_long",
+      "input": {
+        "raw_json": "{\"v\":1,\"id\":\"sub-1\",\"event\":\"error\",\"seq\":1,\"ts\":\"2026-12-22T12:00:30Z\",\"dropped\":0,\"data\":{\"code\":\"err\",\"message\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\"}}"
+      },
+      "expect": {
+        "error": "invalid_request"
+      }
+    }
+  ]
+}

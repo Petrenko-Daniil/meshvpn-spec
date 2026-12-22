@@ -1,0 +1,155 @@
+{
+  "suite": "localapi/framing",
+  "version": 1,
+  "spec": "docs/adr/0039-local-agent-api.md \u00a73.2",
+  "generator": "spec/vectors/localapi/gen_reference.py",
+  "description": "Length-prefixed UTF-8 framing, exact size boundaries, truncation, and oversized-header rejection before body allocation.",
+  "cases": [
+    {
+      "name": "valid_request_frame",
+      "comment": "Valid 4-byte big-endian length prefix with UTF-8 JSON request.",
+      "input": {
+        "direction": "request",
+        "frame_hex": "0000002f7b2276223a312c226964223a227265712d31222c22636d64223a22737461747573222c22706172616d73223a7b7d7d"
+      },
+      "expect": {
+        "ok": true,
+        "body_utf8": "{\"v\":1,\"id\":\"req-1\",\"cmd\":\"status\",\"params\":{}}"
+      }
+    },
+    {
+      "name": "valid_agent_frame",
+      "comment": "Valid 4-byte big-endian length prefix for agent response frame.",
+      "input": {
+        "direction": "agent",
+        "frame_hex": "0000002a7b2276223a312c226964223a227265712d31222c226f6b223a747275652c22726573756c74223a7b7d7d"
+      },
+      "expect": {
+        "ok": true,
+        "body_utf8": "{\"v\":1,\"id\":\"req-1\",\"ok\":true,\"result\":{}}"
+      }
+    },
+    {
+      "name": "boundary_default_request_exact",
+      "comment": "Request frame exactly at 128 KiB (131072 bytes) is allowed by framing.",
+      "input": {
+        "direction": "request",
+        "declared_len": 131072,
+        "header_only": true
+      },
+      "expect": {
+        "ok": true,
+        "accepted": true
+      }
+    },
+    {
+      "name": "boundary_bundle_request_exact",
+      "comment": "Bundle request frame exactly at 12 MiB (12582912 bytes) is allowed by framing.",
+      "input": {
+        "direction": "bundle_request",
+        "declared_len": 12582912,
+        "header_only": true
+      },
+      "expect": {
+        "ok": true,
+        "accepted": true
+      }
+    },
+    {
+      "name": "boundary_agent_exact",
+      "comment": "Agent frame exactly at 64 KiB (65536 bytes) is allowed by framing.",
+      "input": {
+        "direction": "agent",
+        "declared_len": 65536,
+        "header_only": true
+      },
+      "expect": {
+        "ok": true,
+        "accepted": true
+      }
+    },
+    {
+      "name": "zero_length_frame",
+      "comment": "Zero-length frame is a protocol error.",
+      "input": {
+        "direction": "request",
+        "frame_hex": "00000000"
+      },
+      "expect": {
+        "error": "invalid_request"
+      }
+    },
+    {
+      "name": "truncated_header",
+      "comment": "Fewer than 4 bytes before EOF.",
+      "input": {
+        "direction": "request",
+        "frame_hex": "000001"
+      },
+      "expect": {
+        "error": "invalid_request"
+      }
+    },
+    {
+      "name": "truncated_body",
+      "comment": "Declared length exceeds available bytes before EOF.",
+      "input": {
+        "direction": "request",
+        "frame_hex": "0000000a7b7d"
+      },
+      "expect": {
+        "error": "invalid_request"
+      }
+    },
+    {
+      "name": "oversized_default_request",
+      "comment": "Request frame declaring 128 KiB + 1 must be rejected before allocating body.",
+      "input": {
+        "direction": "request",
+        "declared_len": 131073,
+        "header_only": true
+      },
+      "expect": {
+        "error": "payload_too_large",
+        "max_bytes": 131072
+      }
+    },
+    {
+      "name": "oversized_bundle_request",
+      "comment": "Request frame declaring 12 MiB + 1 must be rejected before allocating body.",
+      "input": {
+        "direction": "bundle_request",
+        "declared_len": 12582913,
+        "header_only": true
+      },
+      "expect": {
+        "error": "payload_too_large",
+        "max_bytes": 12582912
+      }
+    },
+    {
+      "name": "oversized_agent_frame",
+      "comment": "Agent response/event frame declaring 64 KiB + 1 must be rejected before allocating body.",
+      "input": {
+        "direction": "agent",
+        "declared_len": 65537,
+        "header_only": true
+      },
+      "expect": {
+        "error": "payload_too_large",
+        "max_bytes": 65536
+      }
+    },
+    {
+      "name": "invalid_utf8_body",
+      "comment": "Frame body containing invalid UTF-8 bytes must be rejected.",
+      "input": {
+        "direction": "request",
+        "frame_hex": "00000003fffefd"
+      },
+      "expect": {
+        "error": "invalid_request"
+      }
+    }
+  ]
+}

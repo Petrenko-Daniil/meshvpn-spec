@@ -1,0 +1,383 @@
+{
+  "suite": "localapi/responses",
+  "version": 1,
+  "spec": "docs/adr/0039-local-agent-api.md \u00a75, \u00a77, \u00a78",
+  "generator": "spec/vectors/localapi/gen_reference.py",
+  "description": "Response envelopes for all 5 commands and all 14 error codes, unknown-field tolerance, and negative decoding cases.",
+  "cases": [
+    {
+      "name": "status_ok_with_versions",
+      "input": {
+        "raw_json": "{\"v\":1,\"id\":\"req-1\",\"ok\":true,\"result\":{\"state\":\"connected\",\"mode\":\"tun\",\"pid\":1234,\"running\":true,\"started_at\":\"2026-12-22T12:00:00Z\",\"updated_at\":\"2026-12-22T12:01:00Z\",\"uptime_seconds\":60,\"path_id\":\"p1\",\"server\":\"entry-a\",\"exit\":\"exit-b\",\"transport\":\"vless-reality\",\"path_state\":\"healthy\",\"last_error\":\"\",\"bundle_seq\":42,\"api_min\":1,\"api_max\":1}}"
+      },
+      "expect": {
+        "ok": true,
+        "v": 1,
+        "id": "req-1",
+        "resp_ok": true,
+        "api_min": 1,
+        "api_max": 1
+      }
+    },
+    {
+      "name": "status_ok_stopped_omitted_zero_ts",
+      "input": {
+        "raw_json": "{\"v\":1,\"id\":\"req-2\",\"ok\":true,\"result\":{\"state\":\"stopped\",\"running\":false,\"uptime_seconds\":0,\"server\":\"\",\"transport\":\"\",\"last_error\":\"\"}}"
+      },
+      "expect": {
+        "ok": true,
+        "v": 1,
+        "id": "req-2",
+        "resp_ok": true
+      }
+    },
+    {
+      "name": "connect_ok",
+      "input": {
+        "raw_json": "{\"v\":1,\"id\":\"req-3\",\"ok\":true,\"result\":{\"accepted\":true,\"status\":{\"state\":\"starting\",\"mode\":\"tun\",\"pid\":1234,\"running\":true,\"started_at\":\"2026-12-22T12:00:00Z\",\"updated_at\":\"2026-12-22T12:01:00Z\",\"uptime_seconds\":60,\"path_id\":\"p1\",\"server\":\"entry-a\",\"exit\":\"exit-b\",\"transport\":\"vless-reality\",\"path_state\":\"healthy\",\"last_error\":\"\",\"bundle_seq\":42}}}"
+      },
+      "expect": {
+        "ok": true,
+        "v": 1,
+        "id": "req-3",
+        "resp_ok": true
+      }
+    },
+    {
+      "name": "disconnect_ok",
+      "input": {
+        "raw_json": "{\"v\":1,\"id\":\"req-4\",\"ok\":true,\"result\":{\"accepted\":true,\"status\":{\"state\":\"stopping\",\"mode\":\"tun\",\"pid\":1234,\"running\":true,\"started_at\":\"2026-12-22T12:00:00Z\",\"updated_at\":\"2026-12-22T12:01:00Z\",\"uptime_seconds\":60,\"path_id\":\"p1\",\"server\":\"entry-a\",\"exit\":\"exit-b\",\"transport\":\"vless-reality\",\"path_state\":\"healthy\",\"last_error\":\"\",\"bundle_seq\":42}}}"
+      },
+      "expect": {
+        "ok": true,
+        "v": 1,
+        "id": "req-4",
+        "resp_ok": true
+      }
+    },
+    {
+      "name": "events_subscribed_ok",
+      "input": {
+        "raw_json": "{\"v\":1,\"id\":\"sub-1\",\"ok\":true,\"result\":{\"subscribed\":true,\"status\":{\"state\":\"connected\",\"mode\":\"tun\",\"pid\":1234,\"running\":true,\"started_at\":\"2026-12-22T12:00:00Z\",\"updated_at\":\"2026-12-22T12:01:00Z\",\"uptime_seconds\":60,\"path_id\":\"p1\",\"server\":\"entry-a\",\"exit\":\"exit-b\",\"transport\":\"vless-reality\",\"path_state\":\"healthy\",\"last_error\":\"\",\"bundle_seq\":42}}}"
+      },
+      "expect": {
+        "ok": true,
+        "v": 1,
+        "id": "sub-1",
+        "resp_ok": true
+      }
+    },
+    {
+      "name": "import_updated_ok",
+      "input": {
+        "raw_json": "{\"v\":1,\"id\":\"imp-1\",\"ok\":true,\"result\":{\"kind\":\"bundle\",\"result\":\"updated\",\"bundle_seq\":43,\"bundle_soft_expiry_at\":\"2027-01-15T00:00:00Z\"}}"
+      },
+      "expect": {
+        "ok": true,
+        "v": 1,
+        "id": "imp-1",
+        "resp_ok": true
+      }
+    },
+    {
+      "name": "success_ignores_unknown_optional_fields",
+      "comment": "ADR-0039 \u00a75: clients must ignore unknown optional fields in v=1 responses.",
+      "input": {
+        "raw_json": "{\"v\":1,\"id\":\"req-5\",\"ok\":true,\"future_envelope_field\":\"ignored\",\"result\":{\"state\":\"connected\",\"mode\":\"tun\",\"pid\":1234,\"running\":true,\"started_at\":\"2026-12-22T12:00:00Z\",\"updated_at\":\"2026-12-22T12:01:00Z\",\"uptime_seconds\":60,\"path_id\":\"p1\",\"server\":\"entry-a\",\"exit\":\"exit-b\",\"transport\":\"vless-reality\",\"path_state\":\"healthy\",\"last_error\":\"\",\"bundle_seq\":42,\"future_result_field\":123}}"
+      },
+      "expect": {
+        "ok": true,
+        "v": 1,
+        "id": "req-5",
+        "resp_ok": true,
+        "ignored_unknown": true
+      }
+    },
+    {
+      "name": "error_invalid_request",
+      "input": {
+        "raw_json": "{\"v\":1,\"id\":\"err-1\",\"ok\":false,\"error\":{\"code\":\"invalid_request\",\"message\":\"error: invalid_request\",\"retryable\":false}}"
+      },
+      "expect": {
+        "ok": true,
+        "v": 1,
+        "id": "err-1",
+        "resp_ok": false,
+        "code": "invalid_request",
+        "retryable": false
+      }
+    },
+    {
+      "name": "error_unknown_command",
+      "input": {
+        "raw_json": "{\"v\":1,\"id\":\"err-1\",\"ok\":false,\"error\":{\"code\":\"unknown_command\",\"message\":\"error: unknown_command\",\"retryable\":false}}"
+      },
+      "expect": {
+        "ok": true,
+        "v": 1,
+        "id": "err-1",
+        "resp_ok": false,
+        "code": "unknown_command",
+        "retryable": false
+      }
+    },
+    {
+      "name": "error_unsupported_version",
+      "input": {
+        "raw_json": "{\"v\":1,\"id\":\"err-1\",\"ok\":false,\"error\":{\"code\":\"unsupported_version\",\"message\":\"error: unsupported_version\",\"retryable\":false,\"details\":{\"min_v\":1,\"max_v\":1}}}"
+      },
+      "expect": {
+        "ok": true,
+        "v": 1,
+        "id": "err-1",
+        "resp_ok": false,
+        "code": "unsupported_version",
+        "retryable": false
+      }
+    },
+    {
+      "name": "error_unauthorized",
+      "input": {
+        "raw_json": "{\"v\":1,\"id\":\"err-1\",\"ok\":false,\"error\":{\"code\":\"unauthorized\",\"message\":\"error: unauthorized\",\"retryable\":false}}"
+      },
+      "expect": {
+        "ok": true,
+        "v": 1,
+        "id": "err-1",
+        "resp_ok": false,
+        "code": "unauthorized",
+        "retryable": false
+      }
+    },
+    {
+      "name": "error_payload_too_large",
+      "input": {
+        "raw_json": "{\"v\":1,\"id\":\"err-1\",\"ok\":false,\"error\":{\"code\":\"payload_too_large\",\"message\":\"error: payload_too_large\",\"retryable\":false,\"details\":{\"max_bytes\":131072}}}"
+      },
+      "expect": {
+        "ok": true,
+        "v": 1,
+        "id": "err-1",
+        "resp_ok": false,
+        "code": "payload_too_large",
+        "retryable": false
+      }
+    },
+    {
+      "name": "error_rate_limited",
+      "input": {
+        "raw_json": "{\"v\":1,\"id\":\"err-1\",\"ok\":false,\"error\":{\"code\":\"rate_limited\",\"message\":\"error: rate_limited\",\"retryable\":true}}"
+      },
+      "expect": {
+        "ok": true,
+        "v": 1,
+        "id": "err-1",
+        "resp_ok": false,
+        "code": "rate_limited",
+        "retryable": true
+      }
+    },
+    {
+      "name": "error_busy",
+      "input": {
+        "raw_json": "{\"v\":1,\"id\":\"err-1\",\"ok\":false,\"error\":{\"code\":\"busy\",\"message\":\"error: busy\",\"retryable\":true}}"
+      },
+      "expect": {
+        "ok": true,
+        "v": 1,
+        "id": "err-1",
+        "resp_ok": false,
+        "code": "busy",
+        "retryable": true
+      }
+    },
+    {
+      "name": "error_not_enrolled",
+      "input": {
+        "raw_json": "{\"v\":1,\"id\":\"err-1\",\"ok\":false,\"error\":{\"code\":\"not_enrolled\",\"message\":\"error: not_enrolled\",\"retryable\":false}}"
+      },
+      "expect": {
+        "ok": true,
+        "v": 1,
+        "id": "err-1",
+        "resp_ok": false,
+        "code": "not_enrolled",
+        "retryable": false
+      }
+    },
+    {
+      "name": "error_already_enrolled",
+      "input": {
+        "raw_json": "{\"v\":1,\"id\":\"err-1\",\"ok\":false,\"error\":{\"code\":\"already_enrolled\",\"message\":\"error: already_enrolled\",\"retryable\":false}}"
+      },
+      "expect": {
+        "ok": true,
+        "v": 1,
+        "id": "err-1",
+        "resp_ok": false,
+        "code": "already_enrolled",
+        "retryable": false
+      }
+    },
+    {
+      "name": "error_invalid_input",
+      "input": {
+        "raw_json": "{\"v\":1,\"id\":\"err-1\",\"ok\":false,\"error\":{\"code\":\"invalid_input\",\"message\":\"error: invalid_input\",\"retryable\":false}}"
+      },
+      "expect": {
+        "ok": true,
+        "v": 1,
+        "id": "err-1",
+        "resp_ok": false,
+        "code": "invalid_input",
+        "retryable": false
+      }
+    },
+    {
+      "name": "error_stale_bundle",
+      "input": {
+        "raw_json": "{\"v\":1,\"id\":\"err-1\",\"ok\":false,\"error\":{\"code\":\"stale_bundle\",\"message\":\"error: stale_bundle\",\"retryable\":false}}"
+      },
+      "expect": {
+        "ok": true,
+        "v": 1,
+        "id": "err-1",
+        "resp_ok": false,
+        "code": "stale_bundle",
+        "retryable": false
+      }
+    },
+    {
+      "name": "error_unsupported",
+      "input": {
+        "raw_json": "{\"v\":1,\"id\":\"err-1\",\"ok\":false,\"error\":{\"code\":\"unsupported\",\"message\":\"error: unsupported\",\"retryable\":false}}"
+      },
+      "expect": {
+        "ok": true,
+        "v": 1,
+        "id": "err-1",
+        "resp_ok": false,
+        "code": "unsupported",
+        "retryable": false
+      }
+    },
+    {
+      "name": "error_timeout",
+      "input": {
+        "raw_json": "{\"v\":1,\"id\":\"err-1\",\"ok\":false,\"error\":{\"code\":\"timeout\",\"message\":\"error: timeout\",\"retryable\":true}}"
+      },
+      "expect": {
+        "ok": true,
+        "v": 1,
+        "id": "err-1",
+        "resp_ok": false,
+        "code": "timeout",
+        "retryable": true
+      }
+    },
+    {
+      "name": "error_internal_error",
+      "input": {
+        "raw_json": "{\"v\":1,\"id\":\"err-1\",\"ok\":false,\"error\":{\"code\":\"internal_error\",\"message\":\"error: internal_error\",\"retryable\":true}}"
+      },
+      "expect": {
+        "ok": true,
+        "v": 1,
+        "id": "err-1",
+        "resp_ok": false,
+        "code": "internal_error",
+        "retryable": true
+      }
+    },
+    {
+      "name": "neg_missing_version",
+      "input": {
+        "raw_json": "{\"id\":\"r1\",\"ok\":true,\"result\":{}}"
+      },
+      "expect": {
+        "error": "unsupported_version"
+      }
+    },
+    {
+      "name": "neg_unsupported_version",
+      "input": {
+        "raw_json": "{\"v\":2,\"id\":\"r1\",\"ok\":true,\"result\":{}}"
+      },
+      "expect": {
+        "error": "unsupported_version"
+      }
+    },
+    {
+      "name": "neg_both_result_and_error",
+      "input": {
+        "raw_json": "{\"v\":1,\"id\":\"r1\",\"ok\":true,\"result\":{},\"error\":{\"code\":\"busy\",\"message\":\"busy\",\"retryable\":true}}"
+      },
+      "expect": {
+        "error": "invalid_request"
+      }
+    },
+    {
+      "name": "neg_neither_result_nor_error",
+      "input": {
+        "raw_json": "{\"v\":1,\"id\":\"r1\",\"ok\":true}"
+      },
+      "expect": {
+        "error": "invalid_request"
+      }
+    },
+    {
+      "name": "neg_unknown_error_code",
+      "input": {
+        "raw_json": "{\"v\":1,\"id\":\"r1\",\"ok\":false,\"error\":{\"code\":\"made_up\",\"message\":\"nope\",\"retryable\":false}}"
+      },
+      "expect": {
+        "error": "invalid_request"
+      }
+    },
+    {
+      "name": "neg_error_message_too_long",
+      "input": {
+        "raw_json": "{\"v\":1,\"id\":\"r1\",\"ok\":false,\"error\":{\"code\":\"internal_error\",\"message\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\"retryable\":true}}"
+      },
+      "expect": {
+        "error": "invalid_request"
+      }
+    },
+    {
+      "name": "neg_error_message_control_char",
+      "input": {
+        "raw_json": "{\"v\":1,\"id\":\"r1\",\"ok\":false,\"error\":{\"code\":\"internal_error\",\"message\":\"line1\\nline2\",\"retryable\":true}}"
+      },
+      "expect": {
+        "error": "invalid_request"
+      }
+    },
+    {
+      "name": "neg_bad_utf8",
+      "input": {
+        "raw_hex": "7b2276223a312c226964223a227231222c226f6b223a747275652c22726573756c74223a7b2278223a22fe227d7d"
+      },
+      "expect": {
+        "error": "invalid_request"
+      }
+    },
+    {
+      "name": "neg_duplicate_key",
+      "input": {
+        "raw_json": "{\"v\":1,\"id\":\"r1\",\"ok\":true,\"ok\":false,\"result\":{}}"
+      },
+      "expect": {
+        "error": "invalid_request"
+      }
+    },
+    {
+      "name": "neg_trailing_garbage",
+      "input": {
+        "raw_json": "{\"v\":1,\"id\":\"r1\",\"ok\":true,\"result\":{}}garbage"
+      },
+      "expect": {
+        "error": "invalid_request"
+      }
+    }
+  ]
+}

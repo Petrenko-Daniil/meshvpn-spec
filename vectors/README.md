@@ -110,5 +110,12 @@ python3 -I spec/vectors/telemetry/gen_reference.py          # rewrite spec/vecto
 python3 -I spec/vectors/telemetry/gen_reference.py --check  # exit 1 if any file differs
 ```
 
+For the local agent IPC API contract (ADR-0039, `spec/localapi/README.md`, v0-draft):
+
+```sh
+python3 -I spec/vectors/localapi/gen_reference.py          # rewrite spec/vectors/localapi/*.json
+python3 -I spec/vectors/localapi/gen_reference.py --check  # exit 1 if any file differs
+```
+
 The generators are deterministic (fixed fake inputs, no randomness, no clock), so
 `--check` must always pass on a clean tree.
