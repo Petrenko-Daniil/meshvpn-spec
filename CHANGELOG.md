@@ -19,6 +19,18 @@ Entry format:
 
 ## Unreleased (v0-draft)
 
+### Local agent IPC API contract (`spec/localapi`, v0-draft, #26)
+- Suites: `localapi/framing`, `localapi/requests`, `localapi/responses`, `localapi/events`,
+  `localapi/secrets` (added in the following separate commit).
+- Compatibility: **additive** (new local IPC contract; no existing wire format or vector changed).
+  Defines the length-prefixed UTF-8 JSON framing (`128 KiB` default request cap, `12 MiB`
+  bundle-import request cap, `64 KiB` agent frame cap), protocol version `"v": 1`, envelopes,
+  the five v1 commands (`status`, `connect`, `disconnect`, `events`, `import`), the 14 error codes,
+  strict request decoding (rejecting unknown fields, duplicate keys, non-exact key casing, bad
+  UTF-8, non-integer numbers), forward-compatible client decoding (ignoring unknown optional fields
+  in responses and events), and `AuditAgentMessage` enforcing ADR-0039 §10 redaction rules.
+- Defined by: `docs/adr/0039-local-agent-api.md` (accepted, issue #26), `spec/localapi/README.md`.
+
 ### Node bundles no longer carry `AwgLease` ops
 - Suites: none (no vector or encoding change).
 - Compatibility: **issuer behaviour**; previously valid bundles stay valid. A node must not rely on
