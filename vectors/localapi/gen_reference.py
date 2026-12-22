@@ -407,6 +407,12 @@ def build_requests():
             "expect": {"error": "invalid_request"},
         },
         {
+            "name": "events_empty_types",
+            "comment": "ADR-0039 §7.5: a types filter, when present, lists one or more event types.",
+            "input": {"raw_json": compact({"v": 1, "id": "r1", "cmd": "events", "params": {"types": []}})},
+            "expect": {"error": "invalid_request"},
+        },
+        {
             "name": "import_bad_kind",
             "input": {"raw_json": compact({"v": 1, "id": "r1", "cmd": "import", "params": {"kind": "file", "payload": "x"}})},
             "expect": {"error": "invalid_request"},
@@ -1118,6 +1124,42 @@ def build_secrets():
             "expect": {"error": "secret_leaked", "reason": "ip_address"},
         },
     ]
+    def path_event(**data):
+        base = {"path_id": "n1/reality", "server": "n1", "transport": "vless-reality", "path_state": "healthy"}
+        base.update(data)
+        return compact({
+            "v": 1,
+            "id": "sub-1",
+            "event": "path_changed",
+            "seq": 1,
+            "ts": "2026-12-22T12:00:00.123Z",
+            "dropped": 0,
+            "data": base,
+        })
+
+    def status_resp(**overrides):
+        return compact({"v": 1, "id": "r1", "ok": True, "result": status_obj(**overrides)})
+
+    cases.append({
+        "name": "clean_identifiers_and_timestamps",
+        "comment": "Path identifiers, versions and timestamps are not addresses or URLs.",
+        "input": {"raw_json": path_event(path_id="n1/hy2@chain-1.addr0", exit="n2", build="1.2.3")},
+        "expect": {"ok": True},
+    })
+    for name, raw, reason in [
+        ("leak_path_changed_server_ipv4", path_event(server="198.51.100.10"), "ip_address"),
+        ("leak_path_changed_exit_ipv6", path_event(exit="2001:db8::"), "ip_address"),
+        ("leak_path_changed_path_id_labeled_ipv4", path_event(path_id="n1/reality@198.51.100.10"), "ip_address"),
+        ("leak_status_transport_ipv6_loopback", status_resp(transport="::1"), "ip_address"),
+        ("leak_unknown_field_url", status_resp(future_field="https://authority.example.invalid"), "url"),
+        ("leak_unknown_nested_field_ipv4", status_resp(future={"list": ["peer=203.0.113.5"]}), "ip_address"),
+        ("leak_field_name_ipv4", status_resp(future={"203.0.113.5": 1}), "ip_address"),
+    ]:
+        cases.append({
+            "name": name,
+            "input": {"raw_json": raw},
+            "expect": {"error": "secret_leaked", "reason": reason},
+        })
     return {
         "suite": "localapi/secrets",
         "version": 1,

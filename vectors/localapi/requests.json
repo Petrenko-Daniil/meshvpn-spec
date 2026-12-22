@@ -396,6 +396,16 @@
       }
     },
     {
+      "name": "events_empty_types",
+      "comment": "ADR-0039 \u00a77.5: a types filter, when present, lists one or more event types.",
+      "input": {
+        "raw_json": "{\"v\":1,\"id\":\"r1\",\"cmd\":\"events\",\"params\":{\"types\":[]}}"
+      },
+      "expect": {
+        "error": "invalid_request"
+      }
+    },
+    {
       "name": "import_bad_kind",
       "input": {
         "raw_json": "{\"v\":1,\"id\":\"r1\",\"cmd\":\"import\",\"params\":{\"kind\":\"file\",\"payload\":\"x\"}}"
