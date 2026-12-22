@@ -695,6 +695,54 @@ def run_invite(case):
         return {"error": e.code}
 
 
+def run_sync_limits(case):
+    inp = case["input"]
+    kind = inp["kind"]
+    try:
+        if kind == "sync_ops_limits":
+            target = inp["target"]
+            if target not in ("request", "cursor"):
+                raise ValueError(target)
+            if (inp["aum_ids_count"] > 256
+                    or inp["op_ids_count"] > 1024
+                    or inp["ranges_count"] > 256):
+                raise Err("payload_too_large")
+            skip = bytes.fromhex(inp["range_skip_hash"])
+            if target == "cursor" and len(skip) not in (0, 32):
+                raise Err("bad_length")
+            return {"ok": True}
+        if kind == "sync_cursor_progress":
+            phase = inp["phase"]
+            cur = bytes.fromhex(inp["cursor"])
+            nxt = bytes.fromhex(inp["next_cursor"])
+            items = inp["items_count"]
+            missing = inp["missing_count"]
+            if nxt:
+                if nxt == cur:
+                    raise Err("bad_value")
+                if phase in ("summary", "chain", "buckets", "hashes", "ranges"):
+                    if items == 0:
+                        raise Err("bad_value")
+                elif phase in ("aums", "ops"):
+                    if items == 0 and missing == 0:
+                        raise Err("bad_value")
+                else:
+                    raise ValueError(phase)
+            return {"ok": True}
+        if kind == "bucket_prefix":
+            qp = bytes.fromhex(inp["query_prefix"])
+            bp = bytes.fromhex(inp["bucket_prefix"])
+            if len(qp) < 4:
+                if len(bp) != len(qp) + 1 or bp[:len(qp)] != qp:
+                    raise Err("bad_value")
+            elif bp != qp:
+                raise Err("bad_value")
+            return {"ok": True}
+        raise AssertionError(kind)
+    except Err as e:
+        return {"error": e.code}
+
+
 def main():
     if sys.argv[1:]:
         sys.exit("usage: read_reference.py")
@@ -703,8 +751,9 @@ def main():
         "authority/encoding": run_encoding,
         "authority/digest": run_digest,
         "authority/invite": run_invite,
+        "authority/sync_limits": run_sync_limits,
     }
-    for fn in ("encoding.json", "digest.json", "invite.json"):
+    for fn in ("encoding.json", "digest.json", "invite.json", "sync_limits.json"):
         with open(os.path.join(HERE, fn), encoding="utf-8") as f:
             suite = json.load(f)
         fn_run = runners[suite["suite"]]

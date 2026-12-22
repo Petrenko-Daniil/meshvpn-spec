@@ -1,0 +1,414 @@
+{
+  "suite": "authority/sync_limits",
+  "version": 1,
+  "spec": "spec/proto/authority/README.md; ADR-0016, ADR-0031",
+  "generator": "spec/vectors/authority/gen_reference.py",
+  "description": "Negative conformance vectors for SyncOps request/cursor list limits, RangeSkipHash length, sync cursor-progress rules, and SyncDigest bucket-prefix extension checks (spec/proto/authority/README.md §4.2–§4.3).",
+  "cases": [
+    {
+      "name": "sync-ops-request-aum-ids-over-limit",
+      "comment": "SyncOps request exceeds aum-ids cap (256)",
+      "input": {
+        "kind": "sync_ops_limits",
+        "target": "request",
+        "aum_ids_count": 257,
+        "op_ids_count": 0,
+        "ranges_count": 0,
+        "range_skip_hash": ""
+      },
+      "expect": {
+        "error": "payload_too_large"
+      }
+    },
+    {
+      "name": "sync-ops-request-op-ids-over-limit",
+      "comment": "SyncOps request exceeds op-ids cap (1024)",
+      "input": {
+        "kind": "sync_ops_limits",
+        "target": "request",
+        "aum_ids_count": 0,
+        "op_ids_count": 1025,
+        "ranges_count": 0,
+        "range_skip_hash": ""
+      },
+      "expect": {
+        "error": "payload_too_large"
+      }
+    },
+    {
+      "name": "sync-ops-request-ranges-over-limit",
+      "comment": "SyncOps request exceeds ranges cap (256)",
+      "input": {
+        "kind": "sync_ops_limits",
+        "target": "request",
+        "aum_ids_count": 0,
+        "op_ids_count": 0,
+        "ranges_count": 257,
+        "range_skip_hash": ""
+      },
+      "expect": {
+        "error": "payload_too_large"
+      }
+    },
+    {
+      "name": "sync-ops-cursor-aum-ids-over-limit",
+      "comment": "SyncOps cursor exceeds aum-ids cap (256)",
+      "input": {
+        "kind": "sync_ops_limits",
+        "target": "cursor",
+        "aum_ids_count": 257,
+        "op_ids_count": 0,
+        "ranges_count": 0,
+        "range_skip_hash": ""
+      },
+      "expect": {
+        "error": "payload_too_large"
+      }
+    },
+    {
+      "name": "sync-ops-cursor-op-ids-over-limit",
+      "comment": "SyncOps cursor exceeds op-ids cap (1024)",
+      "input": {
+        "kind": "sync_ops_limits",
+        "target": "cursor",
+        "aum_ids_count": 0,
+        "op_ids_count": 1025,
+        "ranges_count": 0,
+        "range_skip_hash": ""
+      },
+      "expect": {
+        "error": "payload_too_large"
+      }
+    },
+    {
+      "name": "sync-ops-cursor-ranges-over-limit",
+      "comment": "SyncOps cursor exceeds ranges cap (256)",
+      "input": {
+        "kind": "sync_ops_limits",
+        "target": "cursor",
+        "aum_ids_count": 0,
+        "op_ids_count": 0,
+        "ranges_count": 257,
+        "range_skip_hash": ""
+      },
+      "expect": {
+        "error": "payload_too_large"
+      }
+    },
+    {
+      "name": "sync-ops-cursor-range-skip-hash-31b",
+      "comment": "decoded SyncOps cursor RangeSkipHash length 31 (must be 0 or 32)",
+      "input": {
+        "kind": "sync_ops_limits",
+        "target": "cursor",
+        "aum_ids_count": 0,
+        "op_ids_count": 0,
+        "ranges_count": 0,
+        "range_skip_hash": "9f286938cbf5e8a4737ab202d995e4ac12098770842228ce825379be188cf9"
+      },
+      "expect": {
+        "error": "bad_length"
+      }
+    },
+    {
+      "name": "sync-ops-cursor-range-skip-hash-33b",
+      "comment": "decoded SyncOps cursor RangeSkipHash length 33 (must be 0 or 32)",
+      "input": {
+        "kind": "sync_ops_limits",
+        "target": "cursor",
+        "aum_ids_count": 0,
+        "op_ids_count": 0,
+        "ranges_count": 0,
+        "range_skip_hash": "9f286938cbf5e8a4737ab202d995e4ac12098770842228ce825379be188cf93a00"
+      },
+      "expect": {
+        "error": "bad_length"
+      }
+    },
+    {
+      "name": "cursor-summary-empty-progress",
+      "comment": "summary response sets NextCursor with no page progress",
+      "input": {
+        "kind": "sync_cursor_progress",
+        "phase": "summary",
+        "cursor": "0102",
+        "next_cursor": "010203",
+        "items_count": 0,
+        "missing_count": 0
+      },
+      "expect": {
+        "error": "bad_value"
+      }
+    },
+    {
+      "name": "cursor-summary-repeat",
+      "comment": "summary response repeats the request Cursor even with an item",
+      "input": {
+        "kind": "sync_cursor_progress",
+        "phase": "summary",
+        "cursor": "0102",
+        "next_cursor": "0102",
+        "items_count": 1,
+        "missing_count": 0
+      },
+      "expect": {
+        "error": "bad_value"
+      }
+    },
+    {
+      "name": "cursor-chain-empty-progress",
+      "comment": "chain response sets NextCursor with no page progress",
+      "input": {
+        "kind": "sync_cursor_progress",
+        "phase": "chain",
+        "cursor": "0102",
+        "next_cursor": "010203",
+        "items_count": 0,
+        "missing_count": 0
+      },
+      "expect": {
+        "error": "bad_value"
+      }
+    },
+    {
+      "name": "cursor-chain-repeat",
+      "comment": "chain response repeats the request Cursor even with an item",
+      "input": {
+        "kind": "sync_cursor_progress",
+        "phase": "chain",
+        "cursor": "0102",
+        "next_cursor": "0102",
+        "items_count": 1,
+        "missing_count": 0
+      },
+      "expect": {
+        "error": "bad_value"
+      }
+    },
+    {
+      "name": "cursor-buckets-empty-progress",
+      "comment": "buckets response sets NextCursor with no page progress",
+      "input": {
+        "kind": "sync_cursor_progress",
+        "phase": "buckets",
+        "cursor": "0102",
+        "next_cursor": "010203",
+        "items_count": 0,
+        "missing_count": 0
+      },
+      "expect": {
+        "error": "bad_value"
+      }
+    },
+    {
+      "name": "cursor-buckets-repeat",
+      "comment": "buckets response repeats the request Cursor even with an item",
+      "input": {
+        "kind": "sync_cursor_progress",
+        "phase": "buckets",
+        "cursor": "0102",
+        "next_cursor": "0102",
+        "items_count": 1,
+        "missing_count": 0
+      },
+      "expect": {
+        "error": "bad_value"
+      }
+    },
+    {
+      "name": "cursor-hashes-empty-progress",
+      "comment": "hashes response sets NextCursor with no page progress",
+      "input": {
+        "kind": "sync_cursor_progress",
+        "phase": "hashes",
+        "cursor": "0102",
+        "next_cursor": "010203",
+        "items_count": 0,
+        "missing_count": 0
+      },
+      "expect": {
+        "error": "bad_value"
+      }
+    },
+    {
+      "name": "cursor-hashes-repeat",
+      "comment": "hashes response repeats the request Cursor even with an item",
+      "input": {
+        "kind": "sync_cursor_progress",
+        "phase": "hashes",
+        "cursor": "0102",
+        "next_cursor": "0102",
+        "items_count": 1,
+        "missing_count": 0
+      },
+      "expect": {
+        "error": "bad_value"
+      }
+    },
+    {
+      "name": "cursor-aums-empty-progress",
+      "comment": "aums response sets NextCursor with no page progress",
+      "input": {
+        "kind": "sync_cursor_progress",
+        "phase": "aums",
+        "cursor": "0102",
+        "next_cursor": "010203",
+        "items_count": 0,
+        "missing_count": 0
+      },
+      "expect": {
+        "error": "bad_value"
+      }
+    },
+    {
+      "name": "cursor-aums-repeat",
+      "comment": "aums response repeats the request Cursor even with an item",
+      "input": {
+        "kind": "sync_cursor_progress",
+        "phase": "aums",
+        "cursor": "0102",
+        "next_cursor": "0102",
+        "items_count": 1,
+        "missing_count": 0
+      },
+      "expect": {
+        "error": "bad_value"
+      }
+    },
+    {
+      "name": "cursor-ops-empty-progress",
+      "comment": "ops response sets NextCursor with no page progress",
+      "input": {
+        "kind": "sync_cursor_progress",
+        "phase": "ops",
+        "cursor": "0102",
+        "next_cursor": "010203",
+        "items_count": 0,
+        "missing_count": 0
+      },
+      "expect": {
+        "error": "bad_value"
+      }
+    },
+    {
+      "name": "cursor-ops-repeat",
+      "comment": "ops response repeats the request Cursor even with an item",
+      "input": {
+        "kind": "sync_cursor_progress",
+        "phase": "ops",
+        "cursor": "0102",
+        "next_cursor": "0102",
+        "items_count": 1,
+        "missing_count": 0
+      },
+      "expect": {
+        "error": "bad_value"
+      }
+    },
+    {
+      "name": "cursor-ranges-empty-progress",
+      "comment": "ranges response sets NextCursor with no page progress",
+      "input": {
+        "kind": "sync_cursor_progress",
+        "phase": "ranges",
+        "cursor": "0102",
+        "next_cursor": "010203",
+        "items_count": 0,
+        "missing_count": 0
+      },
+      "expect": {
+        "error": "bad_value"
+      }
+    },
+    {
+      "name": "cursor-ranges-repeat",
+      "comment": "ranges response repeats the request Cursor even with an item",
+      "input": {
+        "kind": "sync_cursor_progress",
+        "phase": "ranges",
+        "cursor": "0102",
+        "next_cursor": "0102",
+        "items_count": 1,
+        "missing_count": 0
+      },
+      "expect": {
+        "error": "bad_value"
+      }
+    },
+    {
+      "name": "cursor-ranges-missing-only-no-progress",
+      "comment": "ranges response with NextCursor and only MissingIDs (no Ops) makes no progress",
+      "input": {
+        "kind": "sync_cursor_progress",
+        "phase": "ranges",
+        "cursor": "0102",
+        "next_cursor": "010203",
+        "items_count": 0,
+        "missing_count": 1
+      },
+      "expect": {
+        "error": "bad_value"
+      }
+    },
+    {
+      "name": "bucket-prefix-root-len-2",
+      "comment": "root query expects 1-byte bucket prefix, got 2 bytes",
+      "input": {
+        "kind": "bucket_prefix",
+        "query_prefix": "",
+        "bucket_prefix": "0102"
+      },
+      "expect": {
+        "error": "bad_value"
+      }
+    },
+    {
+      "name": "bucket-prefix-same-depth",
+      "comment": "depth-1 query expects 2-byte prefix, got same depth-1 prefix",
+      "input": {
+        "kind": "bucket_prefix",
+        "query_prefix": "01",
+        "bucket_prefix": "01"
+      },
+      "expect": {
+        "error": "bad_value"
+      }
+    },
+    {
+      "name": "bucket-prefix-wrong-parent",
+      "comment": "depth-1 query prefix does not match returned bucket prefix",
+      "input": {
+        "kind": "bucket_prefix",
+        "query_prefix": "01",
+        "bucket_prefix": "0201"
+      },
+      "expect": {
+        "error": "bad_value"
+      }
+    },
+    {
+      "name": "bucket-prefix-skip-depth",
+      "comment": "depth-1 query expects 2-byte prefix, got 3 bytes",
+      "input": {
+        "kind": "bucket_prefix",
+        "query_prefix": "01",
+        "bucket_prefix": "010203"
+      },
+      "expect": {
+        "error": "bad_value"
+      }
+    },
+    {
+      "name": "bucket-prefix-max-depth-mismatch",
+      "comment": "depth-4 query requires exact prefix match",
+      "input": {
+        "kind": "bucket_prefix",
+        "query_prefix": "01020304",
+        "bucket_prefix": "01020305"
+      },
+      "expect": {
+        "error": "bad_value"
+      }
+    }
+  ]
+}

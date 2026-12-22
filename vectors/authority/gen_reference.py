@@ -5,6 +5,8 @@ Writes (next to this script):
 - encoding.json  canonical CBOR bytes of all authority wire messages; unknown fields; decode errors
 - digest.json    chain_tree_digest, copies_hash, ops_digest, bucket_hash, frontier_hash, bundle_token,
                  sub_token
+- sync_limits.json negative vectors for SyncOps list/cursor limits, RangeSkipHash length,
+                 cursor-progress checks, and SyncDigest bucket-prefix extension checks
 
 Independent of any Go implementation (AGENTS.md section 4): Python standard library only.
 Canonical CBOR, BLAKE2b-256 and label primitives are reused from the chain/cbor generators.
@@ -1440,6 +1442,189 @@ def gen_invite():
           cases)
 
 
+# ---- Suite 4: authority/sync_limits (spec/proto/authority/README.md §4.2–§4.3) -----------
+
+MAX_SYNC_OPS_AUM_IDS = 256
+MAX_SYNC_OPS_OP_IDS = 1024
+MAX_SYNC_OPS_RANGES = 256
+
+
+def check_sync_ops_limits(target, aum_ids_count, op_ids_count, ranges_count, range_skip_hash):
+    if target not in ("request", "cursor"):
+        raise ValueError(target)
+    if (aum_ids_count > MAX_SYNC_OPS_AUM_IDS
+            or op_ids_count > MAX_SYNC_OPS_OP_IDS
+            or ranges_count > MAX_SYNC_OPS_RANGES):
+        raise Fail("payload_too_large")
+    if target == "cursor" and len(range_skip_hash) not in (0, 32):
+        raise Fail("bad_length")
+
+
+def check_cursor_progress(phase, cursor, next_cursor, items_count, missing_count):
+    if len(next_cursor) == 0:
+        return
+    if next_cursor == cursor:
+        raise Fail("bad_value")
+    if phase in ("summary", "chain", "buckets", "hashes", "ranges"):
+        if items_count == 0:
+            raise Fail("bad_value")
+    elif phase in ("aums", "ops"):
+        if items_count == 0 and missing_count == 0:
+            raise Fail("bad_value")
+    else:
+        raise ValueError(phase)
+
+
+def check_bucket_prefix(query_prefix, bucket_prefix):
+    if len(query_prefix) < 4:
+        if len(bucket_prefix) != len(query_prefix) + 1 or not bucket_prefix.startswith(query_prefix):
+            raise Fail("bad_value")
+    elif bucket_prefix != query_prefix:
+        raise Fail("bad_value")
+
+
+def gen_sync_limits():
+    cases = []
+
+    def add_err(name, comment, inp, want_code, fn):
+        try:
+            fn()
+        except Fail as e:
+            assert e.code == want_code, f"{name}: got {e.code}, want {want_code}"
+        else:
+            raise AssertionError(f"{name}: expected {want_code}, succeeded")
+        cases.append({
+            "name": name,
+            "comment": comment,
+            "input": inp,
+            "expect": {"error": want_code},
+        })
+
+    # SyncOps request and decoded-cursor list limits (413 payload_too_large)
+    for target in ("request", "cursor"):
+        for field, count in (
+            ("aum_ids_count", MAX_SYNC_OPS_AUM_IDS + 1),
+            ("op_ids_count", MAX_SYNC_OPS_OP_IDS + 1),
+            ("ranges_count", MAX_SYNC_OPS_RANGES + 1),
+        ):
+            inp = {
+                "kind": "sync_ops_limits",
+                "target": target,
+                "aum_ids_count": 0,
+                "op_ids_count": 0,
+                "ranges_count": 0,
+                "range_skip_hash": "",
+            }
+            inp[field] = count
+            short = field.replace("_count", "").replace("_", "-")
+            add_err(
+                f"sync-ops-{target}-{short}-over-limit",
+                f"SyncOps {target} exceeds {short} cap ({count - 1})",
+                inp,
+                "payload_too_large",
+                lambda t=target, i=inp: check_sync_ops_limits(
+                    t, i["aum_ids_count"], i["op_ids_count"], i["ranges_count"],
+                    bytes.fromhex(i["range_skip_hash"])),
+            )
+
+    # Decoded SyncOps cursor RangeSkipHash length (400 bad_length)
+    for label_s, skip in (("31b", OP_HASH_1[:31]), ("33b", OP_HASH_1 + b"\x00")):
+        inp = {
+            "kind": "sync_ops_limits",
+            "target": "cursor",
+            "aum_ids_count": 0,
+            "op_ids_count": 0,
+            "ranges_count": 0,
+            "range_skip_hash": skip.hex(),
+        }
+        add_err(
+            f"sync-ops-cursor-range-skip-hash-{label_s}",
+            f"decoded SyncOps cursor RangeSkipHash length {len(skip)} (must be 0 or 32)",
+            inp,
+            "bad_length",
+            lambda s=skip: check_sync_ops_limits("cursor", 0, 0, 0, s),
+        )
+
+    # Repeating or non-progressing NextCursor checks across all paginated sync phases
+    cur_prev = bytes.fromhex("0102")
+    cur_next = bytes.fromhex("010203")
+    for phase in ("summary", "chain", "buckets", "hashes", "aums", "ops", "ranges"):
+        inp_empty = {
+            "kind": "sync_cursor_progress",
+            "phase": phase,
+            "cursor": cur_prev.hex(),
+            "next_cursor": cur_next.hex(),
+            "items_count": 0,
+            "missing_count": 0,
+        }
+        add_err(
+            f"cursor-{phase}-empty-progress",
+            f"{phase} response sets NextCursor with no page progress",
+            inp_empty,
+            "bad_value",
+            lambda p=phase: check_cursor_progress(p, cur_prev, cur_next, 0, 0),
+        )
+        inp_repeat = {
+            "kind": "sync_cursor_progress",
+            "phase": phase,
+            "cursor": cur_prev.hex(),
+            "next_cursor": cur_prev.hex(),
+            "items_count": 1,
+            "missing_count": 0,
+        }
+        add_err(
+            f"cursor-{phase}-repeat",
+            f"{phase} response repeats the request Cursor even with an item",
+            inp_repeat,
+            "bad_value",
+            lambda p=phase: check_cursor_progress(p, cur_prev, cur_prev, 1, 0),
+        )
+
+    # Ranges cannot claim progress using MissingIDs alone
+    inp_range_missing = {
+        "kind": "sync_cursor_progress",
+        "phase": "ranges",
+        "cursor": cur_prev.hex(),
+        "next_cursor": cur_next.hex(),
+        "items_count": 0,
+        "missing_count": 1,
+    }
+    add_err(
+        "cursor-ranges-missing-only-no-progress",
+        "ranges response with NextCursor and only MissingIDs (no Ops) makes no progress",
+        inp_range_missing,
+        "bad_value",
+        lambda: check_cursor_progress("ranges", cur_prev, cur_next, 0, 1),
+    )
+
+    # SyncDigest mode=buckets prefix extension checks
+    for name, comment, qp, bp in (
+        ("bucket-prefix-root-len-2", "root query expects 1-byte bucket prefix, got 2 bytes", "", "0102"),
+        ("bucket-prefix-same-depth", "depth-1 query expects 2-byte prefix, got same depth-1 prefix", "01", "01"),
+        ("bucket-prefix-wrong-parent", "depth-1 query prefix does not match returned bucket prefix", "01", "0201"),
+        ("bucket-prefix-skip-depth", "depth-1 query expects 2-byte prefix, got 3 bytes", "01", "010203"),
+        ("bucket-prefix-max-depth-mismatch", "depth-4 query requires exact prefix match", "01020304", "01020305"),
+    ):
+        inp = {
+            "kind": "bucket_prefix",
+            "query_prefix": qp,
+            "bucket_prefix": bp,
+        }
+        add_err(
+            name,
+            comment,
+            inp,
+            "bad_value",
+            lambda q=qp, b=bp: check_bucket_prefix(bytes.fromhex(q), bytes.fromhex(b)),
+        )
+
+    write("authority/sync_limits",
+          "Negative conformance vectors for SyncOps request/cursor list limits, RangeSkipHash length, "
+          "sync cursor-progress rules, and SyncDigest bucket-prefix extension checks "
+          "(spec/proto/authority/README.md §4.2–§4.3).",
+          cases)
+
+
 def main():
     check = sys.argv[1:] == ["--check"]
     if sys.argv[1:] and not check:
@@ -1448,6 +1633,7 @@ def main():
     gen_encoding()
     gen_digest()
     gen_invite()
+    gen_sync_limits()
     diff = False
     for name, content in sorted(OUTPUTS.items()):
         path = os.path.join(OUT, name)
