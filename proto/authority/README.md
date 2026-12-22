@@ -163,7 +163,7 @@ Everything else — `unknown_trust_head`, `not_authorized`, `author_revoked`, `k
    - the normalized copy was already stored → HTTP `200`, `Status = 2` (`duplicate`);
    - the op evaluates `ok` (`spec/oplog/README.md` §6 at the authority's `now`) → HTTP `200`, `Status = 1` (`accepted`);
    - otherwise → HTTP `200`, `Status = 4` (`stored`), `Reason` = the current evaluation code (e.g. `missing_deps`, `future`, `not_authorized`). `meshctl` reports it as "stored, not applied" and shows the reason.
-6. On commit (statuses 1 and 4 and a new copy under status 2) the authority starts an immediate sync pass towards its peers (§7.1). There is no notification endpoint: the pass uses `SyncDigest` / `SyncOps`.
+6. On commit (statuses 1 and 4 and a new copy under status 2) the authority starts an immediate sync pass towards its peers (§7.1). There is no notification endpoint: the pass uses `SyncDigest` / `SyncOps`. An accepted or merged `AUM` attached to an exact-duplicate `Op` copy (status 2, no new op copy) is still committed and persisted (updating `sigs_hash` and `chain_tree_digest`), but does not by itself trigger an immediate sync pass; peers pull it on the next periodic pass.
 
 A request with several AUMs commits all of them or none (p. 2, 4). AUMs that are valid on their own are not lost on a rejected `Op`: the caller resubmits them (or they arrive by chain sync).
 
@@ -633,7 +633,13 @@ Every authority periodically (default every 10 s, plus immediately on `SubmitOp`
 2. **Chain reconciliation** (if `peer.ChainTreeDigest != local.ChainTreeDigest`):
    - Paginate `SyncDigest(Mode: 4 chain)` to collect peer `(aum_hash, sigs_hash)` pairs.
    - Request all missing or signature-differing `AUMIDs` via `SyncOps(AUMIDs: ...)`.
-   - Apply returned AUMs in topological order via `chain.Add` (merges signatures and resolves forks deterministically per `CONTROL_PLANE §3.6`).
+   - Apply returned AUMs in topological order via `chain.Add` (merges signatures per `CONTROL_PLANE §3.5` steps 5 and 7, and resolves forks deterministically per `CONTROL_PLANE §3.6`).
+   - **Re-forwarding of merged signature sets:**
+     - On a duplicate `aum_hash` (`chain.Add` outcome `merged`, `CONTROL_PLANE §3.5` step 5), the existing and incoming field 23 lists are merged and re-normalised (inactive and invalid pairs dropped, at most one valid pair per `key_id` — the bytewise smallest `sig` — sorted ascending by `key_id`, `ADR-0017`). Raw unnormalised signature pairs are never retained for forwarding.
+     - On `merged`, the store persists the re-encoded merged AUM (`chain.Encoded`), invalidates `sigs_hash`, `chain_tree_digest`, and the state cache, and leaves `knownKeys` and `chainVersion` unchanged.
+     - Propagation is **pull-only** (there is no separate push/re-forward RPC for merged signature sets): `SyncOps(AUMIDs: ...)` always serves each stored AUM re-encoded with its merged and normalised signature set, never the originally delivered bytes. Any peer whose `sigs_hash` differs pulls the AUM and merges it.
+     - When two peers hold disjoint valid signature sets `{s₁}` and `{s₂}` for the same `aum_hash`, the first pull merges the pulling peer to `{s₁, s₂}` (producing a new `sigs_hash` and `chain_tree_digest`); the other peer sees the changed `sigs_hash` on a subsequent sync pass and pulls `{s₁, s₂}` as well.
+     - Because `chain_tree_digest` changes on `merged`, `NegChain` entries in the negative cache (which track `chain_tree_digest`) are cleared and retried on the next pass.
 3. **Op log reconciliation** (if `peer.OpsDigest != local.OpsDigest`):
    - **Fast path:** Compare `peer.Authors` vs local `AuthorFrontier`s. For any author where `peer.FrontierHash != local.FrontierHash` and `peer.ContiguousSeq == peer.MaxSeq > local.MaxSeq` (and `local.ContiguousSeq == local.MaxSeq` with prefix match), fetch via `SyncOps(Ranges: [{Key, Incarnation, AfterSeq: local.MaxSeq}])`.
    - **Exact set fallback:** Whenever `OpsDigest` still differs (gaps in `Seq`, out-of-order delivery, or author equivocation where `MaxSeq` matches but `FrontierHash` differs), call `SyncDigest(Mode: 2 buckets)` (256 buckets by `op_hash[0]`), recurse/paginate `SyncDigest(Mode: 3 hashes, Prefix: b)` for each differing bucket, compute `peer_hashes \ local_hashes`, and fetch missing ops via `SyncOps(OpIDs: ...)`.

@@ -19,6 +19,16 @@ Entry format:
 
 ## Unreleased (v0-draft)
 
+### Clarify re-forwarding of merged AUM signature sets during sync (#12)
+- Suites: none (spec text only; no vector or encoding change).
+- Compatibility: **additive** (documents existing `core/chain` and `core/sync` behaviour).
+  - `spec/proto/authority` §4.1 and §7.1: specifies pull-only re-forwarding of merged, normalised
+    AUM signature sets via `SyncOps(AUMIDs)` and `sigs_hash`, persistence and cache invalidation on
+    `chain.Merged`, `NegChain` invalidation when `chain_tree_digest` changes, and the exact-duplicate
+    `Op` case where attached AUMs commit without triggering an immediate sync pass.
+- Defined by: `spec/proto/authority/README.md` §4.1, §7.1 (`CONTROL_PLANE §3.5` steps 5 and 7,
+  `§3.6`, `ADR-0017`).
+
 ### Local agent IPC: stricter redaction audit and request checks (#26)
 - Suites: `localapi/requests`, `localapi/secrets` (new negative cases in the following separate
   commit).
