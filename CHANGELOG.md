@@ -19,6 +19,13 @@ Entry format:
 
 ## Unreleased (v0-draft)
 
+### Sync cursor and bucket-prefix rejection rules (v0-draft, #8)
+- Suites: none (spec text only; negative vectors for these limits and pagination checks remain pending in a separate commit).
+- Compatibility: **additive** (no wire format or vector change; documents server and peer-client rejection rules matching `core` commit `f3a982d`).
+  - `spec/proto/authority` §4.2: rejects repeating or empty-page `NextCursor` values (`bad_value`) and requires `SyncDigest(mode=buckets)` replies to extend the queried `Prefix` by 1 byte when `len(query_prefix) < 4` or match it exactly when `len(query_prefix) == 4` (`bad_value`).
+  - `spec/proto/authority` §4.3: states that `SyncOps` list caps (`256` `AUMIDs`, `1024` `OpIDs`, `256` `Ranges`) return `413 payload_too_large` on both requests and decoded cursors, requires decoded cursor `RangeSkipHash` length `0` or `32` (`400 bad_length`), and rejects repeating or non-progressing `NextCursor` pages (`bad_value`).
+- Defined by: `spec/proto/authority/README.md` §4.2, §4.3.
+
 ### Gateway per-seat user ACL (`NodeExtOutbound.AllowedUsers`, v0-draft, #8)
 - Suites: `extsub/encoding`, `bundle/encoding`, `bundle/verify` (regenerated in
   a separate commit).

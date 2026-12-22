@@ -224,6 +224,10 @@ type OpDigestEntry struct {
 
 At most one of `Authors`, `Buckets`, `Hashes`, `ChainEntries` may be present in a `SyncDigestResponse` (`bad_fields` otherwise).
 
+**Pagination and prefix checks (caller side):**
+- If `NextCursor` is non-empty, `NextCursor` MUST differ from the request `Cursor` and the mode's result list (`Authors`, `ChainEntries`, `Buckets`, or `Hashes`) MUST be non-empty (`bad_value` otherwise).
+- In `Mode: 2` (`buckets`), each returned `BucketDigest.Prefix` is checked against the queried `Prefix` (`b""` for the root query): if `len(query_prefix) < 4`, `pb.Prefix` MUST have length `len(query_prefix) + 1` and begin with `query_prefix`; if `len(query_prefix) == 4`, `pb.Prefix` MUST equal `query_prefix` (`bad_value` otherwise).
+
 ### 4.3. `SyncOps` — `POST /v1/sync/ops`
 
 Fetches missing AUMs and signed ops, bounded by count and byte budgets.
@@ -263,6 +267,8 @@ In `SyncOpsRequest`, at least one of `AUMIDs`, `OpIDs`, `Ranges`, or `Cursor` mu
 - The server drains, in this order, `AUMIDs`, then `OpIDs`, then `Ranges`, and stops a page before the next record (an AUM, or all copies of one op) would exceed `min(MaxOps, server cap)` records or `min(MaxBytes, server cap)` bytes. **Forward progress:** the first record of a page is always included even if it alone exceeds the caller's `MaxBytes`, as long as the response stays within the server cap (4 MiB; a single op is ≤ 64 KiB, so this always holds for ops). `MaxOps` counts op copies and AUMs.
 - `MissingIDs` is computed **per page**: it lists the IDs of `AUMIDs` / `OpIDs` that this page examined and found absent locally. IDs not yet examined stay in the cursor and are reported on a later page. Absent IDs do not count against the budgets.
 - `NextCursor` is present iff unexamined IDs or ranges remain. A cursor is opaque, bound to the request it came from, and valid for at least 60 s.
+- **List and cursor limits (server side):** `AUMIDs` (`≤ 256`), `OpIDs` (`≤ 1024`), and `Ranges` (`≤ 256`) are enforced on both the request (§6.1) and any decoded cursor (`413 payload_too_large`). When a decoded cursor carries a range-resume skip hash (`RangeSkipHash`), its length MUST be `0` or `32` bytes (`400 bad_length` otherwise).
+- **Cursor progress (caller side):** If `NextCursor` is non-empty, `NextCursor` MUST differ from the request `Cursor` and the response MUST make progress — non-empty `Ops` for `Ranges`, non-empty `AUMs` or `MissingIDs` for `AUMIDs`, or non-empty `Ops` or `MissingIDs` for `OpIDs` (`bad_value` otherwise).
 
 ### 4.4. `GetBundle` — `POST /v1/bundle`
 
