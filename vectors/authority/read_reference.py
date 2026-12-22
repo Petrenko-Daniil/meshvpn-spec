@@ -191,6 +191,29 @@ HealthResponse     | 1 version u8 req | 2 ok bool req | 3 network_id bytes opt |
                      | 5 time_hlc u64 opt | 6 chain_head bytes opt | 7 ops_digest bytes opt
                      | 8 proto_min u16 opt | 9 proto_max u16 opt
 ErrorResponse      | 1 version u8 req | 2 code text req | 3 message text opt | 4 detail text opt
+SubmitTelemetryRequest  | 1 version u8 req | 2 network_id bytes req | 3 sender_kind u8 req
+                        | 4 sender_id bytes req | 5 seq u64 req | 6 interval_start u64 req
+                        | 7 interval_end u64 req | 8 own_degraded bool opt
+                        | 9 paths PathQualitySample[] opt | 10 usage SeatTrafficSample[] opt
+PathQualitySample       | 1 target_kind u8 req | 2 target_id bytes req | 3 seat_idx u16 opt
+                        | 4 tier u8 req | 5 profile u8 opt | 6 rtt_p50_ms u32 opt
+                        | 7 rtt_p95_ms u32 opt | 8 loss_ppm u32 opt | 9 success_class u8 opt
+                        | 10 success_count u32 opt | 11 failures FailureClassCount[] opt
+                        | 12 throughput_buckets ThroughputBucket[] opt
+FailureClassCount       | 1 class u8 req | 2 count u32 req
+ThroughputBucket        | 1 bucket u8 req | 2 count u32 req
+SeatTrafficSample       | 1 resource_id bytes req | 2 seat_idx u16 opt | 3 consumer bytes opt
+                        | 4 up_bytes u64 req | 5 down_bytes u64 req | 6 probe_bytes u64 opt
+                        | 7 demand_bps u64 opt
+SubmitTelemetryResponse | 1 version u8 req | 2 status u8 req | 3 accepted_seq u64 req
+                        | 4 server_time u64 req | 5 next_min_interval_s u32 opt | 6 reason text opt
+TeleCohort              | 1 version u8 req | 2 resource_id bytes req | 3 cohort text req
+                        | 4 window_end u64 req | 5 device_count u32 req | 6 rtt_p50_ms u32 opt
+                        | 7 rtt_p95_ms u32 opt | 8 success_ppm u32 opt | 9 goodput u64 opt
+                        | 10 own_degraded bool opt | 11 failures FailureClassCount[] opt
+DirectUsageAttribution  | 1 version u8 req | 2 resource_id bytes req | 3 period_start u64 req
+                        | 4 window_end u64 req | 5 provider_delta u64 req | 6 client_sum u64 req
+                        | 7 shortfall_streak u16 req | 8 unreliable bool opt
 """
 
 
@@ -271,6 +294,22 @@ def asc(xs):
     return all(a < b for a, b in zip(xs, xs[1:]))
 
 
+def valid_cohort_str(s):
+    parts = s.split("/") if type(s) is str else []
+    if len(parts) not in (2, 3):
+        return False
+    cc, asn = parts[0], parts[1]
+    if len(cc) != 2 or not cc.isascii() or not cc.isupper() or not cc.isalpha():
+        return False
+    if not asn.startswith("AS") or not (1 <= len(asn[2:]) <= 10) or asn[2] == "0" or not asn[2:].isdigit():
+        return False
+    if len(parts) == 3:
+        nt = parts[2]
+        if not nt or not all(("a" <= ch <= "z") or ("0" <= ch <= "9") or ch in "_-" for ch in nt):
+            return False
+    return True
+
+
 def validate_semantic(name, m):
     if m[1] != 1:
         raise Err("bad_version")
@@ -348,6 +387,21 @@ def validate_semantic(name, m):
     elif name == "ErrorResponse":
         if len(m[2]) == 0:
             raise Err("bad_length")
+    elif name == "SubmitTelemetryRequest":
+        b32(m[2])
+        if (m[3] == 1 and not (1 <= len(m[4]) <= 32)) or (m[3] == 2 and len(m[4]) != 32):
+            raise Err("bad_length")
+        for p in m.get(9, []):
+            if (p[1] == 1 and len(p[2]) != 16) or (p[1] == 2 and not (1 <= len(p[2]) <= 32)):
+                raise Err("bad_length")
+        for u in m.get(10, []):
+            if (2 in u and len(u[1]) != 16) or (2 not in u and not (1 <= len(u[1]) <= 32)):
+                raise Err("bad_length")
+            if 3 in u and not (1 <= len(u[3]) <= 32):
+                raise Err("bad_length")
+    elif name in ("TeleCohort", "DirectUsageAttribution"):
+        if len(m[2]) != 16:
+            raise Err("bad_length")
 
     # 2. values
     if name == "SubmitOpResponse" and m[2] not in (1, 2, 3, 4):
@@ -375,6 +429,40 @@ def validate_semantic(name, m):
             raise Err("bad_value")
     if name == "HealthResponse" and 8 in m and 9 in m and (m[8] < 1 or m[9] < m[8]):
         raise Err("bad_value")
+    if name == "SubmitTelemetryRequest":
+        if m[3] not in (1, 2) or m[5] < 1 or m[5] > MAX_INT64:
+            raise Err("bad_value")
+        if m[6] % 60 != 0 or m[7] % 60 != 0 or m[7] <= m[6] or m[7] - m[6] > 3600:
+            raise Err("bad_value")
+        if len(m.get(9, [])) > 64 or len(m.get(10, [])) > 128:
+            raise Err("bad_value")
+        for p in m.get(9, []):
+            if p[1] not in (1, 2) or (3 in p and p[3] > 65534) or p[4] not in (1, 2, 3):
+                raise Err("bad_value")
+            if (5 in p and p[5] not in (1, 2)) or (6 in p and 7 in p and p[7] < p[6]):
+                raise Err("bad_value")
+            if (8 in p and p[8] > 1_000_000) or (9 in p and p[9] not in (1, 2, 3, 4)):
+                raise Err("bad_value")
+            if len(p.get(11, [])) > 16 or len(p.get(12, [])) > 8:
+                raise Err("bad_value")
+            if any(fc[1] < 1 or fc[1] > 10 or fc[2] < 1 for fc in p.get(11, [])):
+                raise Err("bad_value")
+            if any(tb[1] > 6 or tb[2] < 1 for tb in p.get(12, [])):
+                raise Err("bad_value")
+        for u in m.get(10, []):
+            if (2 in u and u[2] > 65534) or (6 in u and u[6] > u[4] + u[5]):
+                raise Err("bad_value")
+    if name == "SubmitTelemetryResponse" and m[2] not in (1, 2, 3):
+        raise Err("bad_value")
+    if name == "TeleCohort":
+        if not valid_cohort_str(m[3]) or m[4] % 60 != 0 or m[5] < 5:
+            raise Err("bad_value")
+        if 8 in m and m[8] > 1_000_000:
+            raise Err("bad_value")
+        if any(fc[1] < 1 or fc[1] > 10 or fc[2] < 1 for fc in m.get(11, [])):
+            raise Err("bad_value")
+    if name == "DirectUsageAttribution" and bool(m.get(8, False)) != (m[7] >= 3):
+        raise Err("bad_value")
 
     # 3. field combinations
     if name == "SubmitOpResponse" and ((m[2] >= 3) != (4 in m)):
@@ -390,6 +478,10 @@ def validate_semantic(name, m):
     if name == "GetBundleRequest" and 9 in m and m[3][1] == 2:
         raise Err("bad_fields")
     if name == "GetBundleResponse" and ((m[2] == 1) != (5 in m)):
+        raise Err("bad_fields")
+    if name == "SubmitTelemetryRequest" and any(3 in p and p[1] != 1 for p in m.get(9, [])):
+        raise Err("bad_fields")
+    if name == "SubmitTelemetryResponse" and ((m[2] == 3) != (6 in m)):
         raise Err("bad_fields")
 
     # 4. order
@@ -410,6 +502,16 @@ def validate_semantic(name, m):
         if 5 in m and not asc([(r[1], r[2]) for r in m[5]]):
             raise Err("bad_order")
     if name == "SyncOpsResponse" and 5 in m and not asc(m[5]):
+        raise Err("bad_order")
+    if name == "SubmitTelemetryRequest":
+        if 9 in m and not asc([(p[1], p[2], p.get(3, 0)) for p in m[9]]):
+            raise Err("bad_order")
+        for p in m.get(9, []):
+            if (11 in p and not asc([fc[1] for fc in p[11]])) or (12 in p and not asc([tb[1] for tb in p[12]])):
+                raise Err("bad_order")
+        if 10 in m and not asc([(u[1], u.get(2, 0), u.get(3, b"")) for u in m[10]]):
+            raise Err("bad_order")
+    if name == "TeleCohort" and 11 in m and not asc([fc[1] for fc in m[11]]):
         raise Err("bad_order")
 
 
@@ -743,6 +845,45 @@ def run_sync_limits(case):
         return {"error": e.code}
 
 
+def run_telemetry(case):
+    inp = case["input"]
+    kind = inp["kind"]
+    if kind == "cbor":
+        return run_encoding(case)
+    try:
+        if kind != "telemetry_check":
+            raise AssertionError(kind)
+        action = inp["action"]
+        if action == "auth":
+            if inp["sender_kind"] not in (1, 2):
+                raise Err("bad_value")
+            if bytes.fromhex(inp["sender_id"]) != bytes.fromhex(inp["credential_id"]):
+                raise Err("forbidden")
+        elif action == "size":
+            if inp["body_bytes"] > 32 * 1024:
+                raise Err("payload_too_large")
+        elif action == "interval":
+            s, e, now = inp["interval_start"], inp["interval_end"], inp["authority_now"]
+            if s % 60 != 0 or e % 60 != 0 or e <= s or e - s > 3600:
+                raise Err("bad_interval")
+            if abs(e - now) > 600:
+                raise Err("clock_skew")
+        elif action == "replay":
+            seq, last_seq = inp["seq"], inp["last_seq"]
+            rh, lh = bytes.fromhex(inp["req_hash"]), bytes.fromhex(inp["last_req_hash"])
+            if seq == last_seq and rh == lh:
+                return {"status": "duplicate"}
+            if seq <= last_seq:
+                raise Err("stale_seq")
+            if inp["interval_start"] < inp["last_interval_end"]:
+                raise Err("overlapping_interval")
+        else:
+            raise ValueError(action)
+        return {"ok": True}
+    except Err as e:
+        return {"error": e.code}
+
+
 def main():
     if sys.argv[1:]:
         sys.exit("usage: read_reference.py")
@@ -752,8 +893,9 @@ def main():
         "authority/digest": run_digest,
         "authority/invite": run_invite,
         "authority/sync_limits": run_sync_limits,
+        "authority/telemetry": run_telemetry,
     }
-    for fn in ("encoding.json", "digest.json", "invite.json", "sync_limits.json"):
+    for fn in ("encoding.json", "digest.json", "invite.json", "sync_limits.json", "telemetry.json"):
         with open(os.path.join(HERE, fn), encoding="utf-8") as f:
             suite = json.load(f)
         fn_run = runners[suite["suite"]]

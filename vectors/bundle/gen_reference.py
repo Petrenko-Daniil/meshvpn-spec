@@ -1912,6 +1912,101 @@ def gen_gateway():
           "exit_trust absent = field 9 omitted).", cases, spec=SPEC + ", ADR-0032")
 
 
+# ---- project_errors.json -------------------------------------------------------------
+
+def gen_project_errors():
+    """Additive negative and gateway-isolation projection cases (spec/bundle/README.md §4.2.3, §9)."""
+    cases = []
+
+    def mj(nodes, probe_sink=None, paths=()):
+        return {
+            "nodes": nodes,
+            "edges": [],
+            "paths": list(paths),
+            "exit_classes": [],
+            "tactics": describe("Tactics", TACTICS),
+            **({"probe_sink": describe("ProbeSink", probe_sink)} if probe_sink is not None else {}),
+        }
+
+    # 1. ProbeSink.Address leaking a foreign (other-bucket) public IP
+    m_base = model_json(BUCKET_A)
+    cases.append({
+        "name": "probe-sink-leaks-other-bucket",
+        "comment": "ProbeSink.Address equals s6's public IP in bucket-b (README §9 rule 6)",
+        "input": {"kind": "reject", "variant": "logical", "device_id": DEVICE_ID.hex(),
+                  "bucket": BUCKET_A.hex(),
+                  "model": model_json(BUCKET_A, probe_sink={1: ip(198, 51, 100, 6), 2: 18480})},
+        "expect": {"error": "probe_sink_leak"},
+    })
+    # 2. ProbeSink.Address leaking an unbucketed public IP
+    cases.append({
+        "name": "probe-sink-leaks-unbucketed",
+        "comment": "ProbeSink.Address equals s2's unbucketed public IP (README §9 rule 1, 6)",
+        "input": {"kind": "reject", "variant": "logical", "device_id": DEVICE_ID.hex(),
+                  "bucket": BUCKET_A.hex(),
+                  "model": model_json(BUCKET_A, probe_sink={1: ip(203, 0, 113, 2), 2: 18480})},
+        "expect": {"error": "probe_sink_leak"},
+    })
+    # 3. Empty bucket
+    cases.append({
+        "name": "empty-bucket",
+        "comment": "Project rejects an empty bucket (README §6.1, §9 rule 1)",
+        "input": {"kind": "reject", "variant": "logical", "device_id": DEVICE_ID.hex(),
+                  "bucket": "", "model": m_base},
+        "expect": {"error": "empty_bucket"},
+    })
+    # 4. Unknown projection variant
+    cases.append({
+        "name": "unknown-variant",
+        "comment": "Project rejects a variant outside logical/paths",
+        "input": {"kind": "reject", "variant": "bogus", "device_id": DEVICE_ID.hex(),
+                  "bucket": BUCKET_A.hex(), "model": m_base},
+        "expect": {"error": "unknown_variant"},
+    })
+    # 5. Gateway exit whose Via node (s6) is only in bucket-b: must be omitted for bucket-a
+    gw_ref, gw_in, gw_path, gw_addr = ext_ids(GW_RES_A, 1)
+    gw_node_json = {
+        "ref": gw_ref.hex(), "overlay": gw_addr.hex(), "public": [],
+        "inbounds": [{"ref": gw_in.hex(), "port": EXT_PORT, "protocol": "socks", "params": {}}],
+        "region": "", "caps": CAP_EXIT | CAP_UDP, "tags": [],
+        "provider": GW_PROVIDER_A.hex(), "via": b"s6".hex(),
+    }
+    gw_path_json = {
+        "id": gw_path.hex(), "entry": b"s6".hex(), "exit": gw_ref.hex(),
+        "hops": [gw_ref.hex()], "token": None, "estimate": None, "not_after": 0,
+    }
+    m_with_s6_gw = model_json(BUCKET_A)
+    m_with_s6_gw["nodes"].append(gw_node_json)
+    m_with_s6_gw["paths"].append(gw_path_json)
+    cases.append({
+        "name": "gateway-via-other-bucket-hidden",
+        "comment": "Gateway exit reached via s6 (bucket-b) must not appear in bucket-a view (README §4.2.3, §9 rule 8)",
+        "input": {"kind": "gateway_isolation", "variant": "logical", "device_id": DEVICE_ID.hex(),
+                  "bucket": BUCKET_A.hex(), "model": m_with_s6_gw},
+        "expect": {"contains_node": False, "contains_path": False,
+                   "must_not_contain": [gw_ref.hex(), gw_path.hex(), gw_addr.hex(), GW_PROVIDER_A.hex()]},
+    })
+    # 6. Same gateway exit in bucket-b (where s6 IS an entry node): must be included
+    m_with_s6_gw_b = model_json(BUCKET_B)
+    m_with_s6_gw_b["nodes"].append(gw_node_json)
+    m_with_s6_gw_b["paths"].append(gw_path_json)
+    cases.append({
+        "name": "gateway-via-entry-included",
+        "comment": "Gateway exit reached via s6 IS included in bucket-b view without leaking other-bucket IPs",
+        "input": {"kind": "gateway_isolation", "variant": "logical", "device_id": OTHER_DEVICE.hex(),
+                  "bucket": BUCKET_B.hex(), "model": m_with_s6_gw_b},
+        "expect": {"contains_node": True, "contains_path": True,
+                   "node_ref": gw_ref.hex(), "path_id": gw_path.hex(),
+                   "must_not_contain": [ip(198, 51, 100, 4).hex(), ip(203, 0, 113, 2).hex()]},
+    })
+
+    write("bundle/project_errors",
+          "Additive negative projection and gateway-isolation vectors (spec/bundle/README.md §4.2.3, §9). "
+          "kind reject covers ProbeSink foreign-address leaks, empty bucket, and unknown variant; "
+          "kind gateway_isolation checks that gateway exits via non-entry nodes never leak into a view.",
+          cases, spec=SPEC + ", ADR-0032")
+
+
 # ---- main -------------------------------------------------------------------------
 
 def main():
@@ -1925,6 +2020,7 @@ def main():
     gen_clientview()
     gen_project()
     gen_gateway()
+    gen_project_errors()
     fail = False
     for name, text in OUTPUTS.items():
         path = os.path.join(OUT, name)

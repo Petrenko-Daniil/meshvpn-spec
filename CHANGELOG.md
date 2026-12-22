@@ -19,6 +19,32 @@ Entry format:
 
 ## Unreleased (v0-draft)
 
+### Additive negative and boundary conformance vectors (v0-draft, #8)
+- Suites: `authority/telemetry` (67 cases), `chain/encoding_errors` (48 cases),
+  `oplog/seat_limits` (10 cases), `extsub/parse/dedup_rules` (9 cases),
+  `bundle/project_errors` (6 cases), `telemetry/classification_edges` (5 cases); no existing
+  suite or vector file changed.
+- Compatibility: **additive** (no wire format or existing vector change; covers rejection and
+  boundary rules already stated in spec prose).
+  - `spec/proto/authority` §10: negative schema, canonicality, ordering, `TeleCohort`,
+    `DirectUsageAttribution`, auth, size-cap, interval, clock-skew, and replay checks for
+    `SubmitTelemetry`.
+  - `docs/CONTROL_PLANE.md` §3.4–§3.5, ADR-0016/0017/0021: negative AUM canonical CBOR,
+    schema canonicality, pair arity, and static-check error codes.
+  - `spec/oplog` §5.4: `loan-of-loan`, `loan_of_epoch` mismatch, `manual_only` with
+    `res:write@own`, revoked holders retaining `rebind_policy`/`cooldown_sec`, loan+return
+    consuming source budget, `capacity_mode` boundaries, and `draining`/`cooldown`/`released`
+    compilation states.
+  - `spec/extsub` §4.3: `path_or_sid` precedence, `dedup_key` distinctness for creds/SNI/transport,
+    zero/false/empty/`extra` omission, and `Ref`-sorted collision collapse.
+  - `spec/bundle` §4.2.3, §9: `ProbeSink` foreign/unbucketed address leaks, empty bucket,
+    unknown variant, and gateway logical exit isolation by `Via` entry membership.
+  - `spec/telemetry` §2, §5: intra-session `silence` gap, unclosed `host.sleep` (inter-session
+    and trailing), unclosed `offline`, and malformed envelope lines counted in `torn_lines`.
+- Defined by: `spec/proto/authority/README.md` §10, `docs/CONTROL_PLANE.md` §3.4–§3.5,
+  `spec/oplog/README.md` §5.4, `spec/extsub/README.md` §4.3, `spec/bundle/README.md` §4.2.3 & §9,
+  `spec/telemetry/README.md` §2 & §5.
+
 ### Sync cursor and bucket-prefix rejection rules (v0-draft, #8)
 - Suites: `authority/sync_limits` (new negative conformance suite, 28 cases); no existing suite changed.
 - Compatibility: **additive** (no wire format or existing vector change; documents server and peer-client rejection rules matching `core` commit `f3a982d`).

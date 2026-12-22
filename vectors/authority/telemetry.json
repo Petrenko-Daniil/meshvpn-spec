@@ -1,0 +1,840 @@
+{
+  "suite": "authority/telemetry",
+  "version": 1,
+  "spec": "spec/proto/authority/README.md; ADR-0016, ADR-0031",
+  "generator": "spec/vectors/authority/gen_reference.py",
+  "description": "Negative conformance vectors for SubmitTelemetry requests/responses, TeleCohort, DirectUsageAttribution, and §10.2/§10.4 auth, size, interval, clock-skew, and replay checks (spec/proto/authority/README.md §10).",
+  "cases": [
+    {
+      "name": "req-bad-version",
+      "comment": "SubmitTelemetryRequest Version != 1",
+      "input": {
+        "kind": "cbor",
+        "record": "SubmitTelemetryRequest",
+        "cbor": "a70102025820a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d698677170301044d6465762d6c6170746f702d30310501061a6b49d200071a6b49d458"
+      },
+      "expect": {
+        "error": "bad_version"
+      }
+    },
+    {
+      "name": "req-missing-network-id",
+      "comment": "SubmitTelemetryRequest missing required NetworkID",
+      "input": {
+        "kind": "cbor",
+        "record": "SubmitTelemetryRequest",
+        "cbor": "a601010301044d6465762d6c6170746f702d30310501061a6b49d200071a6b49d458"
+      },
+      "expect": {
+        "error": "missing_field"
+      }
+    },
+    {
+      "name": "req-null-paths",
+      "comment": "SubmitTelemetryRequest optional Paths written as null",
+      "input": {
+        "kind": "cbor",
+        "record": "SubmitTelemetryRequest",
+        "cbor": "a80101025820a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d698677170301044d6465762d6c6170746f702d30310501061a6b49d200071a6b49d45809f6"
+      },
+      "expect": {
+        "error": "non_canonical_record"
+      }
+    },
+    {
+      "name": "req-empty-paths",
+      "comment": "SubmitTelemetryRequest optional Paths written as []",
+      "input": {
+        "kind": "cbor",
+        "record": "SubmitTelemetryRequest",
+        "cbor": "a80101025820a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d698677170301044d6465762d6c6170746f702d30310501061a6b49d200071a6b49d4580980"
+      },
+      "expect": {
+        "error": "non_canonical_record"
+      }
+    },
+    {
+      "name": "req-false-own-degraded",
+      "comment": "SubmitTelemetryRequest optional OwnDegraded written as false",
+      "input": {
+        "kind": "cbor",
+        "record": "SubmitTelemetryRequest",
+        "cbor": "a80101025820a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d698677170301044d6465762d6c6170746f702d30310501061a6b49d200071a6b49d45808f4"
+      },
+      "expect": {
+        "error": "non_canonical_record"
+      }
+    },
+    {
+      "name": "req-network-id-31b",
+      "comment": "SubmitTelemetryRequest 31-byte NetworkID",
+      "input": {
+        "kind": "cbor",
+        "record": "SubmitTelemetryRequest",
+        "cbor": "a7010102581fa2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d6986770301044d6465762d6c6170746f702d30310501061a6b49d200071a6b49d458"
+      },
+      "expect": {
+        "error": "bad_length"
+      }
+    },
+    {
+      "name": "req-device-sender-id-empty",
+      "comment": "device SenderID empty (must be 1..32 B)",
+      "input": {
+        "kind": "cbor",
+        "record": "SubmitTelemetryRequest",
+        "cbor": "a70101025820a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d69867717030104400501061a6b49d200071a6b49d458"
+      },
+      "expect": {
+        "error": "bad_length"
+      }
+    },
+    {
+      "name": "req-device-sender-id-33b",
+      "comment": "device SenderID 33 bytes (must be 1..32 B)",
+      "input": {
+        "kind": "cbor",
+        "record": "SubmitTelemetryRequest",
+        "cbor": "a70101025820a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d6986771703010458216464646464646464646464646464646464646464646464646464646464646464640501061a6b49d200071a6b49d458"
+      },
+      "expect": {
+        "error": "bad_length"
+      }
+    },
+    {
+      "name": "req-node-sender-id-31b",
+      "comment": "node SenderID 31 bytes (must be 32 B)",
+      "input": {
+        "kind": "cbor",
+        "record": "SubmitTelemetryRequest",
+        "cbor": "a70101025820a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d69867717030204581f06ba3867edb1baad48ff43dc1a28e4463a6110976c3712da508d3bcabb12020501061a6b49d200071a6b49d458"
+      },
+      "expect": {
+        "error": "bad_length"
+      }
+    },
+    {
+      "name": "req-sender-kind-3",
+      "comment": "SubmitTelemetryRequest SenderKind outside 1..2",
+      "input": {
+        "kind": "cbor",
+        "record": "SubmitTelemetryRequest",
+        "cbor": "a70101025820a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d698677170303044d6465762d6c6170746f702d30310501061a6b49d200071a6b49d458"
+      },
+      "expect": {
+        "error": "bad_value"
+      }
+    },
+    {
+      "name": "req-seq-zero",
+      "comment": "SubmitTelemetryRequest Seq = 0 (must be 1..2^63-1)",
+      "input": {
+        "kind": "cbor",
+        "record": "SubmitTelemetryRequest",
+        "cbor": "a70101025820a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d698677170301044d6465762d6c6170746f702d30310500061a6b49d200071a6b49d458"
+      },
+      "expect": {
+        "error": "bad_value"
+      }
+    },
+    {
+      "name": "req-seq-u63",
+      "comment": "SubmitTelemetryRequest Seq = 2^63 exceeds u63 bound",
+      "input": {
+        "kind": "cbor",
+        "record": "SubmitTelemetryRequest",
+        "cbor": "a70101025820a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d698677170301044d6465762d6c6170746f702d3031051b8000000000000000061a6b49d200071a6b49d458"
+      },
+      "expect": {
+        "error": "bad_value"
+      }
+    },
+    {
+      "name": "req-interval-start-unaligned",
+      "comment": "IntervalStart not a multiple of 60",
+      "input": {
+        "kind": "cbor",
+        "record": "SubmitTelemetryRequest",
+        "cbor": "a70101025820a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d698677170301044d6465762d6c6170746f702d30310501061a6b49d201071a6b49d458"
+      },
+      "expect": {
+        "error": "bad_value"
+      }
+    },
+    {
+      "name": "req-interval-end-unaligned",
+      "comment": "IntervalEnd not a multiple of 60",
+      "input": {
+        "kind": "cbor",
+        "record": "SubmitTelemetryRequest",
+        "cbor": "a70101025820a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d698677170301044d6465762d6c6170746f702d30310501061a6b49d200071a6b49d476"
+      },
+      "expect": {
+        "error": "bad_value"
+      }
+    },
+    {
+      "name": "req-interval-equal",
+      "comment": "IntervalEnd == IntervalStart",
+      "input": {
+        "kind": "cbor",
+        "record": "SubmitTelemetryRequest",
+        "cbor": "a70101025820a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d698677170301044d6465762d6c6170746f702d30310501061a6b49d200071a6b49d200"
+      },
+      "expect": {
+        "error": "bad_value"
+      }
+    },
+    {
+      "name": "req-interval-too-long",
+      "comment": "IntervalEnd - IntervalStart = 3660 > 3600",
+      "input": {
+        "kind": "cbor",
+        "record": "SubmitTelemetryRequest",
+        "cbor": "a70101025820a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d698677170301044d6465762d6c6170746f702d30310501061a6b49d200071a6b49e04c"
+      },
+      "expect": {
+        "error": "bad_value"
+      }
+    },
+    {
+      "name": "req-paths-over-cap",
+      "comment": "Paths exceeds cap (64 items)",
+      "input": {
+        "kind": "cbor",
+        "record": "SubmitTelemetryRequest",
+        "cbor": "a80101025820a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d698677170301044d6465762d6c6170746f702d30310501061a6b49d200071a6b49d458099841a301010250bbb6b289b7111cfb04d35da23dd9d3d60401a401010250bbb6b289b7111cfb04d35da23dd9d3d603010401a401010250bbb6b289b7111cfb04d35da23dd9d3d603020401a401010250bbb6b289b7111cfb04d35da23dd9d3d603030401a401010250bbb6b289b7111cfb04d35da23dd9d3d603040401a401010250bbb6b289b7111cfb04d35da23dd9d3d603050401a401010250bbb6b289b7111cfb04d35da23dd9d3d603060401a401010250bbb6b289b7111cfb04d35da23dd9d3d603070401a401010250bbb6b289b7111cfb04d35da23dd9d3d603080401a401010250bbb6b289b7111cfb04d35da23dd9d3d603090401a401010250bbb6b289b7111cfb04d35da23dd9d3d6030a0401a401010250bbb6b289b7111cfb04d35da23dd9d3d6030b0401a401010250bbb6b289b7111cfb04d35da23dd9d3d6030c0401a401010250bbb6b289b7111cfb04d35da23dd9d3d6030d0401a401010250bbb6b289b7111cfb04d35da23dd9d3d6030e0401a401010250bbb6b289b7111cfb04d35da23dd9d3d6030f0401a401010250bbb6b289b7111cfb04d35da23dd9d3d603100401a401010250bbb6b289b7111cfb04d35da23dd9d3d603110401a401010250bbb6b289b7111cfb04d35da23dd9d3d603120401a401010250bbb6b289b7111cfb04d35da23dd9d3d603130401a401010250bbb6b289b7111cfb04d35da23dd9d3d603140401a401010250bbb6b289b7111cfb04d35da23dd9d3d603150401a401010250bbb6b289b7111cfb04d35da23dd9d3d603160401a401010250bbb6b289b7111cfb04d35da23dd9d3d603170401a401010250bbb6b289b7111cfb04d35da23dd9d3d60318180401a401010250bbb6b289b7111cfb04d35da23dd9d3d60318190401a401010250bbb6b289b7111cfb04d35da23dd9d3d603181a0401a401010250bbb6b289b7111cfb04d35da23dd9d3d603181b0401a401010250bbb6b289b7111cfb04d35da23dd9d3d603181c0401a401010250bbb6b289b7111cfb04d35da23dd9d3d603181d0401a401010250bbb6b289b7111cfb04d35da23dd9d3d603181e0401a401010250bbb6b289b7111cfb04d35da23dd9d3d603181f0401a401010250bbb6b289b7111cfb04d35da23dd9d3d60318200401a401010250bbb6b289b7111cfb04d35da23dd9d3d60318210401a401010250bbb6b289b7111cfb04d35da23dd9d3d60318220401a401010250bbb6b289b7111cfb04d35da23dd9d3d60318230401a401010250bbb6b289b7111cfb04d35da23dd9d3d60318240401a401010250bbb6b289b7111cfb04d35da23dd9d3d60318250401a401010250bbb6b289b7111cfb04d35da23dd9d3d60318260401a401010250bbb6b289b7111cfb04d35da23dd9d3d60318270401a401010250bbb6b289b7111cfb04d35da23dd9d3d60318280401a401010250bbb6b289b7111cfb04d35da23dd9d3d60318290401a401010250bbb6b289b7111cfb04d35da23dd9d3d603182a0401a401010250bbb6b289b7111cfb04d35da23dd9d3d603182b0401a401010250bbb6b289b7111cfb04d35da23dd9d3d603182c0401a401010250bbb6b289b7111cfb04d35da23dd9d3d603182d0401a401010250bbb6b289b7111cfb04d35da23dd9d3d603182e0401a401010250bbb6b289b7111cfb04d35da23dd9d3d603182f0401a401010250bbb6b289b7111cfb04d35da23dd9d3d60318300401a401010250bbb6b289b7111cfb04d35da23dd9d3d60318310401a401010250bbb6b289b7111cfb04d35da23dd9d3d60318320401a401010250bbb6b289b7111cfb04d35da23dd9d3d60318330401a401010250bbb6b289b7111cfb04d35da23dd9d3d60318340401a401010250bbb6b289b7111cfb04d35da23dd9d3d60318350401a401010250bbb6b289b7111cfb04d35da23dd9d3d60318360401a401010250bbb6b289b7111cfb04d35da23dd9d3d60318370401a401010250bbb6b289b7111cfb04d35da23dd9d3d60318380401a401010250bbb6b289b7111cfb04d35da23dd9d3d60318390401a401010250bbb6b289b7111cfb04d35da23dd9d3d603183a0401a401010250bbb6b289b7111cfb04d35da23dd9d3d603183b0401a401010250bbb6b289b7111cfb04d35da23dd9d3d603183c0401a401010250bbb6b289b7111cfb04d35da23dd9d3d603183d0401a401010250bbb6b289b7111cfb04d35da23dd9d3d603183e0401a401010250bbb6b289b7111cfb04d35da23dd9d3d603183f0401a401010250bbb6b289b7111cfb04d35da23dd9d3d60318400401"
+      },
+      "expect": {
+        "error": "bad_value"
+      }
+    },
+    {
+      "name": "req-usage-over-cap",
+      "comment": "Usage exceeds cap (128 items)",
+      "input": {
+        "kind": "cbor",
+        "record": "SubmitTelemetryRequest",
+        "cbor": "a80101025820a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d698677170301044d6465762d6c6170746f702d30310501061a6b49d200071a6b49d4580a9881a30150bbb6b289b7111cfb04d35da23dd9d3d6041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d60201041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d60202041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d60203041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d60204041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d60205041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d60206041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d60207041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d60208041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d60209041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d6020a041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d6020b041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d6020c041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d6020d041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d6020e041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d6020f041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d60210041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d60211041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d60212041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d60213041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d60214041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d60215041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d60216041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d60217041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d6021818041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d6021819041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d602181a041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d602181b041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d602181c041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d602181d041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d602181e041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d602181f041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d6021820041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d6021821041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d6021822041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d6021823041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d6021824041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d6021825041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d6021826041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d6021827041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d6021828041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d6021829041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d602182a041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d602182b041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d602182c041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d602182d041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d602182e041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d602182f041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d6021830041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d6021831041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d6021832041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d6021833041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d6021834041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d6021835041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d6021836041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d6021837041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d6021838041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d6021839041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d602183a041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d602183b041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d602183c041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d602183d041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d602183e041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d602183f041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d6021840041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d6021841041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d6021842041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d6021843041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d6021844041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d6021845041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d6021846041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d6021847041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d6021848041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d6021849041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d602184a041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d602184b041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d602184c041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d602184d041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d602184e041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d602184f041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d6021850041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d6021851041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d6021852041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d6021853041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d6021854041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d6021855041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d6021856041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d6021857041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d6021858041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d6021859041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d602185a041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d602185b041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d602185c041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d602185d041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d602185e041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d602185f041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d6021860041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d6021861041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d6021862041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d6021863041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d6021864041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d6021865041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d6021866041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d6021867041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d6021868041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d6021869041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d602186a041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d602186b041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d602186c041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d602186d041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d602186e041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d602186f041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d6021870041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d6021871041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d6021872041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d6021873041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d6021874041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d6021875041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d6021876041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d6021877041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d6021878041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d6021879041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d602187a041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d602187b041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d602187c041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d602187d041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d602187e041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d602187f041903e8051907d0a40150bbb6b289b7111cfb04d35da23dd9d3d6021880041903e8051907d0"
+      },
+      "expect": {
+        "error": "bad_value"
+      }
+    },
+    {
+      "name": "req-paths-unsorted",
+      "comment": "Paths not strictly ascending by (TargetKind, TargetID, SeatIdx)",
+      "input": {
+        "kind": "cbor",
+        "record": "SubmitTelemetryRequest",
+        "cbor": "a80101025820a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d698677170301044d6465762d6c6170746f702d30310501061a6b49d200071a6b49d4580982a301010250f78f05c777a15eedda90fe2339055f110401a301010250bbb6b289b7111cfb04d35da23dd9d3d60401"
+      },
+      "expect": {
+        "error": "bad_order"
+      }
+    },
+    {
+      "name": "req-paths-duplicate",
+      "comment": "Paths contains duplicate (TargetKind, TargetID, SeatIdx)",
+      "input": {
+        "kind": "cbor",
+        "record": "SubmitTelemetryRequest",
+        "cbor": "a80101025820a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d698677170301044d6465762d6c6170746f702d30310501061a6b49d200071a6b49d4580982a301010250bbb6b289b7111cfb04d35da23dd9d3d60401a301010250bbb6b289b7111cfb04d35da23dd9d3d60401"
+      },
+      "expect": {
+        "error": "bad_order"
+      }
+    },
+    {
+      "name": "req-usage-unsorted",
+      "comment": "Usage not strictly ascending by (ResourceID, SeatIdx, Consumer)",
+      "input": {
+        "kind": "cbor",
+        "record": "SubmitTelemetryRequest",
+        "cbor": "a80101025820a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d698677170301044d6465762d6c6170746f702d30310501061a6b49d200071a6b49d4580a82a30150f78f05c777a15eedda90fe2339055f11041903e8051907d0a30150bbb6b289b7111cfb04d35da23dd9d3d6041903e8051907d0"
+      },
+      "expect": {
+        "error": "bad_order"
+      }
+    },
+    {
+      "name": "path-target-kind-3",
+      "comment": "PathQualitySample TargetKind outside 1..2",
+      "input": {
+        "kind": "cbor",
+        "record": "SubmitTelemetryRequest",
+        "cbor": "a80101025820a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d698677170301044d6465762d6c6170746f702d30310501061a6b49d200071a6b49d4580981a301030250bbb6b289b7111cfb04d35da23dd9d3d60401"
+      },
+      "expect": {
+        "error": "bad_value"
+      }
+    },
+    {
+      "name": "path-resource-seat-target-15b",
+      "comment": "TargetKind=1 TargetID 15 bytes (must be 16 B)",
+      "input": {
+        "kind": "cbor",
+        "record": "SubmitTelemetryRequest",
+        "cbor": "a80101025820a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d698677170301044d6465762d6c6170746f702d30310501061a6b49d200071a6b49d4580981a30101024fbbb6b289b7111cfb04d35da23dd9d30401"
+      },
+      "expect": {
+        "error": "bad_length"
+      }
+    },
+    {
+      "name": "path-native-target-empty",
+      "comment": "TargetKind=2 TargetID empty (must be 1..32 B)",
+      "input": {
+        "kind": "cbor",
+        "record": "SubmitTelemetryRequest",
+        "cbor": "a80101025820a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d698677170301044d6465762d6c6170746f702d30310501061a6b49d200071a6b49d4580981a3010202400401"
+      },
+      "expect": {
+        "error": "bad_length"
+      }
+    },
+    {
+      "name": "path-native-target-33b",
+      "comment": "TargetKind=2 TargetID 33 bytes (must be 1..32 B)",
+      "input": {
+        "kind": "cbor",
+        "record": "SubmitTelemetryRequest",
+        "cbor": "a80101025820a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d698677170301044d6465762d6c6170746f702d30310501061a6b49d200071a6b49d4580981a301020258216e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e0401"
+      },
+      "expect": {
+        "error": "bad_length"
+      }
+    },
+    {
+      "name": "path-seat-idx-on-native",
+      "comment": "SeatIdx forbidden when TargetKind == 2 (native_path)",
+      "input": {
+        "kind": "cbor",
+        "record": "SubmitTelemetryRequest",
+        "cbor": "a80101025820a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d698677170301044d6465762d6c6170746f702d30310501061a6b49d200071a6b49d4580981a401020247656e7472792d3103010401"
+      },
+      "expect": {
+        "error": "bad_fields"
+      }
+    },
+    {
+      "name": "path-seat-idx-65535",
+      "comment": "PathQualitySample SeatIdx = 65535 (must be 0..65534)",
+      "input": {
+        "kind": "cbor",
+        "record": "SubmitTelemetryRequest",
+        "cbor": "a80101025820a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d698677170301044d6465762d6c6170746f702d30310501061a6b49d200071a6b49d4580981a401010250bbb6b289b7111cfb04d35da23dd9d3d60319ffff0401"
+      },
+      "expect": {
+        "error": "bad_value"
+      }
+    },
+    {
+      "name": "path-tier-4",
+      "comment": "PathQualitySample Tier outside 1..3",
+      "input": {
+        "kind": "cbor",
+        "record": "SubmitTelemetryRequest",
+        "cbor": "a80101025820a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d698677170301044d6465762d6c6170746f702d30310501061a6b49d200071a6b49d4580981a301010250bbb6b289b7111cfb04d35da23dd9d3d60404"
+      },
+      "expect": {
+        "error": "bad_value"
+      }
+    },
+    {
+      "name": "path-profile-3",
+      "comment": "PathQualitySample Profile outside 1..2",
+      "input": {
+        "kind": "cbor",
+        "record": "SubmitTelemetryRequest",
+        "cbor": "a80101025820a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d698677170301044d6465762d6c6170746f702d30310501061a6b49d200071a6b49d4580981a401010250bbb6b289b7111cfb04d35da23dd9d3d604010503"
+      },
+      "expect": {
+        "error": "bad_value"
+      }
+    },
+    {
+      "name": "path-rtt-p95-lt-p50",
+      "comment": "PathQualitySample RTTp95Ms < RTTp50Ms",
+      "input": {
+        "kind": "cbor",
+        "record": "SubmitTelemetryRequest",
+        "cbor": "a80101025820a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d698677170301044d6465762d6c6170746f702d30310501061a6b49d200071a6b49d4580981a501010250bbb6b289b7111cfb04d35da23dd9d3d60401061878071850"
+      },
+      "expect": {
+        "error": "bad_value"
+      }
+    },
+    {
+      "name": "path-loss-ppm-over-million",
+      "comment": "PathQualitySample LossPPM > 1_000_000",
+      "input": {
+        "kind": "cbor",
+        "record": "SubmitTelemetryRequest",
+        "cbor": "a80101025820a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d698677170301044d6465762d6c6170746f702d30310501061a6b49d200071a6b49d4580981a401010250bbb6b289b7111cfb04d35da23dd9d3d60401081a000f4241"
+      },
+      "expect": {
+        "error": "bad_value"
+      }
+    },
+    {
+      "name": "path-success-class-5",
+      "comment": "PathQualitySample SuccessClass outside 1..4",
+      "input": {
+        "kind": "cbor",
+        "record": "SubmitTelemetryRequest",
+        "cbor": "a80101025820a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d698677170301044d6465762d6c6170746f702d30310501061a6b49d200071a6b49d4580981a401010250bbb6b289b7111cfb04d35da23dd9d3d604010905"
+      },
+      "expect": {
+        "error": "bad_value"
+      }
+    },
+    {
+      "name": "path-failure-class-11",
+      "comment": "FailureClassCount Class outside 1..10",
+      "input": {
+        "kind": "cbor",
+        "record": "SubmitTelemetryRequest",
+        "cbor": "a80101025820a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d698677170301044d6465762d6c6170746f702d30310501061a6b49d200071a6b49d4580981a401010250bbb6b289b7111cfb04d35da23dd9d3d604010b81a2010b0201"
+      },
+      "expect": {
+        "error": "bad_value"
+      }
+    },
+    {
+      "name": "path-failure-count-zero",
+      "comment": "FailureClassCount Count = 0 (must be >= 1)",
+      "input": {
+        "kind": "cbor",
+        "record": "SubmitTelemetryRequest",
+        "cbor": "a80101025820a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d698677170301044d6465762d6c6170746f702d30310501061a6b49d200071a6b49d4580981a401010250bbb6b289b7111cfb04d35da23dd9d3d604010b81a201010200"
+      },
+      "expect": {
+        "error": "bad_value"
+      }
+    },
+    {
+      "name": "path-failures-unsorted",
+      "comment": "PathQualitySample Failures not strictly ascending by Class",
+      "input": {
+        "kind": "cbor",
+        "record": "SubmitTelemetryRequest",
+        "cbor": "a80101025820a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d698677170301044d6465762d6c6170746f702d30310501061a6b49d200071a6b49d4580981a401010250bbb6b289b7111cfb04d35da23dd9d3d604010b82a201020201a201010201"
+      },
+      "expect": {
+        "error": "bad_order"
+      }
+    },
+    {
+      "name": "path-throughput-bucket-7",
+      "comment": "ThroughputBucket Bucket > 6",
+      "input": {
+        "kind": "cbor",
+        "record": "SubmitTelemetryRequest",
+        "cbor": "a80101025820a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d698677170301044d6465762d6c6170746f702d30310501061a6b49d200071a6b49d4580981a401010250bbb6b289b7111cfb04d35da23dd9d3d604010c81a201070201"
+      },
+      "expect": {
+        "error": "bad_value"
+      }
+    },
+    {
+      "name": "path-throughput-count-zero",
+      "comment": "ThroughputBucket Count = 0 (must be >= 1)",
+      "input": {
+        "kind": "cbor",
+        "record": "SubmitTelemetryRequest",
+        "cbor": "a80101025820a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d698677170301044d6465762d6c6170746f702d30310501061a6b49d200071a6b49d4580981a401010250bbb6b289b7111cfb04d35da23dd9d3d604010c81a201000200"
+      },
+      "expect": {
+        "error": "bad_value"
+      }
+    },
+    {
+      "name": "path-throughput-unsorted",
+      "comment": "ThroughputBuckets not strictly ascending by Bucket",
+      "input": {
+        "kind": "cbor",
+        "record": "SubmitTelemetryRequest",
+        "cbor": "a80101025820a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d698677170301044d6465762d6c6170746f702d30310501061a6b49d200071a6b49d4580981a401010250bbb6b289b7111cfb04d35da23dd9d3d604010c82a201020201a201010201"
+      },
+      "expect": {
+        "error": "bad_order"
+      }
+    },
+    {
+      "name": "path-throughput-over-cap",
+      "comment": "ThroughputBuckets exceeds cap (8 items)",
+      "input": {
+        "kind": "cbor",
+        "record": "SubmitTelemetryRequest",
+        "cbor": "a80101025820a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d698677170301044d6465762d6c6170746f702d30310501061a6b49d200071a6b49d4580981a401010250bbb6b289b7111cfb04d35da23dd9d3d604010c89a201000201a201010201a201020201a201030201a201040201a201050201a201060201a201070201a201080201"
+      },
+      "expect": {
+        "error": "bad_value"
+      }
+    },
+    {
+      "name": "usage-resource-15b-with-seat",
+      "comment": "SeatTrafficSample with SeatIdx requires 16-byte ResourceID",
+      "input": {
+        "kind": "cbor",
+        "record": "SubmitTelemetryRequest",
+        "cbor": "a80101025820a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d698677170301044d6465762d6c6170746f702d30310501061a6b49d200071a6b49d4580a81a4014fbbb6b289b7111cfb04d35da23dd9d30201041903e8051907d0"
+      },
+      "expect": {
+        "error": "bad_length"
+      }
+    },
+    {
+      "name": "usage-resource-33b",
+      "comment": "SeatTrafficSample ResourceID > 32 bytes",
+      "input": {
+        "kind": "cbor",
+        "record": "SubmitTelemetryRequest",
+        "cbor": "a80101025820a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d698677170301044d6465762d6c6170746f702d30310501061a6b49d200071a6b49d4580a81a3015821727272727272727272727272727272727272727272727272727272727272727272041903e8051907d0"
+      },
+      "expect": {
+        "error": "bad_length"
+      }
+    },
+    {
+      "name": "usage-consumer-33b",
+      "comment": "SeatTrafficSample Consumer > 32 bytes",
+      "input": {
+        "kind": "cbor",
+        "record": "SubmitTelemetryRequest",
+        "cbor": "a80101025820a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d698677170301044d6465762d6c6170746f702d30310501061a6b49d200071a6b49d4580a81a40150bbb6b289b7111cfb04d35da23dd9d3d6035821636363636363636363636363636363636363636363636363636363636363636363041903e8051907d0"
+      },
+      "expect": {
+        "error": "bad_length"
+      }
+    },
+    {
+      "name": "usage-seat-idx-65535",
+      "comment": "SeatTrafficSample SeatIdx = 65535 (must be 0..65534)",
+      "input": {
+        "kind": "cbor",
+        "record": "SubmitTelemetryRequest",
+        "cbor": "a80101025820a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d698677170301044d6465762d6c6170746f702d30310501061a6b49d200071a6b49d4580a81a40150bbb6b289b7111cfb04d35da23dd9d3d60219ffff041903e8051907d0"
+      },
+      "expect": {
+        "error": "bad_value"
+      }
+    },
+    {
+      "name": "usage-probe-gt-total",
+      "comment": "SeatTrafficSample ProbeBytes > UpBytes + DownBytes",
+      "input": {
+        "kind": "cbor",
+        "record": "SubmitTelemetryRequest",
+        "cbor": "a80101025820a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d698677170301044d6465762d6c6170746f702d30310501061a6b49d200071a6b49d4580a81a40150bbb6b289b7111cfb04d35da23dd9d3d60418640518c80619012d"
+      },
+      "expect": {
+        "error": "bad_value"
+      }
+    },
+    {
+      "name": "resp-status-4",
+      "comment": "SubmitTelemetryResponse Status outside 1..3",
+      "input": {
+        "kind": "cbor",
+        "record": "SubmitTelemetryResponse",
+        "cbor": "a4010102040301041a6b49d458"
+      },
+      "expect": {
+        "error": "bad_value"
+      }
+    },
+    {
+      "name": "resp-reason-on-accepted",
+      "comment": "SubmitTelemetryResponse accepted forbids Reason",
+      "input": {
+        "kind": "cbor",
+        "record": "SubmitTelemetryResponse",
+        "cbor": "a5010102010301041a6b49d4580666756e75736564"
+      },
+      "expect": {
+        "error": "bad_fields"
+      }
+    },
+    {
+      "name": "resp-reason-on-duplicate",
+      "comment": "SubmitTelemetryResponse duplicate forbids Reason",
+      "input": {
+        "kind": "cbor",
+        "record": "SubmitTelemetryResponse",
+        "cbor": "a5010102020301041a6b49d4580666756e75736564"
+      },
+      "expect": {
+        "error": "bad_fields"
+      }
+    },
+    {
+      "name": "resp-missing-reason-on-rejected",
+      "comment": "SubmitTelemetryResponse rejected requires Reason",
+      "input": {
+        "kind": "cbor",
+        "record": "SubmitTelemetryResponse",
+        "cbor": "a4010102030301041a6b49d458"
+      },
+      "expect": {
+        "error": "bad_fields"
+      }
+    },
+    {
+      "name": "cohort-resource-15b",
+      "comment": "TeleCohort ResourceID must be 16 bytes",
+      "input": {
+        "kind": "cbor",
+        "record": "TeleCohort",
+        "cbor": "a50101024fbbb6b289b7111cfb04d35da23dd9d3036a44452f41533634353030041a6b49d4580505"
+      },
+      "expect": {
+        "error": "bad_length"
+      }
+    },
+    {
+      "name": "cohort-invalid-grammar",
+      "comment": "TeleCohort Cohort must match CC/AS<n>[/<type>]",
+      "input": {
+        "kind": "cbor",
+        "record": "TeleCohort",
+        "cbor": "a501010250bbb6b289b7111cfb04d35da23dd9d3d6036664652f415331041a6b49d4580505"
+      },
+      "expect": {
+        "error": "bad_value"
+      }
+    },
+    {
+      "name": "cohort-window-unaligned",
+      "comment": "TeleCohort WindowEnd must be a multiple of 60",
+      "input": {
+        "kind": "cbor",
+        "record": "TeleCohort",
+        "cbor": "a501010250bbb6b289b7111cfb04d35da23dd9d3d6036a44452f41533634353030041a6b49d4590505"
+      },
+      "expect": {
+        "error": "bad_value"
+      }
+    },
+    {
+      "name": "cohort-k-anonymity-4",
+      "comment": "TeleCohort DeviceCount < 5 violates k-anonymity",
+      "input": {
+        "kind": "cbor",
+        "record": "TeleCohort",
+        "cbor": "a501010250bbb6b289b7111cfb04d35da23dd9d3d6036a44452f41533634353030041a6b49d4580504"
+      },
+      "expect": {
+        "error": "bad_value"
+      }
+    },
+    {
+      "name": "cohort-success-ppm-over-million",
+      "comment": "TeleCohort SuccessPPM > 1_000_000",
+      "input": {
+        "kind": "cbor",
+        "record": "TeleCohort",
+        "cbor": "a601010250bbb6b289b7111cfb04d35da23dd9d3d6036a44452f41533634353030041a6b49d4580505081a000f4241"
+      },
+      "expect": {
+        "error": "bad_value"
+      }
+    },
+    {
+      "name": "cohort-failures-unsorted",
+      "comment": "TeleCohort Failures not strictly ascending by Class",
+      "input": {
+        "kind": "cbor",
+        "record": "TeleCohort",
+        "cbor": "a601010250bbb6b289b7111cfb04d35da23dd9d3d6036a44452f41533634353030041a6b49d45805050b82a201030201a201020201"
+      },
+      "expect": {
+        "error": "bad_order"
+      }
+    },
+    {
+      "name": "attr-resource-15b",
+      "comment": "DirectUsageAttribution ResourceID must be 16 bytes",
+      "input": {
+        "kind": "cbor",
+        "record": "DirectUsageAttribution",
+        "cbor": "a70101024fbbb6b289b7111cfb04d35da23dd9d3031a6b49d200041a6b49d458051903e8061903840700"
+      },
+      "expect": {
+        "error": "bad_length"
+      }
+    },
+    {
+      "name": "attr-unreliable-below-streak",
+      "comment": "DirectUsageAttribution Unreliable=true with ShortfallStreak < 3",
+      "input": {
+        "kind": "cbor",
+        "record": "DirectUsageAttribution",
+        "cbor": "a801010250bbb6b289b7111cfb04d35da23dd9d3d6031a6b49d200041a6b49d458051903e806190384070208f5"
+      },
+      "expect": {
+        "error": "bad_value"
+      }
+    },
+    {
+      "name": "attr-missing-unreliable-at-streak-3",
+      "comment": "DirectUsageAttribution Unreliable must be true when ShortfallStreak >= 3",
+      "input": {
+        "kind": "cbor",
+        "record": "DirectUsageAttribution",
+        "cbor": "a701010250bbb6b289b7111cfb04d35da23dd9d3d6031a6b49d200041a6b49d458051903e8061903840703"
+      },
+      "expect": {
+        "error": "bad_value"
+      }
+    },
+    {
+      "name": "proto-device-sender-mismatch",
+      "comment": "device SenderID does not match bundle_token device_id",
+      "input": {
+        "kind": "telemetry_check",
+        "action": "auth",
+        "sender_kind": 1,
+        "sender_id": "6465762d6c6170746f702d3031",
+        "credential_id": "6f746865722d646576696365"
+      },
+      "expect": {
+        "error": "forbidden"
+      }
+    },
+    {
+      "name": "proto-node-sender-mismatch",
+      "comment": "node SenderID does not match mTLS node_id",
+      "input": {
+        "kind": "telemetry_check",
+        "action": "auth",
+        "sender_kind": 2,
+        "sender_id": "06ba3867edb1baad48ff43dc1a28e4463a6110976c3712da508d3bcabb1202e2",
+        "credential_id": "6a9bae4b36796fdd87ef3b626ead05cdf9dce88182be20dc2112ecf9baa88a8e"
+      },
+      "expect": {
+        "error": "forbidden"
+      }
+    },
+    {
+      "name": "proto-body-over-32k",
+      "comment": "SubmitTelemetry request body exceeds 32 KiB cap",
+      "input": {
+        "kind": "telemetry_check",
+        "action": "size",
+        "body_bytes": 32769
+      },
+      "expect": {
+        "error": "payload_too_large"
+      }
+    },
+    {
+      "name": "proto-bad-interval-unaligned",
+      "comment": "SubmitTelemetry IntervalStart not aligned to 60 s",
+      "input": {
+        "kind": "telemetry_check",
+        "action": "interval",
+        "interval_start": 1800000015,
+        "interval_end": 1800000600,
+        "authority_now": 1800000600
+      },
+      "expect": {
+        "error": "bad_interval"
+      }
+    },
+    {
+      "name": "proto-bad-interval-over-3600",
+      "comment": "SubmitTelemetry interval longer than 3600 s",
+      "input": {
+        "kind": "telemetry_check",
+        "action": "interval",
+        "interval_start": 1799996940,
+        "interval_end": 1800000600,
+        "authority_now": 1800000600
+      },
+      "expect": {
+        "error": "bad_interval"
+      }
+    },
+    {
+      "name": "proto-clock-skew-future",
+      "comment": "SubmitTelemetry IntervalEnd more than 600 s ahead of authority_now",
+      "input": {
+        "kind": "telemetry_check",
+        "action": "interval",
+        "interval_start": 1800000660,
+        "interval_end": 1800001260,
+        "authority_now": 1800000600
+      },
+      "expect": {
+        "error": "clock_skew"
+      }
+    },
+    {
+      "name": "proto-clock-skew-past",
+      "comment": "SubmitTelemetry IntervalEnd more than 600 s behind authority_now",
+      "input": {
+        "kind": "telemetry_check",
+        "action": "interval",
+        "interval_start": 1799999340,
+        "interval_end": 1799999940,
+        "authority_now": 1800000600
+      },
+      "expect": {
+        "error": "clock_skew"
+      }
+    },
+    {
+      "name": "proto-stale-seq-lower",
+      "comment": "SubmitTelemetry Seq < last_seq rejected as stale_seq",
+      "input": {
+        "kind": "telemetry_check",
+        "action": "replay",
+        "seq": 4,
+        "last_seq": 5,
+        "req_hash": "9f286938cbf5e8a4737ab202d995e4ac12098770842228ce825379be188cf93a",
+        "last_req_hash": "633802b2e57c7228363758cec46a67ac0de6aaab7aba1aa0f39684e34618af6f",
+        "interval_start": 1800000600,
+        "last_interval_end": 1800000600
+      },
+      "expect": {
+        "error": "stale_seq"
+      }
+    },
+    {
+      "name": "proto-stale-seq-same-diff-hash",
+      "comment": "SubmitTelemetry Seq == last_seq with different payload hash",
+      "input": {
+        "kind": "telemetry_check",
+        "action": "replay",
+        "seq": 5,
+        "last_seq": 5,
+        "req_hash": "9f286938cbf5e8a4737ab202d995e4ac12098770842228ce825379be188cf93a",
+        "last_req_hash": "633802b2e57c7228363758cec46a67ac0de6aaab7aba1aa0f39684e34618af6f",
+        "interval_start": 1800000600,
+        "last_interval_end": 1800000600
+      },
+      "expect": {
+        "error": "stale_seq"
+      }
+    },
+    {
+      "name": "proto-overlapping-interval",
+      "comment": "SubmitTelemetry Seq > last_seq with IntervalStart < last_interval_end",
+      "input": {
+        "kind": "telemetry_check",
+        "action": "replay",
+        "seq": 6,
+        "last_seq": 5,
+        "req_hash": "9f286938cbf5e8a4737ab202d995e4ac12098770842228ce825379be188cf93a",
+        "last_req_hash": "633802b2e57c7228363758cec46a67ac0de6aaab7aba1aa0f39684e34618af6f",
+        "interval_start": 1800000540,
+        "last_interval_end": 1800000600
+      },
+      "expect": {
+        "error": "overlapping_interval"
+      }
+    }
+  ]
+}

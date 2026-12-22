@@ -1,0 +1,489 @@
+{
+  "suite": "chain/encoding_errors",
+  "version": 1,
+  "spec": "docs/CONTROL_PLANE.md §3.4-3.7; ADR-0016, ADR-0017, ADR-0021",
+  "generator": "spec/vectors/chain/gen_reference.py",
+  "description": "Negative decode and static-check vectors for AUM records (docs/CONTROL_PLANE.md §3.4-3.5, ADR-0016, ADR-0017, ADR-0021). input.cbor is the raw encoded AUM bytes; expect.error is the first failing decode or §3.5 step 1-4 error code.",
+  "cases": [
+    {
+      "name": "cbor-non-minimal-version",
+      "comment": "Version 1 encoded as 0x18 0x01",
+      "input": {
+        "cbor": "a6011801020104a60101025820d93fcc676012af4ad0407a58d8cca1f3941b3dc8dbb713d8024dd81656e231380301041864058167636861696e3a2a0664726f6f7408a2016b6578616d706c652d6e65740218640a1a00010000178182582028877264cb3477051090a4e70f164a25420a922cfb84e8bd6aa2dfe6e6eca7d55840c4cd56872581177b24dc5a89fd2c26b560ec91cbcdb408cdc30e8be1c9795b6ebd1428c4554fe7e2ff8bba2463a1344b056793eadcdfb60bc449f84a2cb68200"
+      },
+      "expect": {
+        "error": "non_minimal"
+      }
+    },
+    {
+      "name": "cbor-key-order",
+      "comment": "AUM map keys 1 and 2 out of canonical order",
+      "input": {
+        "cbor": "a4020801010358209f654694fc78efcdee0d0e4acaeec462b40518996fa05dd3c3fd2cc14628aa990a01"
+      },
+      "expect": {
+        "error": "key_order"
+      }
+    },
+    {
+      "name": "cbor-duplicate-key",
+      "comment": "duplicate map key 1",
+      "input": {
+        "cbor": "a201010101"
+      },
+      "expect": {
+        "error": "duplicate_key"
+      }
+    },
+    {
+      "name": "cbor-trailing-bytes",
+      "comment": "trailing byte after valid Genesis AUM",
+      "input": {
+        "cbor": "a60101020104a60101025820d93fcc676012af4ad0407a58d8cca1f3941b3dc8dbb713d8024dd81656e231380301041864058167636861696e3a2a0664726f6f7408a2016b6578616d706c652d6e65740218640a1a00010000178182582028877264cb3477051090a4e70f164a25420a922cfb84e8bd6aa2dfe6e6eca7d55840c4cd56872581177b24dc5a89fd2c26b560ec91cbcdb408cdc30e8be1c9795b6ebd1428c4554fe7e2ff8bba2463a1344b056793eadcdfb60bc449f84a2cb6820000"
+      },
+      "expect": {
+        "error": "trailing_bytes"
+      }
+    },
+    {
+      "name": "cbor-indefinite-map",
+      "comment": "indefinite-length CBOR map header",
+      "input": {
+        "cbor": "bf010102080358209f654694fc78efcdee0d0e4acaeec462b40518996fa05dd3c3fd2cc14628aa990a01ff"
+      },
+      "expect": {
+        "error": "indefinite_length"
+      }
+    },
+    {
+      "name": "cbor-float-created",
+      "comment": "Created encoded as float16 instead of uint64",
+      "input": {
+        "cbor": "a4010102080358209f654694fc78efcdee0d0e4acaeec462b40518996fa05dd3c3fd2cc14628aa990af93c00"
+      },
+      "expect": {
+        "error": "float"
+      }
+    },
+    {
+      "name": "cbor-negative-key",
+      "comment": "negative integer record key",
+      "input": {
+        "cbor": "a5010102080358209f654694fc78efcdee0d0e4acaeec462b40518996fa05dd3c3fd2cc14628aa990a012001"
+      },
+      "expect": {
+        "error": "record_key"
+      }
+    },
+    {
+      "name": "null-keydef-public",
+      "comment": "null in required KeyDef.public",
+      "input": {
+        "cbor": "a6010102020358209f654694fc78efcdee0d0e4acaeec462b40518996fa05dd3c3fd2cc14628aa9904a5010102f60303040a05816c706f6c6963793a77726974650a1a00740000178182582028877264cb3477051090a4e70f164a25420a922cfb84e8bd6aa2dfe6e6eca7d5584001c54ffd786c57e772269a105fc4b20ab840550073728441e56d25c0d9cab4b5a1d7516b182afc09bc2f338a9bfb03b73460ccb2a5af8b2990a546e90069c70b"
+      },
+      "expect": {
+        "error": "non_canonical_record"
+      }
+    },
+    {
+      "name": "null-keydef-scopes",
+      "comment": "null in required KeyDef.scopes",
+      "input": {
+        "cbor": "a6010102020358209f654694fc78efcdee0d0e4acaeec462b40518996fa05dd3c3fd2cc14628aa9904a5010102582097366e023b136f7997fa16b16eae110d38694e8d59c9bcf0fea4a089252b70500303040a05f60a1a00750000178182582028877264cb3477051090a4e70f164a25420a922cfb84e8bd6aa2dfe6e6eca7d55840b83d0f2f4104aa45fd3c1524eb1b5f2ee044ff0bcf181f34e74446be41f517115034a2121f43636c0c2cdec97e15814c282d076f0b0c27cac22a03802077a60e"
+      },
+      "expect": {
+        "error": "non_canonical_record"
+      }
+    },
+    {
+      "name": "null-update-scopes",
+      "comment": "null in required KeyUpdate.scopes",
+      "input": {
+        "cbor": "a7010102040358209f654694fc78efcdee0d0e4acaeec462b40518996fa05dd3c3fd2cc14628aa99055820f58e0975aeb26821bfcb91cbd89486340203e3c93b1dc108a2cde08fce7c4edc06a2010a02f60a1a00760000178182582028877264cb3477051090a4e70f164a25420a922cfb84e8bd6aa2dfe6e6eca7d55840dd92a71a0385979d8f200432b05b2084853caaa0afac34d012f4546c87fec9add83c0814ad4afd722d87a21d7768502dac73e9af5a9d60ff8d087a99af85fc0d"
+      },
+      "expect": {
+        "error": "non_canonical_record"
+      }
+    },
+    {
+      "name": "null-checkpoint-keys",
+      "comment": "null in required ChainState.keys",
+      "input": {
+        "cbor": "a6010102060358209f654694fc78efcdee0d0e4acaeec462b40518996fa05dd3c3fd2cc14628aa9909a201a2016b6578616d706c652d6e657402186402f60a1a00770000178182582028877264cb3477051090a4e70f164a25420a922cfb84e8bd6aa2dfe6e6eca7d55840d71ac92f479a970b18df0d8db02adc0df29fe51ec3a85c1034337d6a1025972a9b8835a3ce4de16889217bf29e23159a2d600fcef67bc2a5420bd55504f05f07"
+      },
+      "expect": {
+        "error": "non_canonical_record"
+      }
+    },
+    {
+      "name": "null-anchor-checkpoint-op",
+      "comment": "null in required LogAnchor.checkpoint_op",
+      "input": {
+        "cbor": "a6010102070358209f654694fc78efcdee0d0e4acaeec462b40518996fa05dd3c3fd2cc14628aa990a1a007800000ba201f602582016f6a6734830e94113216c7a2445a681c2a8e7d78e5fb5588c0a6674daf07598178182582028877264cb3477051090a4e70f164a25420a922cfb84e8bd6aa2dfe6e6eca7d558402f777659ea7c62465a95ae65a961135f844e5b057fbb11a266a6ba0c7451766a7652fb30d9175f891a5d29eb7862dc853e54dd8b3366d133684b862e1876530e"
+      },
+      "expect": {
+        "error": "non_canonical_record"
+      }
+    },
+    {
+      "name": "null-anchor-state-digest",
+      "comment": "null in required LogAnchor.state_digest",
+      "input": {
+        "cbor": "a6010102070358209f654694fc78efcdee0d0e4acaeec462b40518996fa05dd3c3fd2cc14628aa990a1a007900000ba2015820cf4521b784e2aa9045557f6c1a06f975b6ca3b9122c48e76902c545de793613602f6178182582028877264cb3477051090a4e70f164a25420a922cfb84e8bd6aa2dfe6e6eca7d558407dc4ad06e63706fb7c990034053ab83559bf06dca81bfdcc589afaa069a6afbef06bed7284d96af7e1f2ccf1750ea51c93a1979eaa21e1dc1db8aa6a77c03304"
+      },
+      "expect": {
+        "error": "non_canonical_record"
+      }
+    },
+    {
+      "name": "empty-optional-prev",
+      "comment": "empty byte string written for optional Prev",
+      "input": {
+        "cbor": "a40101020803400a1a007a0000"
+      },
+      "expect": {
+        "error": "non_canonical_record"
+      }
+    },
+    {
+      "name": "empty-optional-label",
+      "comment": "empty string written for optional KeyDef.label",
+      "input": {
+        "cbor": "a6010102020358209f654694fc78efcdee0d0e4acaeec462b40518996fa05dd3c3fd2cc14628aa9904a6010102582097366e023b136f7997fa16b16eae110d38694e8d59c9bcf0fea4a089252b70500303040a05816c706f6c6963793a777269746506600a1a007b0000178182582028877264cb3477051090a4e70f164a25420a922cfb84e8bd6aa2dfe6e6eca7d5584083f2fc86600446a2b6e3f00385e50abb54b45600ad6aee9e14a2ad0463288c3691920285834c569ee96bc16c7d9f7c7f1115343d290d8b0e1341a8382a818700"
+      },
+      "expect": {
+        "error": "non_canonical_record"
+      }
+    },
+    {
+      "name": "empty-optional-not-after",
+      "comment": "explicit 0 written for optional KeyDef.not_after",
+      "input": {
+        "cbor": "a6010102020358209f654694fc78efcdee0d0e4acaeec462b40518996fa05dd3c3fd2cc14628aa9904a6010102582097366e023b136f7997fa16b16eae110d38694e8d59c9bcf0fea4a089252b70500303040a05816c706f6c6963793a777269746507000a1a007c0000178182582028877264cb3477051090a4e70f164a25420a922cfb84e8bd6aa2dfe6e6eca7d55840dfc42dbfd0b4f2fc43b57755c46f4d3a1807c312b63a78cf1abd7b050e8218fdfecb181ad190fcffabe2f954295d30cb8a208fc9d05cec9cb37db11a0c0ea409"
+      },
+      "expect": {
+        "error": "non_canonical_record"
+      }
+    },
+    {
+      "name": "empty-optional-signatures",
+      "comment": "empty array written for optional Signatures",
+      "input": {
+        "cbor": "a5010102080358209f654694fc78efcdee0d0e4acaeec462b40518996fa05dd3c3fd2cc14628aa990a1a007d00001780"
+      },
+      "expect": {
+        "error": "non_canonical_record"
+      }
+    },
+    {
+      "name": "empty-optional-revoked",
+      "comment": "empty array written for optional ChainState.revoked",
+      "input": {
+        "cbor": "a6010102060358209f654694fc78efcdee0d0e4acaeec462b40518996fa05dd3c3fd2cc14628aa9909a301a2016b6578616d706c652d6e65740218640281a60101025820d93fcc676012af4ad0407a58d8cca1f3941b3dc8dbb713d8024dd81656e231380301041864058167636861696e3a2a0664726f6f7403800a1a007e0000178182582028877264cb3477051090a4e70f164a25420a922cfb84e8bd6aa2dfe6e6eca7d5584075c573852ac271aba51a25687268a27727648b0ffcc6c64baa5c2dac622fd360d5117ec2b0bb7a9483703c95dbe500282775e1f4bff80628ae3cd971064b160d"
+      },
+      "expect": {
+        "error": "non_canonical_record"
+      }
+    },
+    {
+      "name": "sig-pair-1-elem",
+      "comment": "signature array entry with 1 element instead of 2",
+      "input": {
+        "cbor": "a5010102080358209f654694fc78efcdee0d0e4acaeec462b40518996fa05dd3c3fd2cc14628aa990a1a007f0000178181582028877264cb3477051090a4e70f164a25420a922cfb84e8bd6aa2dfe6e6eca7d5"
+      },
+      "expect": {
+        "error": "type"
+      }
+    },
+    {
+      "name": "sig-pair-3-elem",
+      "comment": "signature array entry with 3 elements instead of 2",
+      "input": {
+        "cbor": "a5010102080358209f654694fc78efcdee0d0e4acaeec462b40518996fa05dd3c3fd2cc14628aa990a1a00800000178183582028877264cb3477051090a4e70f164a25420a922cfb84e8bd6aa2dfe6e6eca7d5584000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000582028877264cb3477051090a4e70f164a25420a922cfb84e8bd6aa2dfe6e6eca7d5"
+      },
+      "expect": {
+        "error": "type"
+      }
+    },
+    {
+      "name": "revoked-pair-1-elem",
+      "comment": "ChainState.revoked entry with 1 element instead of 2",
+      "input": {
+        "cbor": "a6010102060358209f654694fc78efcdee0d0e4acaeec462b40518996fa05dd3c3fd2cc14628aa9909a301a2016b6578616d706c652d6e65740218640281a60101025820d93fcc676012af4ad0407a58d8cca1f3941b3dc8dbb713d8024dd81656e231380301041864058167636861696e3a2a0664726f6f740381815820f58e0975aeb26821bfcb91cbd89486340203e3c93b1dc108a2cde08fce7c4edc0a1a00810000178182582028877264cb3477051090a4e70f164a25420a922cfb84e8bd6aa2dfe6e6eca7d558408401ea6caed8127a081bef3c946a11daa8abcdfb7d8a4d74e6be0c81ddaf7be1c345e0680bb7ad6fb737abf427689582f70505874bfb6baae00d48ba25137102"
+      },
+      "expect": {
+        "error": "type"
+      }
+    },
+    {
+      "name": "revoked-pair-3-elem",
+      "comment": "ChainState.revoked entry with 3 elements instead of 2",
+      "input": {
+        "cbor": "a6010102060358209f654694fc78efcdee0d0e4acaeec462b40518996fa05dd3c3fd2cc14628aa9909a301a2016b6578616d706c652d6e65740218640281a60101025820d93fcc676012af4ad0407a58d8cca1f3941b3dc8dbb713d8024dd81656e231380301041864058167636861696e3a2a0664726f6f740381835820f58e0975aeb26821bfcb91cbd89486340203e3c93b1dc108a2cde08fce7c4edc01020a1a00820000178182582028877264cb3477051090a4e70f164a25420a922cfb84e8bd6aa2dfe6e6eca7d55840c5861b017556823530582e38da40a7e64b56c466b6c73db031996b93948d24d1f463fdd6efd395f013c7589fc7168b59f34a68eb8295f90068953736c8e68806"
+      },
+      "expect": {
+        "error": "type"
+      }
+    },
+    {
+      "name": "version-as-text",
+      "comment": "Version field encoded as text instead of uint8",
+      "input": {
+        "cbor": "a401613102080358209f654694fc78efcdee0d0e4acaeec462b40518996fa05dd3c3fd2cc14628aa990a01"
+      },
+      "expect": {
+        "error": "type"
+      }
+    },
+    {
+      "name": "bad-version-0",
+      "comment": "Version 0 rejected",
+      "input": {
+        "cbor": "a4010002080358209f654694fc78efcdee0d0e4acaeec462b40518996fa05dd3c3fd2cc14628aa990a01"
+      },
+      "expect": {
+        "error": "bad_version"
+      }
+    },
+    {
+      "name": "bad-version-2",
+      "comment": "Version 2 rejected",
+      "input": {
+        "cbor": "a4010202080358209f654694fc78efcdee0d0e4acaeec462b40518996fa05dd3c3fd2cc14628aa990a01"
+      },
+      "expect": {
+        "error": "bad_version"
+      }
+    },
+    {
+      "name": "bad-kind-0",
+      "comment": "Kind 0 rejected",
+      "input": {
+        "cbor": "a4010102000358209f654694fc78efcdee0d0e4acaeec462b40518996fa05dd3c3fd2cc14628aa990a1a00830000"
+      },
+      "expect": {
+        "error": "bad_kind"
+      }
+    },
+    {
+      "name": "bad-kind-9",
+      "comment": "Kind 9 rejected",
+      "input": {
+        "cbor": "a4010102090358209f654694fc78efcdee0d0e4acaeec462b40518996fa05dd3c3fd2cc14628aa990a1a00840000"
+      },
+      "expect": {
+        "error": "bad_kind"
+      }
+    },
+    {
+      "name": "genesis-missing-params",
+      "comment": "Genesis missing required Params field 8",
+      "input": {
+        "cbor": "a40101020104a60101025820d93fcc676012af4ad0407a58d8cca1f3941b3dc8dbb713d8024dd81656e231380301041864058167636861696e3a2a0664726f6f740a1a00850000"
+      },
+      "expect": {
+        "error": "bad_fields"
+      }
+    },
+    {
+      "name": "genesis-missing-key",
+      "comment": "Genesis missing required Key field 4",
+      "input": {
+        "cbor": "a40101020108a2016b6578616d706c652d6e65740218640a1a00860000"
+      },
+      "expect": {
+        "error": "bad_fields"
+      }
+    },
+    {
+      "name": "remove-key-with-key",
+      "comment": "RemoveKey carries forbidden Key field 4",
+      "input": {
+        "cbor": "a7010102030358209f654694fc78efcdee0d0e4acaeec462b40518996fa05dd3c3fd2cc14628aa9904a5010102582097366e023b136f7997fa16b16eae110d38694e8d59c9bcf0fea4a089252b70500303040a05816c706f6c6963793a7772697465055820f58e0975aeb26821bfcb91cbd89486340203e3c93b1dc108a2cde08fce7c4edc07a101010a1a00870000"
+      },
+      "expect": {
+        "error": "bad_fields"
+      }
+    },
+    {
+      "name": "update-key-missing-update",
+      "comment": "UpdateKey missing required Update field 6",
+      "input": {
+        "cbor": "a5010102040358209f654694fc78efcdee0d0e4acaeec462b40518996fa05dd3c3fd2cc14628aa99055820f58e0975aeb26821bfcb91cbd89486340203e3c93b1dc108a2cde08fce7c4edc0a1a00880000"
+      },
+      "expect": {
+        "error": "bad_fields"
+      }
+    },
+    {
+      "name": "update-params-missing-prev",
+      "comment": "UpdateParams missing required Prev field 3",
+      "input": {
+        "cbor": "a40101020508a2016b6578616d706c652d6e65740218640a1a00890000"
+      },
+      "expect": {
+        "error": "bad_fields"
+      }
+    },
+    {
+      "name": "checkpoint-missing-state",
+      "comment": "Checkpoint missing required Checkpoint field 9",
+      "input": {
+        "cbor": "a4010102060358209f654694fc78efcdee0d0e4acaeec462b40518996fa05dd3c3fd2cc14628aa990a1a008a0000"
+      },
+      "expect": {
+        "error": "bad_fields"
+      }
+    },
+    {
+      "name": "anchor-log-missing-anchor",
+      "comment": "AnchorLog missing required LogAnchor field 11",
+      "input": {
+        "cbor": "a4010102070358209f654694fc78efcdee0d0e4acaeec462b40518996fa05dd3c3fd2cc14628aa990a1a008b0000"
+      },
+      "expect": {
+        "error": "bad_fields"
+      }
+    },
+    {
+      "name": "prev-33b",
+      "comment": "Prev of 33 bytes (must be 32)",
+      "input": {
+        "cbor": "a4010102080358219f654694fc78efcdee0d0e4acaeec462b40518996fa05dd3c3fd2cc14628aa99000a1a008c0000"
+      },
+      "expect": {
+        "error": "bad_length"
+      }
+    },
+    {
+      "name": "key-id-33b",
+      "comment": "RemoveKey KeyID of 33 bytes (must be 32)",
+      "input": {
+        "cbor": "a6010102030358209f654694fc78efcdee0d0e4acaeec462b40518996fa05dd3c3fd2cc14628aa99055821f58e0975aeb26821bfcb91cbd89486340203e3c93b1dc108a2cde08fce7c4edc0007a101010a1a008d0000"
+      },
+      "expect": {
+        "error": "bad_length"
+      }
+    },
+    {
+      "name": "anchor-checkpoint-op-31b",
+      "comment": "LogAnchor CheckpointOp of 31 bytes (must be 32)",
+      "input": {
+        "cbor": "a5010102070358209f654694fc78efcdee0d0e4acaeec462b40518996fa05dd3c3fd2cc14628aa990a1a008e00000ba201581fcf4521b784e2aa9045557f6c1a06f975b6ca3b9122c48e76902c545de7936102582016f6a6734830e94113216c7a2445a681c2a8e7d78e5fb5588c0a6674daf07598"
+      },
+      "expect": {
+        "error": "bad_length"
+      }
+    },
+    {
+      "name": "anchor-state-digest-33b",
+      "comment": "LogAnchor StateDigest of 33 bytes (must be 32)",
+      "input": {
+        "cbor": "a5010102070358209f654694fc78efcdee0d0e4acaeec462b40518996fa05dd3c3fd2cc14628aa990a1a008f00000ba2015820cf4521b784e2aa9045557f6c1a06f975b6ca3b9122c48e76902c545de793613602582116f6a6734830e94113216c7a2445a681c2a8e7d78e5fb5588c0a6674daf0759800"
+      },
+      "expect": {
+        "error": "bad_length"
+      }
+    },
+    {
+      "name": "key-type-0",
+      "comment": "KeyDef.Type 0 outside 1..3",
+      "input": {
+        "cbor": "a5010102020358209f654694fc78efcdee0d0e4acaeec462b40518996fa05dd3c3fd2cc14628aa9904a5010002582097366e023b136f7997fa16b16eae110d38694e8d59c9bcf0fea4a089252b70500303040105800a1a00900000"
+      },
+      "expect": {
+        "error": "bad_value"
+      }
+    },
+    {
+      "name": "key-type-4",
+      "comment": "KeyDef.Type 4 outside 1..3",
+      "input": {
+        "cbor": "a5010102020358209f654694fc78efcdee0d0e4acaeec462b40518996fa05dd3c3fd2cc14628aa9904a5010402582097366e023b136f7997fa16b16eae110d38694e8d59c9bcf0fea4a089252b70500303040105800a1a00910000"
+      },
+      "expect": {
+        "error": "bad_value"
+      }
+    },
+    {
+      "name": "key-role-0",
+      "comment": "KeyDef.Role 0 outside 1..4",
+      "input": {
+        "cbor": "a5010102020358209f654694fc78efcdee0d0e4acaeec462b40518996fa05dd3c3fd2cc14628aa9904a5010102582097366e023b136f7997fa16b16eae110d38694e8d59c9bcf0fea4a089252b70500300040105800a1a00920000"
+      },
+      "expect": {
+        "error": "bad_value"
+      }
+    },
+    {
+      "name": "revoke-mode-0",
+      "comment": "RevokeSpec.Mode 0 outside 1..2",
+      "input": {
+        "cbor": "a6010102030358209f654694fc78efcdee0d0e4acaeec462b40518996fa05dd3c3fd2cc14628aa99055820f58e0975aeb26821bfcb91cbd89486340203e3c93b1dc108a2cde08fce7c4edc07a101000a1a00930000"
+      },
+      "expect": {
+        "error": "bad_value"
+      }
+    },
+    {
+      "name": "update-key-unsorted-scopes",
+      "comment": "KeyUpdate.Scopes not strictly byte-ascending",
+      "input": {
+        "cbor": "a6010102040358209f654694fc78efcdee0d0e4acaeec462b40518996fa05dd3c3fd2cc14628aa99055820f58e0975aeb26821bfcb91cbd89486340203e3c93b1dc108a2cde08fce7c4edc06a2010a02826b75736572733a77726974656b6e6f6465733a77726974650a1a00940000"
+      },
+      "expect": {
+        "error": "bad_value"
+      }
+    },
+    {
+      "name": "update-key-dup-scopes",
+      "comment": "KeyUpdate.Scopes contains duplicate",
+      "input": {
+        "cbor": "a6010102040358209f654694fc78efcdee0d0e4acaeec462b40518996fa05dd3c3fd2cc14628aa99055820f58e0975aeb26821bfcb91cbd89486340203e3c93b1dc108a2cde08fce7c4edc06a2010a02826b6e6f6465733a77726974656b6e6f6465733a77726974650a1a00950000"
+      },
+      "expect": {
+        "error": "bad_value"
+      }
+    },
+    {
+      "name": "genesis-zero-threshold",
+      "comment": "Genesis ChainThreshold 0",
+      "input": {
+        "cbor": "a50101020104a60101025820d93fcc676012af4ad0407a58d8cca1f3941b3dc8dbb713d8024dd81656e231380301041864058167636861696e3a2a0664726f6f7408a2016b6578616d706c652d6e657402000a1a00960000"
+      },
+      "expect": {
+        "error": "bad_value"
+      }
+    },
+    {
+      "name": "key-type-3-reserved",
+      "comment": "KeyDef.Type 3 (webauthn-ed25519) is reserved",
+      "input": {
+        "cbor": "a5010102020358209f654694fc78efcdee0d0e4acaeec462b40518996fa05dd3c3fd2cc14628aa9904a5010302582097366e023b136f7997fa16b16eae110d38694e8d59c9bcf0fea4a089252b70500303040105800a1a00970000"
+      },
+      "expect": {
+        "error": "unsupported_key_type"
+      }
+    },
+    {
+      "name": "bad-genesis-recovery",
+      "comment": "Genesis KeyDef.Role must be root (1), got recovery (2)",
+      "input": {
+        "cbor": "a50101020104a50101025820f5c50401cbcdb5110d76ca102fc712595a538b54b9af1d4d6aa5a5a970cd16980302041864058167636861696e3a2a08a2016b6578616d706c652d6e65740218640a1a00980000"
+      },
+      "expect": {
+        "error": "bad_genesis"
+      }
+    },
+    {
+      "name": "key-not-admissible-short",
+      "comment": "Genesis KeyDef.Public of 31 bytes",
+      "input": {
+        "cbor": "a50101020104a5010102581fd93fcc676012af4ad0407a58d8cca1f3941b3dc8dbb713d8024dd81656e2310301041864058167636861696e3a2a08a2016b6578616d706c652d6e65740218640a1a00990000"
+      },
+      "expect": {
+        "error": "key_not_admissible"
+      }
+    }
+  ]
+}

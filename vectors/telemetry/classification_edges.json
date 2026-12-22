@@ -1,0 +1,210 @@
+{
+  "suite": "telemetry/classification_edges",
+  "version": 1,
+  "spec": "spec/telemetry/README.md",
+  "generator": "spec/vectors/telemetry/gen_reference.py",
+  "description": "Additive negative and edge-case gap classification and torn-envelope recovery vectors (spec/telemetry/README.md \u00a72, \u00a75).",
+  "cases": [
+    {
+      "name": "silence_gap",
+      "comment": "Gap > 150s inside an awake online session emits a silence gap.",
+      "input": {
+        "file": "edge_silence_gap.jsonl"
+      },
+      "expect": {
+        "sessions": [
+          {
+            "session_id": "10000000000000000000000000000001",
+            "start": "2026-12-15T11:00:00.000Z",
+            "end": "2026-12-15T11:04:00.000Z",
+            "end_reason": "signal",
+            "events": 4
+          }
+        ],
+        "gaps": [
+          {
+            "kind": "silence",
+            "start": "2026-12-15T11:00:00.000Z",
+            "end": "2026-12-15T11:03:00.000Z",
+            "session_id": "10000000000000000000000000000001"
+          }
+        ],
+        "switches": [],
+        "freeze_checks": 0,
+        "torn_lines": 0,
+        "dropped": 0,
+        "paths": {
+          "p1": {
+            "healthy_ms": 240000,
+            "suspect_ms": 0,
+            "failed_ms": 0,
+            "recovering_ms": 0,
+            "switches_to": 0,
+            "switches_from": 0
+          }
+        }
+      }
+    },
+    {
+      "name": "unclosed_sleep_inter_session",
+      "comment": "Session ends without session.down or host.resume before next session -> sleep gap, not crash.",
+      "input": {
+        "file": "edge_unclosed_sleep_inter.jsonl"
+      },
+      "expect": {
+        "sessions": [
+          {
+            "session_id": "10000000000000000000000000000001",
+            "start": "2026-12-15T11:00:00.000Z",
+            "end": "2026-12-15T11:01:00.000Z",
+            "end_reason": "sleep",
+            "events": 2
+          },
+          {
+            "session_id": "10000000000000000000000000000002",
+            "start": "2026-12-15T11:11:00.000Z",
+            "end": "2026-12-15T11:12:00.000Z",
+            "end_reason": "signal",
+            "events": 2
+          }
+        ],
+        "gaps": [
+          {
+            "kind": "sleep",
+            "start": "2026-12-15T11:01:00.000Z",
+            "end": "2026-12-15T11:11:00.000Z",
+            "session_id": "10000000000000000000000000000001"
+          }
+        ],
+        "switches": [],
+        "freeze_checks": 0,
+        "torn_lines": 0,
+        "dropped": 0,
+        "paths": {
+          "p1": {
+            "healthy_ms": 120000,
+            "suspect_ms": 0,
+            "failed_ms": 0,
+            "recovering_ms": 0,
+            "switches_to": 0,
+            "switches_from": 0
+          }
+        }
+      }
+    },
+    {
+      "name": "unclosed_sleep_trailing",
+      "comment": "Trailing unclosed session in host.sleep older than 150s classifies as sleep, not crash.",
+      "input": {
+        "file": "edge_unclosed_sleep_trailing.jsonl",
+        "at": "2026-12-15T11:10:00.000Z"
+      },
+      "expect": {
+        "sessions": [
+          {
+            "session_id": "10000000000000000000000000000001",
+            "start": "2026-12-15T11:00:00.000Z",
+            "end": "2026-12-15T11:01:00.000Z",
+            "end_reason": "sleep",
+            "events": 2
+          }
+        ],
+        "gaps": [
+          {
+            "kind": "sleep",
+            "start": "2026-12-15T11:01:00.000Z",
+            "end": "2026-12-15T11:10:00.000Z",
+            "session_id": "10000000000000000000000000000001"
+          }
+        ],
+        "switches": [],
+        "freeze_checks": 0,
+        "torn_lines": 0,
+        "dropped": 0,
+        "paths": {
+          "p1": {
+            "healthy_ms": 60000,
+            "suspect_ms": 0,
+            "failed_ms": 0,
+            "recovering_ms": 0,
+            "switches_to": 0,
+            "switches_from": 0
+          }
+        }
+      }
+    },
+    {
+      "name": "unclosed_offline",
+      "comment": "Offline state without recovery closes at S.last_live_ts and suppresses silence gap.",
+      "input": {
+        "file": "edge_unclosed_offline.jsonl"
+      },
+      "expect": {
+        "sessions": [
+          {
+            "session_id": "10000000000000000000000000000001",
+            "start": "2026-12-15T11:00:00.000Z",
+            "end": "2026-12-15T11:05:00.000Z",
+            "end_reason": "user",
+            "events": 3
+          }
+        ],
+        "gaps": [
+          {
+            "kind": "offline",
+            "start": "2026-12-15T11:00:00.000Z",
+            "end": "2026-12-15T11:05:00.000Z",
+            "session_id": "10000000000000000000000000000001"
+          }
+        ],
+        "switches": [],
+        "freeze_checks": 0,
+        "torn_lines": 0,
+        "dropped": 0,
+        "paths": {
+          "p1": {
+            "healthy_ms": 300000,
+            "suspect_ms": 0,
+            "failed_ms": 0,
+            "recovering_ms": 0,
+            "switches_to": 0,
+            "switches_from": 0
+          }
+        }
+      }
+    },
+    {
+      "name": "malformed_envelope_torn",
+      "comment": "Non-object JSON, missing envelope fields (ts, session_id, kind), and bad timestamps count as torn_lines.",
+      "input": {
+        "file": "edge_malformed_envelope.jsonl"
+      },
+      "expect": {
+        "sessions": [
+          {
+            "session_id": "10000000000000000000000000000001",
+            "start": "2026-12-15T11:00:00.000Z",
+            "end": "2026-12-15T11:01:00.000Z",
+            "end_reason": "signal",
+            "events": 2
+          }
+        ],
+        "gaps": [],
+        "switches": [],
+        "freeze_checks": 0,
+        "torn_lines": 5,
+        "dropped": 0,
+        "paths": {
+          "p1": {
+            "healthy_ms": 60000,
+            "suspect_ms": 0,
+            "failed_ms": 0,
+            "recovering_ms": 0,
+            "switches_to": 0,
+            "switches_from": 0
+          }
+        }
+      }
+    }
+  ]
+}

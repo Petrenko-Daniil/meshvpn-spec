@@ -1,0 +1,456 @@
+{
+  "suite": "extsub/parse/dedup_rules",
+  "version": 1,
+  "spec": "spec/extsub/README.md §5; spec/vectors/extsub/parse/README.md",
+  "generator": "spec/vectors/extsub/parse/gen_fixtures.py (hand-written expectations)",
+  "description": "Additive negative and precedence vectors for ExternalEndpoint mapping, dedup_key distinctness, field omission, and collision collapsing (spec/extsub/README.md §4.3).",
+  "cases": [
+    {
+      "name": "path_beats_short_id",
+      "comment": "transport.path takes precedence over tls.short_id in path_or_sid.",
+      "input": {
+        "kind": "compare",
+        "a": {
+          "protocol": "vless",
+          "server": "edge.example.net",
+          "port": 443,
+          "name": "Base",
+          "uuid": "11111111-2222-4333-8444-555555555551",
+          "transport": {
+            "type": "ws",
+            "path": "/ws"
+          },
+          "tls": {
+            "security": "reality",
+            "sni": "www.example.net",
+            "public_key": "IiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiI",
+            "short_id": "0a1b2c3d"
+          }
+        },
+        "b": {
+          "protocol": "vless",
+          "server": "edge.example.net",
+          "port": 443,
+          "name": "Sid",
+          "uuid": "11111111-2222-4333-8444-555555555551",
+          "transport": {
+            "type": "tcp"
+          },
+          "tls": {
+            "security": "reality",
+            "sni": "www.example.net",
+            "public_key": "IiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiI",
+            "short_id": "0a1b2c3d"
+          }
+        }
+      },
+      "expect": {
+        "same_ref": false,
+        "ref_a": "00c54879b69e8fc02eae5e71337de694",
+        "ref_b": "e12835c9f373387d23ed4227bae8b992"
+      }
+    },
+    {
+      "name": "path_beats_service_name",
+      "comment": "transport.path takes precedence over transport.service_name.",
+      "input": {
+        "kind": "compare",
+        "a": {
+          "protocol": "vless",
+          "server": "edge.example.net",
+          "port": 443,
+          "name": "PathSvc",
+          "uuid": "11111111-2222-4333-8444-555555555551",
+          "transport": {
+            "type": "ws",
+            "path": "/p",
+            "service_name": "svc-a"
+          },
+          "tls": {
+            "security": "reality",
+            "sni": "www.example.net",
+            "public_key": "IiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiI",
+            "short_id": "0a1b2c3d"
+          }
+        },
+        "b": {
+          "protocol": "vless",
+          "server": "edge.example.net",
+          "port": 443,
+          "name": "Svc",
+          "uuid": "11111111-2222-4333-8444-555555555551",
+          "transport": {
+            "type": "grpc",
+            "service_name": "svc-a"
+          },
+          "tls": {
+            "security": "reality",
+            "sni": "www.example.net",
+            "public_key": "IiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiI",
+            "short_id": "0a1b2c3d"
+          }
+        }
+      },
+      "expect": {
+        "same_ref": false,
+        "ref_a": "e7f94e550486e59e814a2f2927f99a3b",
+        "ref_b": "e9340521502021503740357ee6cac24c"
+      }
+    },
+    {
+      "name": "service_name_beats_short_id",
+      "comment": "transport.service_name takes precedence over tls.short_id.",
+      "input": {
+        "kind": "compare",
+        "a": {
+          "protocol": "vless",
+          "server": "edge.example.net",
+          "port": 443,
+          "name": "Svc",
+          "uuid": "11111111-2222-4333-8444-555555555551",
+          "transport": {
+            "type": "grpc",
+            "service_name": "svc-a"
+          },
+          "tls": {
+            "security": "reality",
+            "sni": "www.example.net",
+            "public_key": "IiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiI",
+            "short_id": "0a1b2c3d"
+          }
+        },
+        "b": {
+          "protocol": "vless",
+          "server": "edge.example.net",
+          "port": 443,
+          "name": "Sid",
+          "uuid": "11111111-2222-4333-8444-555555555551",
+          "transport": {
+            "type": "tcp"
+          },
+          "tls": {
+            "security": "reality",
+            "sni": "www.example.net",
+            "public_key": "IiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiI",
+            "short_id": "0a1b2c3d"
+          }
+        }
+      },
+      "expect": {
+        "same_ref": false,
+        "ref_a": "e9340521502021503740357ee6cac24c",
+        "ref_b": "e12835c9f373387d23ed4227bae8b992"
+      }
+    },
+    {
+      "name": "distinct_creds_same_host_port",
+      "comment": "Same host:port and transport with different UUID must produce distinct Refs.",
+      "input": {
+        "kind": "compare",
+        "a": {
+          "protocol": "vless",
+          "server": "edge.example.net",
+          "port": 443,
+          "name": "Base",
+          "uuid": "11111111-2222-4333-8444-555555555551",
+          "transport": {
+            "type": "ws",
+            "path": "/ws"
+          },
+          "tls": {
+            "security": "reality",
+            "sni": "www.example.net",
+            "public_key": "IiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiI",
+            "short_id": "0a1b2c3d"
+          }
+        },
+        "b": {
+          "protocol": "vless",
+          "server": "edge.example.net",
+          "port": 443,
+          "name": "OtherUUID",
+          "uuid": "11111111-2222-4333-8444-555555555552",
+          "transport": {
+            "type": "ws",
+            "path": "/ws"
+          },
+          "tls": {
+            "security": "reality",
+            "sni": "www.example.net",
+            "public_key": "IiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiI",
+            "short_id": "0a1b2c3d"
+          }
+        }
+      },
+      "expect": {
+        "same_ref": false,
+        "ref_a": "00c54879b69e8fc02eae5e71337de694",
+        "ref_b": "77381a8ba149d68c0386e20078769ce1"
+      }
+    },
+    {
+      "name": "distinct_sni_same_host_port",
+      "comment": "Different tls.sni must produce distinct Refs.",
+      "input": {
+        "kind": "compare",
+        "a": {
+          "protocol": "vless",
+          "server": "edge.example.net",
+          "port": 443,
+          "name": "Base",
+          "uuid": "11111111-2222-4333-8444-555555555551",
+          "transport": {
+            "type": "ws",
+            "path": "/ws"
+          },
+          "tls": {
+            "security": "reality",
+            "sni": "www.example.net",
+            "public_key": "IiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiI",
+            "short_id": "0a1b2c3d"
+          }
+        },
+        "b": {
+          "protocol": "vless",
+          "server": "edge.example.net",
+          "port": 443,
+          "name": "OtherSNI",
+          "uuid": "11111111-2222-4333-8444-555555555551",
+          "transport": {
+            "type": "ws",
+            "path": "/ws"
+          },
+          "tls": {
+            "security": "reality",
+            "sni": "other.example.net",
+            "public_key": "IiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiI",
+            "short_id": "0a1b2c3d"
+          }
+        }
+      },
+      "expect": {
+        "same_ref": false,
+        "ref_a": "00c54879b69e8fc02eae5e71337de694",
+        "ref_b": "838751106b466bb74b481b52414d4d65"
+      }
+    },
+    {
+      "name": "distinct_transport_same_host_port",
+      "comment": "Different transport.type must produce distinct Refs.",
+      "input": {
+        "kind": "compare",
+        "a": {
+          "protocol": "vless",
+          "server": "edge.example.net",
+          "port": 443,
+          "name": "Base",
+          "uuid": "11111111-2222-4333-8444-555555555551",
+          "transport": {
+            "type": "ws",
+            "path": "/ws"
+          },
+          "tls": {
+            "security": "reality",
+            "sni": "www.example.net",
+            "public_key": "IiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiI",
+            "short_id": "0a1b2c3d"
+          }
+        },
+        "b": {
+          "protocol": "vless",
+          "server": "edge.example.net",
+          "port": 443,
+          "name": "OtherType",
+          "uuid": "11111111-2222-4333-8444-555555555551",
+          "transport": {
+            "type": "xhttp",
+            "path": "/ws"
+          },
+          "tls": {
+            "security": "reality",
+            "sni": "www.example.net",
+            "public_key": "IiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiI",
+            "short_id": "0a1b2c3d"
+          }
+        }
+      },
+      "expect": {
+        "same_ref": false,
+        "ref_a": "00c54879b69e8fc02eae5e71337de694",
+        "ref_b": "71e16b61e00770c3580940fc48e718b0"
+      }
+    },
+    {
+      "name": "same_ref_ignores_label_and_fp",
+      "comment": "Label and tls.fingerprint are excluded from dedup_key so Refs collide.",
+      "input": {
+        "kind": "compare",
+        "a": {
+          "protocol": "vless",
+          "server": "vless-r.example.net",
+          "port": 443,
+          "name": "First Winner",
+          "uuid": "11111111-2222-4333-8444-555555555551",
+          "flow": "xtls-rprx-vision",
+          "transport": {
+            "type": "tcp"
+          },
+          "tls": {
+            "security": "reality",
+            "sni": "www.example.net",
+            "fingerprint": "chrome",
+            "public_key": "IiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiI",
+            "short_id": "0a1b2c3d",
+            "spider_x": "/"
+          }
+        },
+        "b": {
+          "protocol": "vless",
+          "server": "vless-r.example.net",
+          "port": 443,
+          "name": "Second Dropped",
+          "uuid": "11111111-2222-4333-8444-555555555551",
+          "flow": "xtls-rprx-vision",
+          "transport": {
+            "type": "tcp"
+          },
+          "tls": {
+            "security": "reality",
+            "sni": "www.example.net",
+            "fingerprint": "safari",
+            "public_key": "IiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiI",
+            "short_id": "0a1b2c3d",
+            "spider_x": "/"
+          }
+        }
+      },
+      "expect": {
+        "same_ref": true,
+        "ref_a": "117240739c6e995de39677c3bc3d6c35",
+        "ref_b": "117240739c6e995de39677c3bc3d6c35"
+      }
+    },
+    {
+      "name": "omit_zero_false_empty_and_extra",
+      "comment": "Zero integers, false booleans, empty lists, and extra are omitted from ExternalEndpoint.",
+      "input": {
+        "kind": "external",
+        "endpoint": {
+          "protocol": "wireguard",
+          "server": "198.51.100.40",
+          "port": 51820,
+          "name": "WG Zero",
+          "wireguard": {
+            "private_key": "ERERERERERERERERERERERERERERERERERERERERERE=",
+            "public_key": "EhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhI=",
+            "mtu": 0,
+            "keepalive": 0,
+            "jc": 0,
+            "addresses": []
+          },
+          "tls": {
+            "security": "tls",
+            "insecure": false,
+            "alpn": []
+          },
+          "extra": {
+            "dropped_key": "must-not-appear"
+          }
+        }
+      },
+      "expect": {
+        "external": {
+          "protocol": "wireguard",
+          "host": "198.51.100.40",
+          "port": 51820,
+          "label": "WG Zero",
+          "transport": {
+            "tls.security": "tls"
+          },
+          "creds": {
+            "private_key": "ERERERERERERERERERERERERERERERERERERERERERE=",
+            "public_key": "EhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhI="
+          }
+        },
+        "dedup": "464f5d7cd3455e47effb8c502ede897155bd8083be46d6cb15b702d453c33b1d",
+        "ref": "464f5d7cd3455e47effb8c502ede8971"
+      }
+    },
+    {
+      "name": "collapse_keeps_first_sorted_by_ref",
+      "comment": "ExternalEndpoints sorts stably by Ref and retains the first occurrence of colliding Refs.",
+      "input": {
+        "kind": "collapse",
+        "endpoints": [
+          {
+            "protocol": "vless",
+            "server": "vless-r.example.net",
+            "port": 443,
+            "name": "First Winner",
+            "uuid": "11111111-2222-4333-8444-555555555551",
+            "flow": "xtls-rprx-vision",
+            "transport": {
+              "type": "tcp"
+            },
+            "tls": {
+              "security": "reality",
+              "sni": "www.example.net",
+              "fingerprint": "chrome",
+              "public_key": "IiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiI",
+              "short_id": "0a1b2c3d",
+              "spider_x": "/"
+            }
+          },
+          {
+            "protocol": "vless",
+            "server": "other.example.net",
+            "port": 443,
+            "name": "Distinct Host",
+            "uuid": "11111111-2222-4333-8444-555555555551",
+            "flow": "xtls-rprx-vision",
+            "transport": {
+              "type": "tcp"
+            },
+            "tls": {
+              "security": "reality",
+              "sni": "www.example.net",
+              "fingerprint": "chrome",
+              "public_key": "IiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiI",
+              "short_id": "0a1b2c3d",
+              "spider_x": "/"
+            }
+          },
+          {
+            "protocol": "vless",
+            "server": "vless-r.example.net",
+            "port": 443,
+            "name": "Second Dropped",
+            "uuid": "11111111-2222-4333-8444-555555555551",
+            "flow": "xtls-rprx-vision",
+            "transport": {
+              "type": "tcp"
+            },
+            "tls": {
+              "security": "reality",
+              "sni": "www.example.net",
+              "fingerprint": "safari",
+              "public_key": "IiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiI",
+              "short_id": "0a1b2c3d",
+              "spider_x": "/"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "refs": [
+          "117240739c6e995de39677c3bc3d6c35",
+          "75b6853155b1d3a45e3b36dd3bbd3726"
+        ],
+        "labels": [
+          "First Winner",
+          "Distinct Host"
+        ]
+      }
+    }
+  ]
+}

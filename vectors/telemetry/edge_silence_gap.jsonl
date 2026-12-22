@@ -1,0 +1,4 @@
+{"ts":"2026-12-15T11:00:00.000Z","seq":1,"session_id":"10000000000000000000000000000001","proc_id":8001,"kind":"session.up","v":1,"mode":"tun","paths":["p1"]}
+{"ts":"2026-12-15T11:00:00.000Z","seq":2,"session_id":"10000000000000000000000000000001","proc_id":8001,"kind":"net.change","iface":"eth0","has_default_route":true}
+{"ts":"2026-12-15T11:03:00.000Z","seq":3,"session_id":"10000000000000000000000000000001","proc_id":8001,"kind":"path.snapshot","paths":[{"id":"p1","state":"healthy","rtt_ms":40,"cost_ms":40,"verified":true}]}
+{"ts":"2026-12-15T11:04:00.000Z","seq":4,"session_id":"10000000000000000000000000000001","proc_id":8001,"kind":"session.down","reason":"signal","detail":"SIGTERM"}

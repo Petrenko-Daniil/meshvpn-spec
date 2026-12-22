@@ -1729,6 +1729,113 @@ def gen_seats():
           "SeatProjection and projection_digest; every listed order gives the same projection", cases, spec=SPEC_RES)
 
 
+# ---- seat_limits.json ----------------------------------------------------------------------
+
+def gen_seat_limits():
+    """Additive negative and boundary seat-limit vectors (spec/oplog/README.md §5.4)."""
+    cases = []
+    nonce = blake(b"seat limits resource nonce")[:16]
+    holders = [s(rop(USER, USER_ID, PUT, {1: "Alice"}, t=T0 - 100)),
+               s(rop(DEVICE, DEV1, PUT, {1: USER_ID, 3: 1, 5: 0, 6: 0}, t=T0 - 100)),
+               s(rop(DEVICE, DEV2, PUT, {1: USER_ID, 3: 3, 5: 1, 6: 0}, t=T0 - 100)),
+               s(rop(DEVICE, DEV3, PUT, {1: USER_ID, 3: 4, 5: 0, 6: 0}, t=T0 - 100)),
+               s(rop(NODE, NODE_GW, PUT, {6: "EU"}, t=T0 - 100)),
+               s(rop(NODE, NODE_GW2, PUT, {6: "US"}, t=T0 - 100))]
+
+    def case(name, comment, build, res_extra=None, creator="resadmin", author="resadmin", now=NOW_R, expect_bad=()):
+        r_op, rid = resource(creator, nonce, res_extra, author=author)
+        ops = build(r_op, rid)
+        allops = holders + [r_op] + ops
+        log = Log(CHAIN_R, [enc(m) for m in allops], now)
+        st = log.statuses()
+        bad_set = {len(holders) + 1 + i for i in expect_bad}
+        assert all((s == "ok") == (i not in bad_set) for i, s in enumerate(st)), (name, st)
+        cases.append(log_case(name, comment, allops, now=now, orders=perms(len(allops)), chain=CHAIN_R,
+                              aums=AUMS_R, seats=True))
+
+    def rel(rid, idx, epoch, t, state=3, extra=None, deps=None, author="resadmin"):
+        return lease_put(rid, idx, epoch, {7: state} | (extra or {}), t=t, deps=deps, author=author)
+
+    def chain_of(rid, r, steps, idx=0, author="resadmin"):
+        out, prev_rel = [], None
+        for epoch, holder, ta, tr, extra in steps:
+            deps = hs(r) + ([op_hash(prev_rel)] if prev_rel else [])
+            a = assign(rid, idx, epoch, holder, t=ta, deps=deps, extra=extra, author=author)
+            out.append(a)
+            prev_rel = None
+            if tr is not None:
+                prev_rel = rel(rid, idx, epoch, tr, deps=hs(a))
+                out.append(prev_rel)
+        return out
+
+    T = T0
+    loan_res = {8: 2, 32: {1: True}}
+
+    def loan_of_loan(r, rid):
+        a0 = assign(rid, 0, 0, D1, t=T + 10, deps=hs(r), extra={11: USER_ID})
+        r0 = rel(rid, 0, 0, T + 20, state=3, deps=hs(a0))
+        a1 = assign(rid, 0, 1, D2, t=T + 30, deps=hs(r, r0), extra={11: USER_ID, 14: 0})
+        r1 = rel(rid, 0, 1, T + 40, state=3, deps=hs(a1))
+        a2 = assign(rid, 0, 2, D3, t=T + 50, deps=hs(r, r1), extra={11: USER_ID, 14: 1})
+        return [a0, r0, a1, r1, a2]
+    case("loan-of-loan", "A loan epoch cannot branch off another loan epoch (seat_rebind_blocked)",
+         loan_of_loan, res_extra=loan_res)
+
+    def loan_wrong_epoch(r, rid):
+        a0 = assign(rid, 0, 2, D1, t=T + 10, deps=hs(r), extra={11: USER_ID})
+        r0 = rel(rid, 0, 2, T + 20, state=3, deps=hs(a0))
+        a1 = assign(rid, 0, 3, D2, t=T + 30, deps=hs(r, r0), extra={11: USER_ID, 14: 1})
+        return [a0, r0, a1]
+    case("loan-wrong-epoch", "loan_of_epoch != epoch(cur) raises seat_rebind_blocked",
+         loan_wrong_epoch, res_extra=loan_res)
+
+    def manual_only_own(r, rid):
+        a0 = assign(rid, 0, 0, GW, t=T + 10, deps=hs(r))
+        r0 = rel(rid, 0, 0, T + 20, deps=hs(a0))
+        a1 = assign(rid, 0, 1, GW2, t=T + 30, author="delegate", deps=hs(r, r0))
+        return [a0, r0, a1]
+    case("manual-only-own-allowed", "rebind_policy manual_only allows res:write@own on its own resource",
+         manual_only_own, res_extra={21: 2}, creator="delegate", author="delegate")
+    case("manual-only-own-other", "res:write@own cannot rebind another creator's resource (rejected as not_owner)",
+         manual_only_own, res_extra={21: 2}, creator="resadmin", author="resadmin", expect_bad=(2,))
+
+    def revoked_rebind(r, rid):
+        return (chain_of(rid, r, [(0, GW, T + 10, T + 20, None), (1, GW2, T + 30, None, None)])
+                + [s(rop(NODE, NODE_GW, REVOKE, t=T + 25))])
+    case("holder-gone-keeps-rebind-never", "Revoking the holder does not lift rebind_policy never",
+         revoked_rebind, res_extra={21: 1})
+    case("holder-gone-keeps-cooldown", "Revoking the holder does not lift cooldown_sec",
+         revoked_rebind, res_extra={22: 60})
+
+    def loan_budget(r, rid):
+        a0 = assign(rid, 0, 0, D1, t=T + 10, deps=hs(r), extra={11: USER_ID})
+        r0 = rel(rid, 0, 0, T + 20, state=3, deps=hs(a0))
+        a1 = assign(rid, 0, 1, D2, t=T + 30, deps=hs(r, r0), extra={11: USER_ID, 14: 0})
+        r1 = rel(rid, 0, 1, T + 40, state=3, deps=hs(a1))
+        a2 = assign(rid, 0, 2, D1, t=T + 50, deps=hs(r, r1), extra={11: USER_ID})
+        r2 = rel(rid, 0, 2, T + 60, state=3, deps=hs(a2))
+        a3 = assign(rid, 0, 3, D2, t=T + 70, deps=hs(r, r2), extra={11: USER_ID})
+        return [a0, r0, a1, r1, a2, r2, a3]
+    case("source-budget-loan-and-return",
+         "Loan and return consume the default 2 sources per 30 days; epoch 3 raises seat_source_budget",
+         loan_budget, res_extra=loan_res)
+
+    case("capacity-unlimited", "capacity_mode unlimited (3) compiles high seat_idx without shedding",
+         lambda r, rid: [assign(rid, 5, 0, GW, t=T + 10, deps=hs(r))], res_extra={9: 3, 10: None})
+    case("capacity-unknown-explicit", "capacity_mode unknown (2) with explicit capacity 2 sheds seat 2 only",
+         lambda r, rid: [assign(rid, 1, 0, GW, t=T + 10, deps=hs(r)),
+                         assign(rid, 2, 0, GW2, t=T + 10, deps=hs(r))], res_extra={9: 2, 10: 2})
+    case("state-draining-cooldown-released", "draining is compiled; cooldown and released are not compiled",
+         lambda r, rid: [assign(rid, 0, 0, GW, state=4, t=T + 10, deps=hs(r)),
+                         assign(rid, 1, 0, GW, state=2, t=T + 10, deps=hs(r)),
+                         assign(rid, 2, 0, GW, state=3, t=T + 10, deps=hs(r))], res_extra={9: 3, 10: None})
+
+    write("oplog/seat_limits", "Additive negative and boundary seat-limit vectors (spec/oplog/README.md §5.4): "
+          "loan-of-loan, loan_of_epoch mismatch, manual_only with res:write@own, revoked holder keeping "
+          "rebind_policy/cooldown_sec, loan+return consuming source budget, capacity modes, and seat states.",
+          cases, spec=SPEC_RES)
+
+
 def main():
     CH.self_test()
     gen_encoding()
@@ -1736,6 +1843,7 @@ def main():
     gen_merge()
     gen_resources()
     gen_seats()
+    gen_seat_limits()
     check = "--check" in sys.argv[1:]
     bad = False
     for name, text in sorted(OUTPUTS.items()):

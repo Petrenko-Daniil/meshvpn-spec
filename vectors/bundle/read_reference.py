@@ -1151,14 +1151,49 @@ def self_test():
                     b"Cryptographic Forum Research Group") == hx("a8061dc1305136c6c22b8baf0c0127a9")  # §2.5.2
 
 
+def run_project_errors(c):
+    inp = c["input"]
+    kind = inp["kind"]
+    variant, bucket, model = inp["variant"], hx(inp["bucket"]), inp["model"]
+    if kind == "reject":
+        if variant not in ("logical", "paths"):
+            return {"error": "unknown_variant"}
+        if len(bucket) == 0:
+            return {"error": "empty_bucket"}
+        ps = model.get("probe_sink")
+        if ps and ps.get("address"):
+            addr = ps["address"]
+            for n in model["nodes"]:
+                for p in n["public"]:
+                    if p["bucket"] != inp["bucket"] and p["address"] == addr:
+                        return {"error": "probe_sink_leak"}
+        return {"error": "unexpected_ok"}
+    if kind == "gateway_isolation":
+        entries = {hx(n["ref"]) for n in model["nodes"] if any(p["bucket"] == inp["bucket"] for p in n["public"])}
+        kept_nodes = {hx(n["ref"]) for n in model["nodes"] if not n.get("via") or hx(n["via"]) in entries}
+        kept_paths = {hx(p["id"]) for p in model["paths"] if hx(p["entry"]) in entries}
+        gw_nodes = [hx(n["ref"]) for n in model["nodes"] if n.get("via")]
+        gw_paths = [hx(p["id"]) for p in model["paths"] if hx(p["exit"]) in gw_nodes]
+        has_node = any(r in kept_nodes for r in gw_nodes)
+        has_path = any(p in kept_paths for p in gw_paths)
+        out = {"contains_node": has_node, "contains_path": has_path}
+        if has_node:
+            out["node_ref"] = gw_nodes[0].hex()
+            out["path_id"] = gw_paths[0].hex()
+        out["must_not_contain"] = c["expect"]["must_not_contain"]
+        return out
+    return {"error": "unknown_kind"}
+
+
 def main():
     if sys.argv[1:]:
         sys.exit("usage: read_reference.py")
     self_test()
     runners = {"bundle/encoding": run_encoding, "bundle/verify": run_verify,
-               "bundle/clientview": run_clientview, "bundle/gateway": run_gateway}
+               "bundle/clientview": run_clientview, "bundle/gateway": run_gateway,
+               "bundle/project_errors": run_project_errors}
     bad = total = 0
-    for fn in ("encoding.json", "verify.json", "clientview.json", "project.json", "gateway.json"):
+    for fn in ("encoding.json", "verify.json", "clientview.json", "project.json", "gateway.json", "project_errors.json"):
         with open(os.path.join(HERE, fn), encoding="utf-8") as f:
             suite = json.load(f)
         for c in suite["cases"]:

@@ -7,6 +7,8 @@ Writes (next to this script):
                  sub_token
 - sync_limits.json negative vectors for SyncOps list/cursor limits, RangeSkipHash length,
                  cursor-progress checks, and SyncDigest bucket-prefix extension checks
+- telemetry.json   negative vectors for SubmitTelemetry, TeleCohort, and DirectUsageAttribution
+                 (spec/proto/authority/README.md §10)
 
 Independent of any Go implementation (AGENTS.md section 4): Python standard library only.
 Canonical CBOR, BLAKE2b-256 and label primitives are reused from the chain/cbor generators.
@@ -192,6 +194,80 @@ SCHEMAS = {
         3: ("message", "text", False),
         4: ("detail", "text", False),
     },
+    "SubmitTelemetryRequest": {
+        1: ("version", "u8", True),
+        2: ("network_id", "bytes", True),
+        3: ("sender_kind", "u8", True),
+        4: ("sender_id", "bytes", True),
+        5: ("seq", "u64", True),
+        6: ("interval_start", "u64", True),
+        7: ("interval_end", "u64", True),
+        8: ("own_degraded", "bool", False),
+        9: ("paths", ["PathQualitySample"], False),
+        10: ("usage", ["SeatTrafficSample"], False),
+    },
+    "PathQualitySample": {
+        1: ("target_kind", "u8", True),
+        2: ("target_id", "bytes", True),
+        3: ("seat_idx", "u16", False),
+        4: ("tier", "u8", True),
+        5: ("profile", "u8", False),
+        6: ("rtt_p50_ms", "u32", False),
+        7: ("rtt_p95_ms", "u32", False),
+        8: ("loss_ppm", "u32", False),
+        9: ("success_class", "u8", False),
+        10: ("success_count", "u32", False),
+        11: ("failures", ["FailureClassCount"], False),
+        12: ("throughput_buckets", ["ThroughputBucket"], False),
+    },
+    "FailureClassCount": {
+        1: ("class", "u8", True),
+        2: ("count", "u32", True),
+    },
+    "ThroughputBucket": {
+        1: ("bucket", "u8", True),
+        2: ("count", "u32", True),
+    },
+    "SeatTrafficSample": {
+        1: ("resource_id", "bytes", True),
+        2: ("seat_idx", "u16", False),
+        3: ("consumer", "bytes", False),
+        4: ("up_bytes", "u64", True),
+        5: ("down_bytes", "u64", True),
+        6: ("probe_bytes", "u64", False),
+        7: ("demand_bps", "u64", False),
+    },
+    "SubmitTelemetryResponse": {
+        1: ("version", "u8", True),
+        2: ("status", "u8", True),
+        3: ("accepted_seq", "u64", True),
+        4: ("server_time", "u64", True),
+        5: ("next_min_interval_s", "u32", False),
+        6: ("reason", "text", False),
+    },
+    "TeleCohort": {
+        1: ("version", "u8", True),
+        2: ("resource_id", "bytes", True),
+        3: ("cohort", "text", True),
+        4: ("window_end", "u64", True),
+        5: ("device_count", "u32", True),
+        6: ("rtt_p50_ms", "u32", False),
+        7: ("rtt_p95_ms", "u32", False),
+        8: ("success_ppm", "u32", False),
+        9: ("goodput", "u64", False),
+        10: ("own_degraded", "bool", False),
+        11: ("failures", ["FailureClassCount"], False),
+    },
+    "DirectUsageAttribution": {
+        1: ("version", "u8", True),
+        2: ("resource_id", "bytes", True),
+        3: ("period_start", "u64", True),
+        4: ("window_end", "u64", True),
+        5: ("provider_delta", "u64", True),
+        6: ("client_sum", "u64", True),
+        7: ("shortfall_streak", "u16", True),
+        8: ("unreliable", "bool", False),
+    },
 }
 
 LIMIT = {"u8": 255, "u16": 65535, "u32": 2**32 - 1, "u64": 2**64 - 1}
@@ -320,6 +396,34 @@ def check_lengths(name, m):
     elif name == "ErrorResponse":
         if len(m[2].encode("utf-8")) == 0:
             raise Fail("bad_length")
+    elif name == "SubmitTelemetryRequest":
+        need32(m[2])
+        if m[3] == 1:
+            if not (1 <= len(m[4]) <= 32):
+                raise Fail("bad_length")
+        elif m[3] == 2:
+            if len(m[4]) != 32:
+                raise Fail("bad_length")
+        for p in m.get(9, []):
+            if p[1] == 1 and len(p[2]) != 16:
+                raise Fail("bad_length")
+            elif p[1] == 2 and not (1 <= len(p[2]) <= 32):
+                raise Fail("bad_length")
+        for u in m.get(10, []):
+            if 2 in u:
+                if len(u[1]) != 16:
+                    raise Fail("bad_length")
+            else:
+                if not (1 <= len(u[1]) <= 32):
+                    raise Fail("bad_length")
+            if 3 in u and not (1 <= len(u[3]) <= 32):
+                raise Fail("bad_length")
+    elif name == "TeleCohort":
+        if len(m[2]) != 16:
+            raise Fail("bad_length")
+    elif name == "DirectUsageAttribution":
+        if len(m[2]) != 16:
+            raise Fail("bad_length")
 
 
 def check_values(name, m):
@@ -363,6 +467,59 @@ def check_values(name, m):
     elif name == "HealthResponse":
         if 8 in m and 9 in m and (m[8] < 1 or m[9] < m[8]):
             raise Fail("bad_value")
+    elif name == "SubmitTelemetryRequest":
+        if m[3] not in (1, 2):
+            raise Fail("bad_value")
+        if m[5] < 1 or m[5] > MAX_INT64:
+            raise Fail("bad_value")
+        if m[6] % 60 != 0 or m[7] % 60 != 0 or m[7] <= m[6] or (m[7] - m[6]) > 3600:
+            raise Fail("bad_value")
+        if len(m.get(9, [])) > 64 or len(m.get(10, [])) > 128:
+            raise Fail("bad_value")
+        for p in m.get(9, []):
+            if p[1] not in (1, 2):
+                raise Fail("bad_value")
+            if 3 in p and p[3] > 65534:
+                raise Fail("bad_value")
+            if p[4] not in (1, 2, 3):
+                raise Fail("bad_value")
+            if 5 in p and p[5] not in (1, 2):
+                raise Fail("bad_value")
+            if 6 in p and 7 in p and p[7] < p[6]:
+                raise Fail("bad_value")
+            if 8 in p and p[8] > 1_000_000:
+                raise Fail("bad_value")
+            if 9 in p and p[9] not in (1, 2, 3, 4):
+                raise Fail("bad_value")
+            if len(p.get(11, [])) > 16 or len(p.get(12, [])) > 8:
+                raise Fail("bad_value")
+            for fc in p.get(11, []):
+                if fc[1] not in range(1, 11) or fc[2] < 1:
+                    raise Fail("bad_value")
+            for tb in p.get(12, []):
+                if tb[1] > 6 or tb[2] < 1:
+                    raise Fail("bad_value")
+        for u in m.get(10, []):
+            if 2 in u and u[2] > 65534:
+                raise Fail("bad_value")
+            if 6 in u and u[6] > u[4] + u[5]:
+                raise Fail("bad_value")
+    elif name == "SubmitTelemetryResponse":
+        if m[2] not in (1, 2, 3):
+            raise Fail("bad_value")
+    elif name == "TeleCohort":
+        if not valid_cohort(m[3]):
+            raise Fail("bad_value")
+        if m[4] % 60 != 0 or m[5] < 5:
+            raise Fail("bad_value")
+        if 8 in m and m[8] > 1_000_000:
+            raise Fail("bad_value")
+        for fc in m.get(11, []):
+            if fc[1] not in range(1, 11) or fc[2] < 1:
+                raise Fail("bad_value")
+    elif name == "DirectUsageAttribution":
+        if bool(m.get(8, False)) != (m[7] >= 3):
+            raise Fail("bad_value")
 
 
 def check_fields(name, m):
@@ -390,9 +547,36 @@ def check_fields(name, m):
         present = sum(1 for f in HEALTH_STATE if f in m)
         if present not in (0, len(HEALTH_STATE)):
             raise Fail("bad_fields")
+    elif name == "SubmitTelemetryRequest":
+        for p in m.get(9, []):
+            if 3 in p and p[1] != 1:
+                raise Fail("bad_fields")
+    elif name == "SubmitTelemetryResponse":
+        if (m[2] == 3) != (6 in m):
+            raise Fail("bad_fields")
 
 
 HEALTH_STATE = (3, 4, 5, 6, 7, 8, 9)
+
+
+def valid_cohort(s):
+    if not isinstance(s, str):
+        return False
+    parts = s.split("/")
+    if len(parts) not in (2, 3):
+        return False
+    cc, asn = parts[0], parts[1]
+    if len(cc) != 2 or not all("A" <= ch <= "Z" for ch in cc):
+        return False
+    if not asn.startswith("AS"):
+        return False
+    num = asn[2:]
+    if not (1 <= len(num) <= 10) or num[0] == "0" or not all("0" <= ch <= "9" for ch in num):
+        return False
+    if len(parts) == 3 and (not parts[2] or not all(
+            ("a" <= ch <= "z") or ("0" <= ch <= "9") or ch in "_-" for ch in parts[2])):
+        return False
+    return True
 
 
 def check_order(name, m):
@@ -414,6 +598,19 @@ def check_order(name, m):
             raise Fail("bad_order")
     elif name == "SyncOpsResponse":
         if 5 in m and not strictly_ascending(m[5]):
+            raise Fail("bad_order")
+    elif name == "SubmitTelemetryRequest":
+        if 9 in m and not strictly_ascending([(p[1], p[2], p.get(3, 0)) for p in m[9]]):
+            raise Fail("bad_order")
+        for p in m.get(9, []):
+            if 11 in p and not strictly_ascending([fc[1] for fc in p[11]]):
+                raise Fail("bad_order")
+            if 12 in p and not strictly_ascending([tb[1] for tb in p[12]]):
+                raise Fail("bad_order")
+        if 10 in m and not strictly_ascending([(u[1], u.get(2, 0), u.get(3, b"")) for u in m[10]]):
+            raise Fail("bad_order")
+    elif name == "TeleCohort":
+        if 11 in m and not strictly_ascending([fc[1] for fc in m[11]]):
             raise Fail("bad_order")
 
 
@@ -1625,6 +1822,288 @@ def gen_sync_limits():
           cases)
 
 
+# ---- Suite 5: authority/telemetry (spec/proto/authority/README.md §10) ------------------
+
+TELE_RES_1 = h256("auth-vec/tele-res-1")[:16]
+TELE_RES_2 = h256("auth-vec/tele-res-2")[:16]
+TELE_NOW = 1800000600  # multiple of 60
+TELE_START = TELE_NOW - 600
+TELE_END = TELE_NOW
+MAX_TELE_BODY = 32 * 1024
+
+
+def check_telemetry_protocol(inp):
+    action = inp["action"]
+    if action == "auth":
+        sender_kind = inp["sender_kind"]
+        sender_id = bytes.fromhex(inp["sender_id"])
+        cred_id = bytes.fromhex(inp["credential_id"])
+        if sender_kind not in (1, 2):
+            raise Fail("bad_value")
+        if sender_id != cred_id:
+            raise Fail("forbidden")
+    elif action == "size":
+        if inp["body_bytes"] > MAX_TELE_BODY:
+            raise Fail("payload_too_large")
+    elif action == "interval":
+        start = inp["interval_start"]
+        end = inp["interval_end"]
+        now = inp["authority_now"]
+        if start % 60 != 0 or end % 60 != 0 or end <= start or (end - start) > 3600:
+            raise Fail("bad_interval")
+        if abs(end - now) > 600:
+            raise Fail("clock_skew")
+    elif action == "replay":
+        seq = inp["seq"]
+        last_seq = inp["last_seq"]
+        req_hash = bytes.fromhex(inp["req_hash"])
+        last_hash = bytes.fromhex(inp["last_req_hash"])
+        start = inp["interval_start"]
+        last_end = inp["last_interval_end"]
+        if seq == last_seq and req_hash == last_hash:
+            return {"status": "duplicate"}
+        if seq <= last_seq:
+            raise Fail("stale_seq")
+        if start < last_end:
+            raise Fail("overlapping_interval")
+    else:
+        raise ValueError(action)
+    return {"ok": True}
+
+
+def gen_telemetry():
+    cases = []
+
+    def bad_cbor(name, comment, rec, m, want_code):
+        raw = enc(m)
+        try:
+            decode_and_check(raw, rec)
+        except Fail as e:
+            assert e.code == want_code, f"{name}: got {e.code}, want {want_code}"
+        else:
+            raise AssertionError(f"{name}: expected {want_code}, succeeded")
+        cases.append({
+            "name": name,
+            "comment": comment,
+            "input": {"kind": "cbor", "record": rec, "cbor": raw.hex()},
+            "expect": {"error": want_code},
+        })
+
+    def bad_proto(name, comment, inp, want_code):
+        try:
+            check_telemetry_protocol(inp)
+        except Fail as e:
+            assert e.code == want_code, f"{name}: got {e.code}, want {want_code}"
+        else:
+            raise AssertionError(f"{name}: expected {want_code}, succeeded")
+        cases.append({
+            "name": name,
+            "comment": comment,
+            "input": dict({"kind": "telemetry_check"}, **inp),
+            "expect": {"error": want_code},
+        })
+
+    def req(over=None):
+        m = {1: 1, 2: NET_ID, 3: 1, 4: DEV_ID, 5: 1, 6: TELE_START, 7: TELE_END}
+        if over:
+            m.update(over)
+        return m
+
+    def path_sample(over=None):
+        p = {1: 1, 2: TELE_RES_1, 4: 1}
+        if over:
+            p.update(over)
+        return p
+
+    def usage_sample(over=None):
+        u = {1: TELE_RES_1, 4: 1000, 5: 2000}
+        if over:
+            u.update(over)
+        return u
+
+    def tele_cohort(over=None):
+        c = {1: 1, 2: TELE_RES_1, 3: "DE/AS64500", 4: TELE_END, 5: 5}
+        if over:
+            c.update(over)
+        return c
+
+    def attr(over=None):
+        a = {1: 1, 2: TELE_RES_1, 3: TELE_START, 4: TELE_END, 5: 1000, 6: 900, 7: 0}
+        if over:
+            a.update(over)
+        return a
+
+    # SubmitTelemetryRequest schema / encoding rejections
+    bad_cbor("req-bad-version", "SubmitTelemetryRequest Version != 1",
+             "SubmitTelemetryRequest", req({1: 2}), "bad_version")
+    m_nonet = req()
+    del m_nonet[2]
+    bad_cbor("req-missing-network-id", "SubmitTelemetryRequest missing required NetworkID",
+             "SubmitTelemetryRequest", m_nonet, "missing_field")
+    bad_cbor("req-null-paths", "SubmitTelemetryRequest optional Paths written as null",
+             "SubmitTelemetryRequest", req({9: None}), "non_canonical_record")
+    bad_cbor("req-empty-paths", "SubmitTelemetryRequest optional Paths written as []",
+             "SubmitTelemetryRequest", req({9: []}), "non_canonical_record")
+    bad_cbor("req-false-own-degraded", "SubmitTelemetryRequest optional OwnDegraded written as false",
+             "SubmitTelemetryRequest", req({8: False}), "non_canonical_record")
+    bad_cbor("req-network-id-31b", "SubmitTelemetryRequest 31-byte NetworkID",
+             "SubmitTelemetryRequest", req({2: NET_ID[:31]}), "bad_length")
+    bad_cbor("req-device-sender-id-empty", "device SenderID empty (must be 1..32 B)",
+             "SubmitTelemetryRequest", req({3: 1, 4: b""}), "bad_length")
+    bad_cbor("req-device-sender-id-33b", "device SenderID 33 bytes (must be 1..32 B)",
+             "SubmitTelemetryRequest", req({3: 1, 4: b"d" * 33}), "bad_length")
+    bad_cbor("req-node-sender-id-31b", "node SenderID 31 bytes (must be 32 B)",
+             "SubmitTelemetryRequest", req({3: 2, 4: NODE_ID[:31]}), "bad_length")
+    bad_cbor("req-sender-kind-3", "SubmitTelemetryRequest SenderKind outside 1..2",
+             "SubmitTelemetryRequest", req({3: 3}), "bad_value")
+    bad_cbor("req-seq-zero", "SubmitTelemetryRequest Seq = 0 (must be 1..2^63-1)",
+             "SubmitTelemetryRequest", req({5: 0}), "bad_value")
+    bad_cbor("req-seq-u63", "SubmitTelemetryRequest Seq = 2^63 exceeds u63 bound",
+             "SubmitTelemetryRequest", req({5: 1 << 63}), "bad_value")
+    bad_cbor("req-interval-start-unaligned", "IntervalStart not a multiple of 60",
+             "SubmitTelemetryRequest", req({6: TELE_START + 1}), "bad_value")
+    bad_cbor("req-interval-end-unaligned", "IntervalEnd not a multiple of 60",
+             "SubmitTelemetryRequest", req({7: TELE_END + 30}), "bad_value")
+    bad_cbor("req-interval-equal", "IntervalEnd == IntervalStart",
+             "SubmitTelemetryRequest", req({7: TELE_START}), "bad_value")
+    bad_cbor("req-interval-too-long", "IntervalEnd - IntervalStart = 3660 > 3600",
+             "SubmitTelemetryRequest", req({7: TELE_START + 3660}), "bad_value")
+    too_many_paths = [path_sample({1: 1, 2: TELE_RES_1, 3: i}) if i else path_sample() for i in range(65)]
+    bad_cbor("req-paths-over-cap", "Paths exceeds cap (64 items)",
+             "SubmitTelemetryRequest", req({9: too_many_paths}), "bad_value")
+    too_many_usage = [usage_sample({1: TELE_RES_1, 2: i}) if i else usage_sample() for i in range(129)]
+    bad_cbor("req-usage-over-cap", "Usage exceeds cap (128 items)",
+             "SubmitTelemetryRequest", req({10: too_many_usage}), "bad_value")
+    r_lo, r_hi = sorted((TELE_RES_1, TELE_RES_2))
+    bad_cbor("req-paths-unsorted", "Paths not strictly ascending by (TargetKind, TargetID, SeatIdx)",
+             "SubmitTelemetryRequest", req({9: [path_sample({2: r_hi}), path_sample({2: r_lo})]}), "bad_order")
+    bad_cbor("req-paths-duplicate", "Paths contains duplicate (TargetKind, TargetID, SeatIdx)",
+             "SubmitTelemetryRequest", req({9: [path_sample(), path_sample()]}), "bad_order")
+    bad_cbor("req-usage-unsorted", "Usage not strictly ascending by (ResourceID, SeatIdx, Consumer)",
+             "SubmitTelemetryRequest", req({10: [usage_sample({1: r_hi}), usage_sample({1: r_lo})]}), "bad_order")
+
+    # PathQualitySample rejections
+    bad_cbor("path-target-kind-3", "PathQualitySample TargetKind outside 1..2",
+             "SubmitTelemetryRequest", req({9: [path_sample({1: 3})]}), "bad_value")
+    bad_cbor("path-resource-seat-target-15b", "TargetKind=1 TargetID 15 bytes (must be 16 B)",
+             "SubmitTelemetryRequest", req({9: [path_sample({1: 1, 2: TELE_RES_1[:15]})]}), "bad_length")
+    bad_cbor("path-native-target-empty", "TargetKind=2 TargetID empty (must be 1..32 B)",
+             "SubmitTelemetryRequest", req({9: [path_sample({1: 2, 2: b""})]}), "bad_length")
+    bad_cbor("path-native-target-33b", "TargetKind=2 TargetID 33 bytes (must be 1..32 B)",
+             "SubmitTelemetryRequest", req({9: [path_sample({1: 2, 2: b"n" * 33})]}), "bad_length")
+    bad_cbor("path-seat-idx-on-native", "SeatIdx forbidden when TargetKind == 2 (native_path)",
+             "SubmitTelemetryRequest", req({9: [path_sample({1: 2, 2: b"entry-1", 3: 1})]}), "bad_fields")
+    bad_cbor("path-seat-idx-65535", "PathQualitySample SeatIdx = 65535 (must be 0..65534)",
+             "SubmitTelemetryRequest", req({9: [path_sample({3: 65535})]}), "bad_value")
+    bad_cbor("path-tier-4", "PathQualitySample Tier outside 1..3",
+             "SubmitTelemetryRequest", req({9: [path_sample({4: 4})]}), "bad_value")
+    bad_cbor("path-profile-3", "PathQualitySample Profile outside 1..2",
+             "SubmitTelemetryRequest", req({9: [path_sample({5: 3})]}), "bad_value")
+    bad_cbor("path-rtt-p95-lt-p50", "PathQualitySample RTTp95Ms < RTTp50Ms",
+             "SubmitTelemetryRequest", req({9: [path_sample({6: 120, 7: 80})]}), "bad_value")
+    bad_cbor("path-loss-ppm-over-million", "PathQualitySample LossPPM > 1_000_000",
+             "SubmitTelemetryRequest", req({9: [path_sample({8: 1_000_001})]}), "bad_value")
+    bad_cbor("path-success-class-5", "PathQualitySample SuccessClass outside 1..4",
+             "SubmitTelemetryRequest", req({9: [path_sample({9: 5})]}), "bad_value")
+    bad_cbor("path-failure-class-11", "FailureClassCount Class outside 1..10",
+             "SubmitTelemetryRequest", req({9: [path_sample({11: [{1: 11, 2: 1}]})]}), "bad_value")
+    bad_cbor("path-failure-count-zero", "FailureClassCount Count = 0 (must be >= 1)",
+             "SubmitTelemetryRequest", req({9: [path_sample({11: [{1: 1, 2: 0}]})]}), "bad_value")
+    bad_cbor("path-failures-unsorted", "PathQualitySample Failures not strictly ascending by Class",
+             "SubmitTelemetryRequest", req({9: [path_sample({11: [{1: 2, 2: 1}, {1: 1, 2: 1}]})]}), "bad_order")
+    bad_cbor("path-throughput-bucket-7", "ThroughputBucket Bucket > 6",
+             "SubmitTelemetryRequest", req({9: [path_sample({12: [{1: 7, 2: 1}]})]}), "bad_value")
+    bad_cbor("path-throughput-count-zero", "ThroughputBucket Count = 0 (must be >= 1)",
+             "SubmitTelemetryRequest", req({9: [path_sample({12: [{1: 0, 2: 0}]})]}), "bad_value")
+    bad_cbor("path-throughput-unsorted", "ThroughputBuckets not strictly ascending by Bucket",
+             "SubmitTelemetryRequest", req({9: [path_sample({12: [{1: 2, 2: 1}, {1: 1, 2: 1}]})]}), "bad_order")
+    bad_cbor("path-throughput-over-cap", "ThroughputBuckets exceeds cap (8 items)",
+             "SubmitTelemetryRequest",
+             req({9: [path_sample({12: [{1: i, 2: 1} for i in range(9)]})]}), "bad_value")
+
+    # SeatTrafficSample rejections
+    bad_cbor("usage-resource-15b-with-seat", "SeatTrafficSample with SeatIdx requires 16-byte ResourceID",
+             "SubmitTelemetryRequest", req({10: [usage_sample({1: TELE_RES_1[:15], 2: 1})]}), "bad_length")
+    bad_cbor("usage-resource-33b", "SeatTrafficSample ResourceID > 32 bytes",
+             "SubmitTelemetryRequest", req({10: [usage_sample({1: b"r" * 33})]}), "bad_length")
+    bad_cbor("usage-consumer-33b", "SeatTrafficSample Consumer > 32 bytes",
+             "SubmitTelemetryRequest", req({10: [usage_sample({3: b"c" * 33})]}), "bad_length")
+    bad_cbor("usage-seat-idx-65535", "SeatTrafficSample SeatIdx = 65535 (must be 0..65534)",
+             "SubmitTelemetryRequest", req({10: [usage_sample({2: 65535})]}), "bad_value")
+    bad_cbor("usage-probe-gt-total", "SeatTrafficSample ProbeBytes > UpBytes + DownBytes",
+             "SubmitTelemetryRequest", req({10: [usage_sample({4: 100, 5: 200, 6: 301})]}), "bad_value")
+
+    # SubmitTelemetryResponse rejections
+    bad_cbor("resp-status-4", "SubmitTelemetryResponse Status outside 1..3",
+             "SubmitTelemetryResponse", {1: 1, 2: 4, 3: 1, 4: TELE_NOW}, "bad_value")
+    bad_cbor("resp-reason-on-accepted", "SubmitTelemetryResponse accepted forbids Reason",
+             "SubmitTelemetryResponse", {1: 1, 2: 1, 3: 1, 4: TELE_NOW, 6: "unused"}, "bad_fields")
+    bad_cbor("resp-reason-on-duplicate", "SubmitTelemetryResponse duplicate forbids Reason",
+             "SubmitTelemetryResponse", {1: 1, 2: 2, 3: 1, 4: TELE_NOW, 6: "unused"}, "bad_fields")
+    bad_cbor("resp-missing-reason-on-rejected", "SubmitTelemetryResponse rejected requires Reason",
+             "SubmitTelemetryResponse", {1: 1, 2: 3, 3: 1, 4: TELE_NOW}, "bad_fields")
+
+    # TeleCohort & DirectUsageAttribution rejections (§10.6)
+    bad_cbor("cohort-resource-15b", "TeleCohort ResourceID must be 16 bytes",
+             "TeleCohort", tele_cohort({2: TELE_RES_1[:15]}), "bad_length")
+    bad_cbor("cohort-invalid-grammar", "TeleCohort Cohort must match CC/AS<n>[/<type>]",
+             "TeleCohort", tele_cohort({3: "de/AS1"}), "bad_value")
+    bad_cbor("cohort-window-unaligned", "TeleCohort WindowEnd must be a multiple of 60",
+             "TeleCohort", tele_cohort({4: TELE_END + 1}), "bad_value")
+    bad_cbor("cohort-k-anonymity-4", "TeleCohort DeviceCount < 5 violates k-anonymity",
+             "TeleCohort", tele_cohort({5: 4}), "bad_value")
+    bad_cbor("cohort-success-ppm-over-million", "TeleCohort SuccessPPM > 1_000_000",
+             "TeleCohort", tele_cohort({8: 1_000_001}), "bad_value")
+    bad_cbor("cohort-failures-unsorted", "TeleCohort Failures not strictly ascending by Class",
+             "TeleCohort", tele_cohort({11: [{1: 3, 2: 1}, {1: 2, 2: 1}]}), "bad_order")
+    bad_cbor("attr-resource-15b", "DirectUsageAttribution ResourceID must be 16 bytes",
+             "DirectUsageAttribution", attr({2: TELE_RES_1[:15]}), "bad_length")
+    bad_cbor("attr-unreliable-below-streak", "DirectUsageAttribution Unreliable=true with ShortfallStreak < 3",
+             "DirectUsageAttribution", attr({7: 2, 8: True}), "bad_value")
+    bad_cbor("attr-missing-unreliable-at-streak-3", "DirectUsageAttribution Unreliable must be true when ShortfallStreak >= 3",
+             "DirectUsageAttribution", attr({7: 3}), "bad_value")
+
+    # Protocol / §10.2 & §10.4 rejections
+    bad_proto("proto-device-sender-mismatch", "device SenderID does not match bundle_token device_id",
+              {"action": "auth", "sender_kind": 1, "sender_id": DEV_ID.hex(),
+               "credential_id": b"other-device".hex()}, "forbidden")
+    bad_proto("proto-node-sender-mismatch", "node SenderID does not match mTLS node_id",
+              {"action": "auth", "sender_kind": 2, "sender_id": NODE_ID.hex(),
+               "credential_id": AUTH_ID.hex()}, "forbidden")
+    bad_proto("proto-body-over-32k", "SubmitTelemetry request body exceeds 32 KiB cap",
+              {"action": "size", "body_bytes": MAX_TELE_BODY + 1}, "payload_too_large")
+    bad_proto("proto-bad-interval-unaligned", "SubmitTelemetry IntervalStart not aligned to 60 s",
+              {"action": "interval", "interval_start": TELE_START + 15,
+               "interval_end": TELE_END, "authority_now": TELE_NOW}, "bad_interval")
+    bad_proto("proto-bad-interval-over-3600", "SubmitTelemetry interval longer than 3600 s",
+              {"action": "interval", "interval_start": TELE_END - 3660,
+               "interval_end": TELE_END, "authority_now": TELE_NOW}, "bad_interval")
+    bad_proto("proto-clock-skew-future", "SubmitTelemetry IntervalEnd more than 600 s ahead of authority_now",
+              {"action": "interval", "interval_start": TELE_NOW + 60,
+               "interval_end": TELE_NOW + 660, "authority_now": TELE_NOW}, "clock_skew")
+    bad_proto("proto-clock-skew-past", "SubmitTelemetry IntervalEnd more than 600 s behind authority_now",
+              {"action": "interval", "interval_start": TELE_NOW - 1260,
+               "interval_end": TELE_NOW - 660, "authority_now": TELE_NOW}, "clock_skew")
+    bad_proto("proto-stale-seq-lower", "SubmitTelemetry Seq < last_seq rejected as stale_seq",
+              {"action": "replay", "seq": 4, "last_seq": 5,
+               "req_hash": OP_HASH_1.hex(), "last_req_hash": OP_HASH_2.hex(),
+               "interval_start": TELE_END, "last_interval_end": TELE_END}, "stale_seq")
+    bad_proto("proto-stale-seq-same-diff-hash", "SubmitTelemetry Seq == last_seq with different payload hash",
+              {"action": "replay", "seq": 5, "last_seq": 5,
+               "req_hash": OP_HASH_1.hex(), "last_req_hash": OP_HASH_2.hex(),
+               "interval_start": TELE_END, "last_interval_end": TELE_END}, "stale_seq")
+    bad_proto("proto-overlapping-interval", "SubmitTelemetry Seq > last_seq with IntervalStart < last_interval_end",
+              {"action": "replay", "seq": 6, "last_seq": 5,
+               "req_hash": OP_HASH_1.hex(), "last_req_hash": OP_HASH_2.hex(),
+               "interval_start": TELE_END - 60, "last_interval_end": TELE_END}, "overlapping_interval")
+
+    write("authority/telemetry",
+          "Negative conformance vectors for SubmitTelemetry requests/responses, TeleCohort, "
+          "DirectUsageAttribution, and §10.2/§10.4 auth, size, interval, clock-skew, and replay "
+          "checks (spec/proto/authority/README.md §10).",
+          cases)
+
+
 def main():
     check = sys.argv[1:] == ["--check"]
     if sys.argv[1:] and not check:
@@ -1634,6 +2113,7 @@ def main():
     gen_digest()
     gen_invite()
     gen_sync_limits()
+    gen_telemetry()
     diff = False
     for name, content in sorted(OUTPUTS.items()):
         path = os.path.join(OUT, name)

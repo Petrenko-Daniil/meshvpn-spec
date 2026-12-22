@@ -2,10 +2,11 @@
 """Reference generator for the AUM trust chain (CONTROL_PLANE §3.4-3.7, ADR-0021).
 
 Writes (next to this script):
-- encoding.json  AUM kinds -> canonical CBOR, aum_hash, signed message; key_id
-- validate.json  AUM sequences -> per-step result, head and chain state
-- fork.json      branches from one parent -> winning head
-- revoke.json    forward/full revocation, signer_status queries
+- encoding.json         AUM kinds -> canonical CBOR, aum_hash, signed message; key_id
+- encoding_errors.json  negative AUM decode/static-check cases (CONTROL_PLANE §3.4-3.5)
+- validate.json         AUM sequences -> per-step result, head and chain state
+- fork.json             branches from one parent -> winning head
+- revoke.json           forward/full revocation, signer_status queries
 
 Independent of the Go implementation under test (AGENTS.md section 4): plain
 stdlib Python. Canonical CBOR is encoded and decoded by hand (RFC 8949 §4.2
@@ -804,6 +805,151 @@ def gen_encoding():
           "lp(public)), preimage given for debugging.", cases)
 
 
+# ---- encoding_errors.json ----------------------------------------------------------
+
+def gen_encoding_errors():
+    """Negative decode and static-check vectors for AUM records (CONTROL_PLANE §3.4-3.5)."""
+    cases = []
+    g = genesis(created=1 << 16)
+    gh = aum_hash(g)
+    st = State(PARAMS, {KID["root"]: KD["root"]}, {}, None)
+    anchor = {1: blake(b"checkpoint op"), 2: blake(b"state digest")}
+
+    def add_err(name, comment, raw, want_code):
+        cases.append({
+            "name": name,
+            "comment": comment,
+            "input": {"cbor": raw.hex()},
+            "expect": {"error": want_code},
+        })
+
+    def add_map_err(name, comment, m, want_code):
+        got = static_checks(m)
+        if want_code not in ("non_canonical_record", "type"):
+            assert got == want_code, f"{name}: got {got}, want {want_code}"
+        add_err(name, comment, enc(m), want_code)
+
+    # 1. Canonical CBOR rejections
+    g_raw = enc(g)
+    assert g_raw[1:3] == b"\x01\x01"
+    add_err("cbor-non-minimal-version", "Version 1 encoded as 0x18 0x01",
+            bytes([g_raw[0], 0x01, 0x18, 0x01]) + g_raw[3:], "non_minimal")
+    noop_min = {1: 1, 2: NOOP, 3: gh, 10: 1}
+    noop_raw = enc(noop_min)
+    assert noop_raw[:5] == b"\xa4\x01\x01\x02\x08"
+    add_err("cbor-key-order", "AUM map keys 1 and 2 out of canonical order",
+            b"\xa4\x02\x08\x01\x01" + noop_raw[5:], "key_order")
+    add_err("cbor-duplicate-key", "duplicate map key 1",
+            b"\xa2\x01\x01\x01\x01", "duplicate_key")
+    add_err("cbor-trailing-bytes", "trailing byte after valid Genesis AUM",
+            g_raw + b"\x00", "trailing_bytes")
+    add_err("cbor-indefinite-map", "indefinite-length CBOR map header",
+            b"\xbf" + noop_raw[1:] + b"\xff", "indefinite_length")
+    add_err("cbor-float-created", "Created encoded as float16 instead of uint64",
+            enc({1: 1, 2: NOOP, 3: gh, 10: "@f@"}).replace(enc("@f@"), b"\xf9\x3c\x00"), "float")
+    add_err("cbor-negative-key", "negative integer record key",
+            enc({-1: 1, 1: 1, 2: NOOP, 3: gh, 10: 1}), "record_key")
+
+    # 2. Schema canonicality (ADR-0016): null required fields, empty optionals, wrong pair arity
+    add_map_err("null-keydef-public", "null in required KeyDef.public",
+                signed(aum(ADDKEY, gh, key={**KD["admin2"], 2: None}), "root"), "non_canonical_record")
+    add_map_err("null-keydef-scopes", "null in required KeyDef.scopes",
+                signed(aum(ADDKEY, gh, key={**KD["admin2"], 5: None}), "root"), "non_canonical_record")
+    add_map_err("null-update-scopes", "null in required KeyUpdate.scopes",
+                signed(aum(UPDATEKEY, gh, key_id=KID["admin"], update={1: 10, 2: None}), "root"),
+                "non_canonical_record")
+    add_map_err("null-checkpoint-keys", "null in required ChainState.keys",
+                signed(aum(CHECKPOINT, gh, checkpoint={1: PARAMS, 2: None}), "root"),
+                "non_canonical_record")
+    add_map_err("null-anchor-checkpoint-op", "null in required LogAnchor.checkpoint_op",
+                signed(aum(ANCHORLOG, gh, anchor={1: None, 2: anchor[2]}), "root"),
+                "non_canonical_record")
+    add_map_err("null-anchor-state-digest", "null in required LogAnchor.state_digest",
+                signed(aum(ANCHORLOG, gh, anchor={1: anchor[1], 2: None}), "root"),
+                "non_canonical_record")
+    add_map_err("empty-optional-prev", "empty byte string written for optional Prev",
+                aum(NOOP, b""), "non_canonical_record")
+    add_map_err("empty-optional-label", "empty string written for optional KeyDef.label",
+                signed(aum(ADDKEY, gh, key={**KD["admin2"], 6: ""}), "root"), "non_canonical_record")
+    add_map_err("empty-optional-not-after", "explicit 0 written for optional KeyDef.not_after",
+                signed(aum(ADDKEY, gh, key={**KD["admin2"], 7: 0}), "root"), "non_canonical_record")
+    add_map_err("empty-optional-signatures", "empty array written for optional Signatures",
+                {**aum(NOOP, gh), 23: []}, "non_canonical_record")
+    add_map_err("empty-optional-revoked", "empty array written for optional ChainState.revoked",
+                signed(aum(CHECKPOINT, gh, checkpoint={**st.to_map(), 3: []}), "root"),
+                "non_canonical_record")
+    add_map_err("sig-pair-1-elem", "signature array entry with 1 element instead of 2",
+                {**aum(NOOP, gh), 23: [[KID["root"]]]}, "type")
+    add_map_err("sig-pair-3-elem", "signature array entry with 3 elements instead of 2",
+                {**aum(NOOP, gh), 23: [[KID["root"], bytes(64), KID["root"]]]}, "type")
+    add_map_err("revoked-pair-1-elem", "ChainState.revoked entry with 1 element instead of 2",
+                signed(aum(CHECKPOINT, gh, checkpoint={**st.to_map(), 3: [[KID["admin"]]]}), "root"), "type")
+    add_map_err("revoked-pair-3-elem", "ChainState.revoked entry with 3 elements instead of 2",
+                signed(aum(CHECKPOINT, gh, checkpoint={**st.to_map(), 3: [[KID["admin"], 1, 2]]}), "root"), "type")
+    add_map_err("version-as-text", "Version field encoded as text instead of uint8",
+                {1: "1", 2: NOOP, 3: gh, 10: 1}, "type")
+
+    # 3. Static check rejections (§3.5 steps 1-4)
+    add_map_err("bad-version-0", "Version 0 rejected",
+                {1: 0, 2: NOOP, 3: gh, 10: 1}, "bad_version")
+    add_map_err("bad-version-2", "Version 2 rejected",
+                {1: 2, 2: NOOP, 3: gh, 10: 1}, "bad_version")
+    add_map_err("bad-kind-0", "Kind 0 rejected",
+                aum(0, gh), "bad_kind")
+    add_map_err("bad-kind-9", "Kind 9 rejected",
+                aum(9, gh), "bad_kind")
+    add_map_err("genesis-missing-params", "Genesis missing required Params field 8",
+                aum(GENESIS, key=KD["root"]), "bad_fields")
+    add_map_err("genesis-missing-key", "Genesis missing required Key field 4",
+                aum(GENESIS, params=PARAMS), "bad_fields")
+    add_map_err("remove-key-with-key", "RemoveKey carries forbidden Key field 4",
+                aum(REMOVEKEY, gh, key=KD["admin2"], key_id=KID["admin"], revoke={1: FORWARD}), "bad_fields")
+    add_map_err("update-key-missing-update", "UpdateKey missing required Update field 6",
+                aum(UPDATEKEY, gh, key_id=KID["admin"]), "bad_fields")
+    add_map_err("update-params-missing-prev", "UpdateParams missing required Prev field 3",
+                aum(UPDATEPARAMS, params=PARAMS), "bad_fields")
+    add_map_err("checkpoint-missing-state", "Checkpoint missing required Checkpoint field 9",
+                aum(CHECKPOINT, gh), "bad_fields")
+    add_map_err("anchor-log-missing-anchor", "AnchorLog missing required LogAnchor field 11",
+                aum(ANCHORLOG, gh), "bad_fields")
+    add_map_err("prev-33b", "Prev of 33 bytes (must be 32)",
+                aum(NOOP, gh + b"\x00"), "bad_length")
+    add_map_err("key-id-33b", "RemoveKey KeyID of 33 bytes (must be 32)",
+                aum(REMOVEKEY, gh, key_id=KID["admin"] + b"\x00", revoke={1: FORWARD}), "bad_length")
+    add_map_err("anchor-checkpoint-op-31b", "LogAnchor CheckpointOp of 31 bytes (must be 32)",
+                aum(ANCHORLOG, gh, anchor={1: anchor[1][:31], 2: anchor[2]}), "bad_length")
+    add_map_err("anchor-state-digest-33b", "LogAnchor StateDigest of 33 bytes (must be 32)",
+                aum(ANCHORLOG, gh, anchor={1: anchor[1], 2: anchor[2] + b"\x00"}), "bad_length")
+    add_map_err("key-type-0", "KeyDef.Type 0 outside 1..3",
+                aum(ADDKEY, gh, key=keydef("admin2", ADMIN, 1, [], ktype=0)), "bad_value")
+    add_map_err("key-type-4", "KeyDef.Type 4 outside 1..3",
+                aum(ADDKEY, gh, key=keydef("admin2", ADMIN, 1, [], ktype=4)), "bad_value")
+    add_map_err("key-role-0", "KeyDef.Role 0 outside 1..4",
+                aum(ADDKEY, gh, key=keydef("admin2", 0, 1, [])), "bad_value")
+    add_map_err("revoke-mode-0", "RevokeSpec.Mode 0 outside 1..2",
+                aum(REMOVEKEY, gh, key_id=KID["admin"], revoke={1: 0}), "bad_value")
+    add_map_err("update-key-unsorted-scopes", "KeyUpdate.Scopes not strictly byte-ascending",
+                aum(UPDATEKEY, gh, key_id=KID["admin"], update={1: 10, 2: ["users:write", "nodes:write"]}),
+                "bad_value")
+    add_map_err("update-key-dup-scopes", "KeyUpdate.Scopes contains duplicate",
+                aum(UPDATEKEY, gh, key_id=KID["admin"], update={1: 10, 2: ["nodes:write", "nodes:write"]}),
+                "bad_value")
+    add_map_err("genesis-zero-threshold", "Genesis ChainThreshold 0",
+                aum(GENESIS, key=KD["root"], params={1: "example-net", 2: 0}), "bad_value")
+    add_map_err("key-type-3-reserved", "KeyDef.Type 3 (webauthn-ed25519) is reserved",
+                aum(ADDKEY, gh, key=keydef("admin2", ADMIN, 1, [], ktype=3)), "unsupported_key_type")
+    add_map_err("bad-genesis-recovery", "Genesis KeyDef.Role must be root (1), got recovery (2)",
+                aum(GENESIS, key=keydef("rec1", RECOVERY, 100, [CHAIN]), params=PARAMS), "bad_genesis")
+    add_map_err("key-not-admissible-short", "Genesis KeyDef.Public of 31 bytes",
+                aum(GENESIS, key=keydef("root", ROOT, 100, [CHAIN], public=PUB["root"][:31]), params=PARAMS),
+                "key_not_admissible")
+
+    write("chain/encoding_errors",
+          "Negative decode and static-check vectors for AUM records (docs/CONTROL_PLANE.md §3.4-3.5, "
+          "ADR-0016, ADR-0017, ADR-0021). input.cbor is the raw encoded AUM bytes; expect.error is "
+          "the first failing decode or §3.5 step 1-4 error code.", cases)
+
+
 # ---- validate.json -----------------------------------------------------------------
 
 def base():
@@ -1167,6 +1313,7 @@ def main():
     gen_validate()
     gen_fork()
     gen_revoke()
+    gen_encoding_errors()
     fail = False
     for name, text in OUTPUTS.items():
         path = os.path.join(OUT, name)

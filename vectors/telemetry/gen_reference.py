@@ -539,6 +539,75 @@ def build_fixtures():
     return fixed
 
 
+def build_edge_fixtures():
+    """Additive negative and edge classification fixtures (spec/telemetry/README.md §2, §5)."""
+    fixtures = [
+        (
+            "silence_gap",
+            "Gap > 150s inside an awake online session emits a silence gap.",
+            "edge_silence_gap.jsonl",
+            None,
+            [
+                rec("2026-12-15T11:00:00.000Z", 1, S1, 8001, "session.up", v=1, mode="tun", paths=["p1"]),
+                rec("2026-12-15T11:00:00.000Z", 2, S1, 8001, "net.change", iface="eth0", has_default_route=True),
+                rec("2026-12-15T11:03:00.000Z", 3, S1, 8001, "path.snapshot", paths=[
+                    {"id": "p1", "state": "healthy", "rtt_ms": 40, "cost_ms": 40, "verified": True},
+                ]),
+                rec("2026-12-15T11:04:00.000Z", 4, S1, 8001, "session.down", reason="signal", detail="SIGTERM"),
+            ],
+        ),
+        (
+            "unclosed_sleep_inter_session",
+            "Session ends without session.down or host.resume before next session -> sleep gap, not crash.",
+            "edge_unclosed_sleep_inter.jsonl",
+            None,
+            [
+                rec("2026-12-15T11:00:00.000Z", 1, S1, 8002, "session.up", v=1, mode="tun", paths=["p1"]),
+                rec("2026-12-15T11:01:00.000Z", 2, S1, 8002, "host.sleep", gap_ms=600000),
+                rec("2026-12-15T11:11:00.000Z", 1, S2, 8003, "session.up", v=1, mode="tun", paths=["p1"]),
+                rec("2026-12-15T11:12:00.000Z", 2, S2, 8003, "session.down", reason="signal", detail="SIGTERM"),
+            ],
+        ),
+        (
+            "unclosed_sleep_trailing",
+            "Trailing unclosed session in host.sleep older than 150s classifies as sleep, not crash.",
+            "edge_unclosed_sleep_trailing.jsonl",
+            "2026-12-15T11:10:00.000Z",
+            [
+                rec("2026-12-15T11:00:00.000Z", 1, S1, 8004, "session.up", v=1, mode="tun", paths=["p1"]),
+                rec("2026-12-15T11:01:00.000Z", 2, S1, 8004, "host.sleep", gap_ms=540000),
+            ],
+        ),
+        (
+            "unclosed_offline",
+            "Offline state without recovery closes at S.last_live_ts and suppresses silence gap.",
+            "edge_unclosed_offline.jsonl",
+            None,
+            [
+                rec("2026-12-15T11:00:00.000Z", 1, S1, 8005, "session.up", v=1, mode="tun", paths=["p1"]),
+                rec("2026-12-15T11:00:00.000Z", 2, S1, 8005, "net.change", has_default_route=False),
+                rec("2026-12-15T11:05:00.000Z", 3, S1, 8005, "session.down", reason="user"),
+            ],
+        ),
+        (
+            "malformed_envelope_torn",
+            "Non-object JSON, missing envelope fields (ts, session_id, kind), and bad timestamps count as torn_lines.",
+            "edge_malformed_envelope.jsonl",
+            None,
+            [
+                "[1,2,3]",
+                '{"seq":1,"session_id":"' + S1 + '","kind":"session.up"}',
+                '{"ts":"2026-12-15T11:00:00.000Z","seq":1,"kind":"session.up"}',
+                '{"ts":"2026-12-15T11:00:00.000Z","seq":1,"session_id":"' + S1 + '"}',
+                '{"ts":"2026-12-15T11:00:00Z","seq":1,"session_id":"' + S1 + '","kind":"session.up"}',
+                rec("2026-12-15T11:00:00.000Z", 1, S1, 8006, "session.up", v=1, mode="tun", paths=["p1"]),
+                rec("2026-12-15T11:01:00.000Z", 2, S1, 8006, "session.down", reason="signal", detail="SIGTERM"),
+            ],
+        ),
+    ]
+    return fixtures
+
+
 def generate():
     files = {}
     cases = []
@@ -570,6 +639,29 @@ def generate():
         "cases": cases,
     }
     files["classification.json"] = json.dumps(suite, indent=2) + "\n"
+
+    edge_cases = []
+    for name, comment, fname, at_str, lines in build_edge_fixtures():
+        content = "\n".join(lines) + "\n"
+        files[fname] = content
+        inp = {"file": fname}
+        if at_str is not None:
+            inp["at"] = at_str
+        edge_cases.append({
+            "name": name,
+            "comment": comment,
+            "input": inp,
+            "expect": classify_jsonl(content, at_str),
+        })
+    edge_suite = {
+        "suite": "telemetry/classification_edges",
+        "version": 1,
+        "spec": SPEC,
+        "generator": GEN,
+        "description": "Additive negative and edge-case gap classification and torn-envelope recovery vectors (spec/telemetry/README.md §2, §5).",
+        "cases": edge_cases,
+    }
+    files["classification_edges.json"] = json.dumps(edge_suite, indent=2) + "\n"
     return files
 
 

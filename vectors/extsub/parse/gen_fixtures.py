@@ -915,6 +915,98 @@ def dedup_cases():
     return out
 
 
+def dedup_rule_cases():
+    """Additive negative/edge cases for spec/extsub/README.md §4.3 dedup rules."""
+    base_vless = ep("vless", "edge.example.net", 443, "Base", uuid=U1,
+                    transport=tr("ws", path="/ws"),
+                    tls=tls("reality", sni="www.example.net", public_key=REALITY_PBK, short_id="0a1b2c3d"))
+    with_svc_and_sid = ep("vless", "edge.example.net", 443, "Svc", uuid=U1,
+                          transport=tr("grpc", service_name="svc-a"),
+                          tls=tls("reality", sni="www.example.net", public_key=REALITY_PBK, short_id="0a1b2c3d"))
+    with_path_and_svc = ep("vless", "edge.example.net", 443, "PathSvc", uuid=U1,
+                           transport=tr("ws", path="/p", service_name="svc-a"),
+                           tls=tls("reality", sni="www.example.net", public_key=REALITY_PBK, short_id="0a1b2c3d"))
+    with_only_sid = ep("vless", "edge.example.net", 443, "Sid", uuid=U1,
+                       transport=tr("tcp"),
+                       tls=tls("reality", sni="www.example.net", public_key=REALITY_PBK, short_id="0a1b2c3d"))
+    diff_uuid = ep("vless", "edge.example.net", 443, "OtherUUID", uuid=U2,
+                   transport=tr("ws", path="/ws"),
+                   tls=tls("reality", sni="www.example.net", public_key=REALITY_PBK, short_id="0a1b2c3d"))
+    diff_sni = ep("vless", "edge.example.net", 443, "OtherSNI", uuid=U1,
+                  transport=tr("ws", path="/ws"),
+                  tls=tls("reality", sni="other.example.net", public_key=REALITY_PBK, short_id="0a1b2c3d"))
+    diff_transport = ep("vless", "edge.example.net", 443, "OtherType", uuid=U1,
+                        transport=tr("xhttp", path="/ws"),
+                        tls=tls("reality", sni="www.example.net", public_key=REALITY_PBK, short_id="0a1b2c3d"))
+    zero_omitted = {
+        "protocol": "wireguard", "server": "198.51.100.40", "port": 51820, "name": "WG Zero",
+        "wireguard": {"private_key": WG_PRIV, "public_key": WG_PUB, "mtu": 0, "keepalive": 0,
+                      "jc": 0, "addresses": []},
+        "tls": {"security": "tls", "insecure": False, "alpn": []},
+        "extra": {"dropped_key": "must-not-appear"},
+    }
+    dup_a = dict(E_VLESS_REALITY, name="First Winner")
+    dup_b = dict(E_VLESS_REALITY, name="Second Dropped",
+                 tls=dict(E_VLESS_REALITY["tls"], fingerprint="safari"))
+    distinct = dict(E_VLESS_REALITY, name="Distinct Host", server="other.example.net")
+
+    def pair_case(name, comment, a, b, want_same):
+        ka, kb = dedup_key(to_external(a)), dedup_key(to_external(b))
+        assert (ka == kb) == want_same, (name, ka.hex(), kb.hex())
+        return {"name": name, "comment": comment,
+                "input": {"kind": "compare", "a": a, "b": b},
+                "expect": {"same_ref": want_same, "ref_a": ka[:16].hex(), "ref_b": kb[:16].hex()}}
+
+    def single_case(name, comment, e):
+        x = to_external(e)
+        k = dedup_key(x)
+        return {"name": name, "comment": comment,
+                "input": {"kind": "external", "endpoint": e},
+                "expect": {"external": x, "dedup": k.hex(), "ref": k[:16].hex()}}
+
+    def collapse_case(name, comment, eps):
+        xs = [to_external(e) for e in eps]
+        by_ref = []
+        seen = set()
+        for x in sorted(xs, key=lambda item: dedup_key(item)[:16]):
+            r = dedup_key(x)[:16]
+            if r in seen:
+                continue
+            seen.add(r)
+            by_ref.append((r.hex(), x.get("label", "")))
+        return {"name": name, "comment": comment,
+                "input": {"kind": "collapse", "endpoints": eps},
+                "expect": {"refs": [r for r, _ in by_ref], "labels": [lbl for _, lbl in by_ref]}}
+
+    cases = [
+        pair_case("path_beats_short_id", "transport.path takes precedence over tls.short_id in path_or_sid.",
+                  base_vless, with_only_sid, False),
+        pair_case("path_beats_service_name", "transport.path takes precedence over transport.service_name.",
+                  with_path_and_svc, with_svc_and_sid, False),
+        pair_case("service_name_beats_short_id", "transport.service_name takes precedence over tls.short_id.",
+                  with_svc_and_sid, with_only_sid, False),
+        pair_case("distinct_creds_same_host_port",
+                  "Same host:port and transport with different UUID must produce distinct Refs.",
+                  base_vless, diff_uuid, False),
+        pair_case("distinct_sni_same_host_port",
+                  "Different tls.sni must produce distinct Refs.",
+                  base_vless, diff_sni, False),
+        pair_case("distinct_transport_same_host_port",
+                  "Different transport.type must produce distinct Refs.",
+                  base_vless, diff_transport, False),
+        pair_case("same_ref_ignores_label_and_fp",
+                  "Label and tls.fingerprint are excluded from dedup_key so Refs collide.",
+                  dup_a, dup_b, True),
+        single_case("omit_zero_false_empty_and_extra",
+                    "Zero integers, false booleans, empty lists, and extra are omitted from ExternalEndpoint.",
+                    zero_omitted),
+        collapse_case("collapse_keeps_first_sorted_by_ref",
+                      "ExternalEndpoints sorts stably by Ref and retains the first occurrence of colliding Refs.",
+                      [dup_a, distinct, dup_b]),
+    ]
+    return cases
+
+
 def suite(name, desc, cases):
     return {
         "suite": name,
@@ -959,6 +1051,11 @@ def render():
         "extsub/parse/dedup",
         "Normalized endpoint to ExternalEndpoint (Creds, Transport), dedup (= dedup_key) and Ref "
         "(spec/extsub/README.md §4.3).", dedup_cases())
+
+    files["dedup_rules.json"] = suite(
+        "extsub/parse/dedup_rules",
+        "Additive negative and precedence vectors for ExternalEndpoint mapping, dedup_key distinctness, "
+        "field omission, and collision collapsing (spec/extsub/README.md §4.3).", dedup_rule_cases())
 
     out = {}
     for path, v in files.items():

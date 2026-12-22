@@ -749,7 +749,7 @@ def main():
         sys.exit("usage: read_reference.py")
     R.self_test()
     bad = total = 0
-    for fn in ("encoding.json", "validate.json", "merge.json", "resources.json", "seats.json"):
+    for fn in ("encoding.json", "validate.json", "merge.json", "resources.json", "seats.json", "seat_limits.json"):
         if fn in ("resources.json", "seats.json") and not os.path.exists(os.path.join(HERE, fn)):
             print("oplog/read_reference: %s not present yet, skipped" % fn)
             continue

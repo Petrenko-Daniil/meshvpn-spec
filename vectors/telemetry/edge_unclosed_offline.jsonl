@@ -1,0 +1,3 @@
+{"ts":"2026-12-15T11:00:00.000Z","seq":1,"session_id":"10000000000000000000000000000001","proc_id":8005,"kind":"session.up","v":1,"mode":"tun","paths":["p1"]}
+{"ts":"2026-12-15T11:00:00.000Z","seq":2,"session_id":"10000000000000000000000000000001","proc_id":8005,"kind":"net.change","has_default_route":false}
+{"ts":"2026-12-15T11:05:00.000Z","seq":3,"session_id":"10000000000000000000000000000001","proc_id":8005,"kind":"session.down","reason":"user"}
