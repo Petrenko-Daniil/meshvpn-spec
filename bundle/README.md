@@ -193,9 +193,9 @@ type NodeAwgPeer struct {  // the resolved lease of peer (uid_N, d, SlotGen) on 
 - A slot without `AWG` gets no AWG peer (no lease, or no AWG inbound on this node). A peer without
   `IPv4` and `IPv6` is never listed (§6.4). For `awg` the node installs only `(g, c)`: G = {g},
   C = {c} (ADR-0030, `creds/window_set`), so `AWG` never needs peers of `g − 1` or `c − 1`.
-- The node also gets its own `AwgLease` ops in `Ops` (they carry `uid_N`, not `user_id`) and may
-  cross-check them; a mismatch with `NodeSlots.AWG` is an alarm, `NodeSlots` stays authoritative for
-  installation.
+- Node bundles carry **no** `AwgLease` ops in `Ops`: the lease history grows without bound and
+  would eventually push the bundle past the `GetBundle` size cap, stopping every update, revocations
+  included. `NodeSlots` is authoritative: the node installs and removes AWG peers from it alone.
 - `SecretGen` must be the largest `NodeKeys.Generation` when field 14 is present (§6.4).
 - **`K_N[g − 1]` lifetime.** The node deletes `K_N[g − 1]` (and every credential derived from it) at
   `GRotatedAt + GGrace` from the last accepted bundle, **without** waiting for a new bundle, so a
@@ -500,7 +500,7 @@ delivered seat:
      the seat's inner SOCKS5 hop (which sends everything it carries through the seat's outbound).
    - **AmneziaWG (`awg`) inbounds:** because `awg` does not populate `metadata.User` at route time,
      `G` resolves each `<uid_G hex>:<d decimal>` in `AllowedUsers` against `G`'s active `awg` peer
-     lease prefixes (`NodeSlots.Slots[].AWG` / `AwgLease`, covering `c_d` and any active `c_d - 1`
+     lease prefixes (`NodeSlots.Slots[].AWG`, covering `c_d` and any active `c_d - 1`
      grace peer). When the resolved prefix set is non-empty, `G` installs a route rule matching
      `inbound` = the `awg` inbound(s), `source_ip_cidr` = those resolved peer prefixes, and
      destination `(ext_addr, ext_port)` redirecting to the seat's inner SOCKS5 hop. An allowed slot
@@ -826,7 +826,7 @@ are allowed, CLIENT §11.1) and probes (CLIENT §5.5: "only nodes from `ClientVi
   applied via `core/oplog`, clients also verify the view against their `Device`, `Plan`, and
   `Tactics`, and anti-rollback compares the op version vector in addition to `Seq`.
 - Node bundles carry no `ClientView`: a node computes its configuration from `Ops` (its own `Node`,
-  `TransportProfile`s, `Network`, its own `AwgLease`s — never `User` / `Device`), its sealed `K_N[g]`
+  `TransportProfile`s, `Network` — never `User` / `Device`, and no `AwgLease`), its sealed `K_N[g]`
   delivered in field 14 (`NodeKeys`, §5.2, §6.3, `purpose = "k-node"`, ADR-0020, ADR-0030), and the
   slot list with window parameters in field 15 (`NodeSlots`, §4.1.1, §6.4).
 

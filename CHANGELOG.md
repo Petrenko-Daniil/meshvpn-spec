@@ -19,6 +19,14 @@ Entry format:
 
 ## Unreleased (v0-draft)
 
+### Node bundles no longer carry `AwgLease` ops
+- Suites: none (no vector or encoding change).
+- Compatibility: **issuer behaviour**; previously valid bundles stay valid. A node must not rely on
+  lease ops in `Ops`: it takes AWG peers from `NodeSlots`, which is authoritative.
+- Defined by: `spec/bundle/README.md` §4.1.1 and §8 (decision issue meshvpn#27).
+- Size check: a node bundle with 20,000 AWG slots is about 1.1 MB (the lease ops alone were about
+  7.4 MB), under the 4 MiB warning level of the reference authority and the 8 MiB response cap.
+
 ### Additive negative and boundary conformance vectors (v0-draft, #8)
 - Suites: `authority/telemetry` (67 cases), `chain/encoding_errors` (48 cases),
   `oplog/seat_limits` (10 cases), `extsub/parse/dedup_rules` (9 cases),
