@@ -118,6 +118,8 @@ type NetworkBundle struct {
                                   //          gateway node (§5.3), sorted by (ResourceID, SeatIdx); node audience only
     SealedView   []byte           // 17, opt (proposed, ADR-0036): sealed ClientView (§5.4);
                                   //          device audience only, required there
+    AuthorityList []byte          // 18, opt (ADR-0042): signed AuthorityList op bytes; node audience
+                                  //          only (devices get ClientView field 11)
     Signatures   [][2][]byte      // 23, req: [key_id, sig] pairs over L("bundle") ‖ bundle_hash
 }
 
@@ -143,8 +145,14 @@ Fields by audience (`bad_fields` otherwise):
 
 | Audience | Required | Forbidden |
 |---|---|---|
-| 1 device | 12, 17 | 10, 11, 14, 15, 16 (raw snapshots, plaintext view, node keys, node slots, and gateway external creds never go to devices, CLIENT §7.2 p. 5, §9, ADR-0030, ADR-0032, ADR-0036) |
+| 1 device | 12, 17 | 10, 11, 14, 15, 16, 18 (raw snapshots, plaintext view, node keys, node slots, and gateway external creds never go to devices, CLIENT §7.2 p. 5, §9, ADR-0030, ADR-0032, ADR-0036; the authority list goes to devices only sealed, ADR-0042) |
 | 2 node | — | 11, 12, 17 |
+
+Field 18 (and `ClientView` field 11) carries the original bytes of one signed `AuthorityList` op
+(`spec/oplog/README.md` §5.5). Its contents are not part of bundle verification: the recipient applies
+`spec/proto/authority/README.md` §4.8 after §6, and a rejected list does not reject the bundle. An
+absent field means "keep the stored list". Field 18 is present only in a node bundle returned by
+`GetBundle` over mTLS; `AuthorityList` ops never appear in `Ops`.
 
 Because `SealedView` (field 17) and `DeviceCreds` (field 12) are sealed to the device key and signed over the ciphertext, device bundles reveal no entry addresses, SNIs, transport parameters, or credentials to mirrors or caches (ADR-0036). `Mirrors` carry no secret, but a mirror URL is as blockable as an entry address: issue per-bucket mirror lists, not one global list.
 
@@ -218,6 +226,7 @@ type ClientView struct {
     ExitClasses []ExitClass      // 8, opt: sorted by name
     Tactics     Tactics          // 9, req
     ProbeSink   *ProbeSink       // 10, opt: in-tunnel HTTP probe-sink convention (§4.2.1, ADR-0030)
+    AuthorityList []byte         // 11, opt (ADR-0042): signed AuthorityList op bytes (§4.1)
 }
 
 // ProbeSink describes the built-in in-tunnel HTTP probe target served by exit nodes (ADR-0030).
@@ -860,7 +869,9 @@ properties, pinned by the `bundle/project` vectors:
    node outside this bucket.
 7. **No public address or public transport of any node outside this bucket's endpoints appears
    anywhere in the encoded view** (not in an unknown field, not in `Params`, not in a `Tag`). The
-   `LogicalNode` schema has no field for it; the vectors check the property on the bytes.
+   `LogicalNode` schema has no field for it; the vectors check the property on the bytes. The one
+   exception is the admin-signed `AuthorityList` op in field 11, whose authority addresses every
+   enrolled device receives (ADR-0042).
 
 8. **Gateway logical exits** (§4.2.3): for every delivered gateway seat whose gateway `G` is an entry
    of this view (variant B) or the entry of an issued path (opaque variant), the seat's
@@ -889,6 +900,7 @@ issuer puts in, not the format.
 | `bundle/verify` | Full §6 verification from bytes: valid bundles, bad signature, unauthorized issuer, wrong network/audience, broken chains, expiry, rollback and its variants, unknown fields preserved, sealed view and creds errors (`view_open_failed`, `bad_view` *(vectors pending, ADR-0036)*), node keys, node slots and node external credentials (§6.3–§6.5, *vectors pending for `AllowedUsers`*) |
 | `bundle/clientview` | §6.1 view checks and §7 effective view on standalone views (the `ViewFixture` path) |
 | `bundle/project` | §9 projection from a network model for both visibility variants; no public address of a non-entry node in the bytes |
+| `bundle/authority_list` | `NetworkBundle` field 18 and `ClientView` field 11: canonical bytes, audience rules, absent field, a bad list leaving the bundle valid |
 | `bundle/gateway` | §4.2.3 gateway logical exits: `ext_ref`, `ext_inbound`, `ext_path`, `ext_addr` and the outbound tag of a seat; canonical `LogicalNode` and `CandidatePath` of a delivered seat |
 
 `spec/vectors/bundle/gen_reference.py` generates the vectors; `spec/vectors/bundle/read_reference.py`

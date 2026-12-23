@@ -20,7 +20,7 @@ the ones that are not used yet. What is implemented now (ADR-0027, left column):
 - authors are chain keys (`SignerID.Key` = `key_id`, ADR-0021); `Incarnation` is carried and is part
   of the author, but no incarnation logic exists;
 - actions `Put`, `Tombstone`, `Revoke`; entities `Network`, `Node`, `TransportProfile`, `User`,
-  `Device`, `AwgLease` and the resource layer `Resource`, `SeatLease`, `Group`, `ResourcePolicy`,
+  `Device`, `AwgLease`, `AuthorityList` (§5.5) and the resource layer `Resource`, `SeatLease`, `Group`, `ResourcePolicy`,
   `QuotaPool` (§5, §5.2, §5.3), scopes `res:*` with the `@own` qualifier (§6 step 8);
 - state = pure function `(chain, set of ops, now)`; merge by LWW over `(HLC, Author, op_hash)` plus a
   monotonic revoked set (§7); property: any delivery order and any duplicates give one state digest;
@@ -71,7 +71,7 @@ type OpBody struct {
 type EntityRef struct {
     Type uint8   // 1, req: 1 Network | 2 Node | 3 TransportProfile | 4 User | 5 Device | 6 AwgLease
                  //         | 7 Resource | 8 SeatLease | 9 Group | 10 ResourcePolicy | 11 QuotaPool
-                 //         (7..11: ADR-0032, ADR-0033)
+                 //         | 12 AuthorityList (ADR-0042); 7..11: ADR-0032, ADR-0033
     ID   []byte  // 2, req: 1..32 bytes
 }
 ```
@@ -233,6 +233,7 @@ digested like known ones, and ignored by logic. "sorted" = strictly ascending.
 | | | 11 | slack | uint: `1 lend` (default), `2 keep` |
 | | | 12 | creator_key | bytes, 32; only together with field 13 (§5.2) |
 | | | 13 | id_nonce | bytes, 16; only together with field 12 (§5.2) |
+| 12 AuthorityList *(ADR-0042)* | `= Network` (network_id) | 1 | entries | [`AuthorityEntry`] (§5.5), 1..32, sorted by node_id |
 
 ```go
 type Endpoint struct {      // a public entry point of a node
@@ -617,6 +618,34 @@ projection_digest = BLAKE2b-256(canonical CBOR of SeatProjection)
 `Sources` at the end of the walk is `k` computed as in step 3f with `n = cur` (the epochs other than
 the first whose `phys(Time)` is greater than `phys(Time(h(cur))) − 1000 · source_period_sec`).
 
+### 5.5. `AuthorityList` (entity 12, ADR-0042)
+
+One per network, `Entity.ID = network_id`. Only `Put` is defined; writing it needs the scope
+`network:write`. Field `1 entries` is one whole-value LWW register, never merged per entry:
+
+```go
+entries []AuthorityEntry   // 1..32, strictly ascending by NodeID
+
+type AuthorityEntry struct {
+    NodeID  []byte         // 1, req: 32 bytes
+    SignKey []byte         // 2, req: 32 bytes, Ed25519 Node.sign_key (TLS pin)
+    URLs    []AuthorityURL // 3, req: 1..4, strictly ascending by url (bytewise)
+}
+
+type AuthorityURL struct {
+    URL    string          // 1, req: at most 256 bytes, form below
+    WebPKI bool            // 2, opt: CA-verified TLS replaces the key pin on this URL
+}
+```
+
+`url` is `https://` host [`:` port] path: host is a bracketed IPv6 literal (`[0-9A-Fa-f:.]+` inside
+brackets) or a non-empty run of `[A-Za-z0-9.-]`; port is `1..65535` without leading zeros; path is
+zero or more `/segment`, each segment a non-empty run of `[A-Za-z0-9._~-]` other than `.` and `..`.
+No trailing `/`, userinfo, query, fragment or percent-encoding. The path is the authority's secret
+base path (`spec/proto/authority/README.md` §2.6). The order of entries carries no priority. Unknown
+keys of both records are preserved and ignored. Any violation is `bad_body` (§6 step 7), so an empty
+list is invalid. Delivery and recipient rules: `spec/proto/authority/README.md` §4.8.
+
 ## 6. Validation (CONTROL_PLANE §4.7 for v0)
 
 Input: the chain (a valid AUM path from Genesis to its head, `core/chain`), the set of decoded ops
@@ -639,7 +668,7 @@ whenever the inputs change.
    e. the key is revoked in `full` mode at the chain head → `author_revoked` (a `forward` removal
       after `TrustHead` does not invalidate the op, CONTROL_PLANE §3.7);
    f. the key has `NotAfter ≠ 0` and `Time > NotAfter` → `key_expired`.
-3. `(Entity.Type, Action)` not in the table of §5 → `unsupported_body`; the key at `TrustHead` holds
+3. `(Entity.Type, Action)` not in the table of §5 (`AuthorityList` defines only `Put`, scope `network:write`) → `unsupported_body`; the key at `TrustHead` holds
    neither the scope nor, for a `res:*` scope, its `@own` variant → `no_scope`. A key holding only
    the `@own` variant passes here and is checked at step 8a.
 4. `PrevByAuthor` names an op present in the set whose `Author` differs or whose `Seq ≠ Seq − 1`
@@ -649,12 +678,13 @@ whenever the inputs change.
    the HLC of the recipient is not advanced by it).
 7. Body, else `bad_body`. The sub-steps run in this order (all give `bad_body`):
    a. shape: a `Put` has non-empty `Fields`; `Tombstone` and `Revoke` have none;
-   b. entity id: a `Network` id equals `Network`; `AwgLease` and `SeatLease` ids are 32 bytes;
+   b. entity id: a `Network` id and an `AuthorityList` id equal `Network`; `AwgLease` and `SeatLease` ids are 32 bytes;
       `Resource`, `Group`, `ResourcePolicy` and `QuotaPool` ids are 16 bytes;
    c. fields: each known field of the entity (§5) has its type and range, records per §5.3, lists
       strictly ascending where §5 says sorted; `Resource.source_sealed` and
       `SeatLease.profile_sealed` at least 40 bytes; tags match `[a-z0-9._:-]{1,64}`; unknown field
-      ids are not checked;
+      ids are not checked; an `AuthorityList` `Put` carries field 1 valid per §5.5 and the op has no
+      `Deps`;
    d. combinations inside the op: `User` field 4 only with 3; `Device` field 8 only with 6;
       `Resource` field 12 only with 11, fields 13 and 14 only together, field 10 not with field 9
       = 3, field 26 not with field 4 = 2; `SeatLease` fields 4 and 5 only together and only with
@@ -723,6 +753,7 @@ order and any duplicates give the same `State` bytes and digest.
 | `oplog/validate` | Chain + ops + `now` → status of every op copy (each code of §6 in order), `State` CBOR and `state_digest` |
 | `oplog/merge` | LWW ties by `(Time, Author, op_hash)`, Tombstone vs earlier / later Put, monotonic Revoke, signature-variant copies, permutations and duplicates of one set → one digest |
 | `oplog/resources` | Entities `7..11` and fields `User.groups`, `User.tags`, `Node.groups`: scopes and `@own` (`not_owner`), the single-allocator rule (`not_allocator`), body checks of §6 step 7, `State` |
+| `oplog/authority_list` | `AuthorityList` (§5.5): recipient acceptance and codes, version floor, usable entries, winning op (`input.kind` = `accept`, `usable` or `state`; `state` uses the `validate` format) |
 | `oplog/seats` | The seat projection of §5.4: conflicts (anchored vs unanchored, tie-breaks), successors, `rebind_policy`, cooldown, `min_dwell_sec`, loans, capacity, the source budget → `SeatProjection` and its digest |
 
 `validate` and `merge` share one format: `input.aums` (the chain path, hex, in order), `input.ops`

@@ -58,7 +58,7 @@ Five caller classes exist; native control-plane endpoints authenticate callers a
 | **device** (`meshvpn`) | `bundle_token` (`Authorization: Bearer <token>`, §5.4) over server-auth TLS, plus X25519 PoP (`Pop`, §4.4a, §5.4.1) on `GetBundle` (or **admin** mTLS) | `sub_secret[g]`-derived token matching an active, non-revoked `Device` whose parent `User` has `status == active (1)`; for `GetBundle`, single-use PoP verified against `Device.box_key` |
 | **anonymous-with-token** (3rd-party client) | `sub_token` in URL path or `Authorization: Bearer <token>` (§5.5) | `sub_secret[g]`-derived token matching an active `User` (and non-revoked `Device`, if device-scoped) |
 
-**Authorization matrix per endpoint:**
+**Authorization matrix per endpoint** (paths are relative to the authority URL, §2.6):
 
 | Endpoint | Method & Path | Allowed callers | Notes |
 |---|---|---|---|
@@ -94,6 +94,27 @@ An authority on a host with the `entry` role (allowed by ADR-0031, warned by `me
 - the native control-plane listener binds **only** to the overlay address of the node or to loopback; callers reach it through the tunnel (CONTROL_PLANE §8.1: control traffic has no open port of its own). Its self-signed Ed25519 certificate is then never visible to active probing of the public address;
 - anonymous `Health` returns only `{Version, OK}` (§4.6); `network_id`, `authority_id` and digests go only to mTLS-authenticated callers;
 - `GetSubscription` on such a node is served only through the tunnel or the entry cache (CONTROL_PLANE §5.5 p. 1–2), never as a public WebPKI listener on the entry's address.
+
+### 2.6. Secret base paths and requests outside them (ADR-0043)
+
+**Paths.** Every authority has an **API path** and a **subscription path**. A generated path is `/` followed by the unpadded base64url encoding of 16 bytes from a CSPRNG (22 characters). They are generated on the authority host, are independent of each other, of other authorities and of network keys, and are never derived or synchronized. A configured non-empty path MUST match `(/[A-Za-z0-9._~-]+)+` without `.` or `..` segments and be at least 23 bytes; no API path may equal a subscription path. An authority accepts a list of each (current first, for rotation). The empty string in a list means the root, kept only for migration (ADR-0043 §2.6).
+
+**Authority URL.** The API path is part of the authority URL wherever one is carried (invite §5.6, `AuthorityList` §4.8, peer and node configuration). A caller builds a request URL by removing every trailing `/` from the URL's path and appending the endpoint path (`/v1/...`), keeping scheme, host, port and the base path; userinfo, query and fragment are dropped. The path is not a credential (§2.3 is unchanged), but implementations MUST redact it to `scheme://host:port` in logs, error messages and status output.
+
+**Classification.** The server compares the request path **as received** (no percent-decoding, no cleaning, no redirect), in constant time over the secret part, on every listener:
+
+| Listener | Request path | Class |
+|---|---|---|
+| main | `{api}/v1/` followed by anything, for an accepted API path | API: `/v1/...` is routed as in §4; unknown paths here give the CBOR `404` |
+| main | `{sub}/v1/sub`, or `{sub}/v1/sub/{token}` with one segment other than `.` / `..` (it may be empty) | subscription (§4.5) |
+| public subscription | the same two subscription forms only | subscription |
+| any | everything else | **site** |
+
+An API path is tried before a subscription path.
+
+**Site requests** are answered by the website alone: the operator's static site, or, when none is configured, `404` with `Content-Type: text/plain; charset=utf-8` and body `404 page not found` followed by one newline, for every path and method. The response MUST NOT depend on whether the path resembles an endpoint. It carries no `ErrorResponse`, no status or header produced by the API (`401`, `403`, `405`, `415`, `WWW-Authenticate`, `Allow`, `Retry-After` of API rate limits), no project-specific header, and no message body is interpreted. No default page specific to this software exists. Rate limits and timeouts applied to site requests are the same for all of them.
+
+Status codes of §4 and §6.3 apply **inside** the API and subscription paths only.
 
 ---
 
@@ -357,7 +378,7 @@ type GetBundleChallengeResponse struct {
 
 ### 4.5. `GetSubscription` — `GET /v1/sub/{token}?format={fmt}`
 
-Serves third-party client configurations over HTTPS using a `sub_secret[g]`-derived token (§5.5). Also accepts `GET /v1/sub?format={fmt}` with `Authorization: Bearer {token}`.
+Serves third-party client configurations over HTTPS using a `sub_secret[g]`-derived token (§5.5). Also accepts `GET /v1/sub?format={fmt}` with `Authorization: Bearer {token}`. The URL handed to a third-party client is `https://host[:port]{sub}/v1/sub/{token}` with the subscription path of §2.6.
 
 - **Supported `format` values** (default `links`):
   - `links` — base64-encoded newline-separated share URIs (`vless://`, `hysteria2://`, etc.), `Content-Type: text/plain; charset=utf-8`
@@ -371,7 +392,7 @@ Serves third-party client configurations over HTTPS using a `sub_secret[g]`-deri
 
 ### 4.6. `Health` — `GET /v1/health`
 
-Lightweight liveness and clock-skew endpoint.
+Lightweight liveness and clock-skew endpoint. It exists only under an API path (§2.6).
 
 ```go
 type HealthResponse struct {
@@ -401,6 +422,35 @@ type ErrorResponse struct {
     Detail  string  // 4, opt: underlying spec error code (e.g. core/cbor or oplog code)
 }
 ```
+
+### 4.8. Authority list (ADR-0042)
+
+The `AuthorityList` entity (`spec/oplog/README.md` §5.5) is the admin-signed list of authorities of a network. It is replaced as a whole and is never compiled or edited by an authority.
+
+**Delivery.** The authority takes the winning valid `AuthorityList` op (greatest order key, `spec/oplog/README.md` §4) and attaches its **signed bytes unchanged**: to a device bundle as `ClientView` field 11, to a node bundle returned by `GetBundle` over mTLS as `NetworkBundle` field 18 (`spec/bundle/README.md` §4). Without such an op the field is omitted. The op is never placed in the `Ops` of any bundle, and a node bundle written to a file or mirror omits field 18, because neither is sealed. The config log has no node trust level yet; until it does, every node is operated by the network owner and receives the list.
+
+**Acceptance.** An absent field means "keep what you have". The recipient checks a present op against the chain of the verified bundle and the stored list's op, if any. The first failing check gives the result:
+
+1. canonical `Op` decode (`spec/oplog/README.md` §2), else the decode code;
+2. `Op.Network == network_id`, else `wrong_network`;
+3. `Body.Entity.Type == 12`, else `not_authority_list`;
+4. `spec/oplog/README.md` §6 steps 1-2 (signer), 3 (`unsupported_body`, `no_scope` with `network:write`), 6 (`future`) and 7 (`bad_body`). Steps 4, 5 and 8 do not apply (the recipient does not hold the log; an `AuthorityList` op has no `Deps`);
+5. equal `op_hash` as the stored op → `unchanged`; order key not greater than the stored op's → `stale_list`. A stored op whose author is revoked in `full` mode in this chain no longer sets this floor.
+
+Otherwise the result is `accepted` and the list replaces the stored one. A rejected list is ignored and reported; the rest of the bundle is unaffected. The stored list is re-checked for revocation of its author whenever the chain changes; a revoked list stays usable until a valid one arrives.
+
+**Use.** Skip an entry whose node has no active issuer key in the chain (§2.4: role `service`, scope `bundle:issue`, label `authority <node_id>`). If that would skip every entry, skip none. Until an entry of a new list has answered with a valid bundle, the previous list stays as a last-resort fallback. A stored list is never replaced by an empty one.
+
+**Selection and failover** (devices, nodes, `meshctl`):
+
+- try the last successful entry first, then the rest in random order; at least once an hour start a round with a different entry;
+- connect timeout 5 s per address; when a round runs out of time, the next starts with the entries not yet tried;
+- on `stale`, rejection, HTTP error (including a plain `404` from a wrong or outdated path) or `not_modified` without a local bundle, try the next entry;
+- `GetBundleChallenge` and the following `GetBundle` go to the same authority.
+
+Nodes use the union of configured addresses and the list. Authorities add listed peers to their sync peers; peers still authenticate by the `Node` entity, not by the list.
+
+A device that fetched no bundle while every authority address it knows was replaced, or the paths were rotated (§2.6), needs a new invite.
 
 ---
 
@@ -532,7 +582,7 @@ Self-contained bootstrap artifact handed out-of-band to a native client (`meshvp
 
    | Field | JSON type | Presence | Encoding & constraints |
    |---|---|---|---|
-   | `url` | string | req | Non-empty `https` URL with a non-empty `host` |
+   | `url` | string | req | Non-empty `https` URL with a non-empty `host`; its path is the authority's secret base path (§2.6) and MUST be kept as is. Encoders emit no userinfo, query or fragment |
    | `pin_key` | string | opt | 64 hex chars encoding the 32-byte Ed25519 `Node.sign_key` (§2.2); omitted when empty; encoders emit lowercase hex |
    | `pin_id` | string | opt | 64 hex chars encoding the 32-byte `node_id = SHA-256(L("node-id") ‖ lp(pk_enroll))` (ADR-0019); omitted when empty; encoders emit lowercase hex |
    | `webpki` | bool | opt | `true` allows CA-verified WebPKI TLS 1.3 without an Ed25519 pin; omitted when `false` |
@@ -562,7 +612,9 @@ Self-contained bootstrap artifact handed out-of-band to a native client (`meshvp
    c. `pin_id` (if non-empty) is valid hex of 32 bytes, else `bad_length`;
    d. at least one of `pin_key != ""`, `pin_id != ""`, or `webpki == true` holds, else `bad_fields`.
 
-**Security:** `bundle_token` is a bearer capability secret (§5.4); implementations MUST redact it in `String()`, `LogValue()`, and error messages.
+**Security:** `bundle_token` is a bearer capability secret (§5.4); implementations MUST redact it in `String()`, `LogValue()`, and error messages. Authority URL paths are redacted likewise (§2.6).
+
+The invite stays version `1`: an invite whose URLs have no path is valid and works while the authority accepts the root. When an `AuthorityList` is published, `meshctl` fills `authorities` from it.
 
 ---
 
@@ -608,7 +660,7 @@ Exceeding a rate limit returns `HTTP 429 Too Many Requests` with `Retry-After` h
 | `400` | `bad_cbor`, `non_canonical_record`, `missing_field`, `bad_version`, `bad_length`, `bad_value`, `bad_fields`, `bad_order`, `wrong_network`, `bad_op`, `bad_format` | Malformed CBOR/schema, invalid query parameter, or mismatched `NetworkID` |
 | `401` | `unauthorized`, `pop_required`, `pop_expired`, `pop_invalid` | Missing or invalid mTLS certificate or bearer token; missing, expired, or invalid device `GetBundle` PoP (§4.4, §4.4a) |
 | `403` | `forbidden` | Valid identity lacks endpoint/audience permission, or node/device/key is revoked |
-| `404` | `not_found` | Unknown subscription token, unknown audience, or unknown path |
+| `404` | `not_found` | Unknown subscription token, unknown audience, or unknown path inside an API path (§2.6) |
 | `409` | `stale_seq`, `replay`, `overlapping_interval` (returned as `SubmitTelemetryResponse`) | Monotonic sequence or interval replay check failed (§10.4) |
 | `413` | `payload_too_large` | Request body exceeds endpoint limit |
 | `415` | `unsupported_media_type` | `Content-Type` is not `application/cbor` on CBOR POST endpoints |
@@ -685,6 +737,8 @@ Every authority periodically (default every 10 s, plus immediately on `SubmitOp`
 | `authority/encoding` | Canonical CBOR bytes of every request/response record (§4, including `GetBundleChallengeRequest`/`Response` and `GetBundleRequest.Pop`/`BundlePop`), unknown fields preserved/ignored, and deterministic decode error cases (§3) |
 | `authority/digest` | `chain_tree_digest`, `copies_hash`, `ops_digest`, `bucket_hash`, `frontier_hash` (§5.1–§5.3), and `bundle_token` / `sub_token` derivations from `sub_secret[g]` (§5.4–§5.5). PoP challenge sealing, `request_hash`, `proof`, and authority verification order (§5.4.1) are covered by `devicepop/pop` (`spec/vectors/devicepop/pop.json`). |
 | `authority/invite` | Device enrollment invite JSON and `meshvpn-invite:<base64url>` encoding, round-trip parsing, and deterministic validation order (§5.6) |
+| `authority/url` | Request URL construction from an authority URL, validity of `AuthorityList` URLs, and classification of request paths as API, subscription or site (§2.6) |
+| `oplog/authority_list` | `AuthorityList` op bytes, acceptance order and codes, version floor and revocation, winning op, usable entries (§4.8, `spec/oplog/README.md` §5.5) |
 
 ```sh
 python3 -I spec/vectors/authority/gen_reference.py          # rewrite spec/vectors/authority/*.json

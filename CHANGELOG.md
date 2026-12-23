@@ -19,6 +19,25 @@ Entry format:
 
 ## Unreleased (v0-draft)
 
+### Authority API under secret base paths (#28)
+- Suites: `authority/url` (new), `authority/invite` (new cases with URL paths; existing cases
+  unchanged), added in a following separate commit.
+- Compatibility: **breaking** for server behaviour, **no wire encoding change**. Endpoint paths are
+  relative to the authority URL; requests outside the configured paths are answered as an ordinary
+  website instead of with API errors. The invite stays version `1` and invites without a URL path
+  stay valid. Existing clients already keep a URL path. Migration: ADR-0043 §2.6.
+- Defined by: `docs/adr/0043-authority-api-secret-base-path.md`, `spec/proto/authority/README.md` §2.6.
+
+### Signed authority list in the bundle (#23)
+- Suites: `oplog/authority_list`, `bundle/authority_list` (new), `oplog/validate` (the `unsupported-entity`
+  case moves from type 12 to type 99, because 12 is now `AuthorityList`; other existing cases
+  unchanged), added in a following separate commit.
+- Compatibility: **additive**. New entity `12 AuthorityList`, `ClientView` field `11`,
+  `NetworkBundle` field `18` (forbidden for the device audience). Older recipients ignore the new
+  fields and report the op `unsupported_body`; previously valid encodings stay valid.
+- Defined by: `docs/adr/0042-authority-list-in-bundle.md`, `spec/oplog/README.md` §5.5,
+  `spec/bundle/README.md` §4, `spec/proto/authority/README.md` §4.8.
+
 ### Clarify re-forwarding of merged AUM signature sets during sync (#12)
 - Suites: none (spec text only; no vector or encoding change).
 - Compatibility: **additive** (documents existing `core/chain` and `core/sync` behaviour).
