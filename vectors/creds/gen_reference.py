@@ -1038,6 +1038,16 @@ def gen_awg_pinned():
                   base + [lease(801, t1, AUTHOR_2, hi_xy, 0, 0, free, op_hash=shared_hash),
                           lease(802, t1, AUTHOR_1, lo_xy, 0, 0, free, op_hash=shared_hash)])
     assert conf[0]["uid"] == hi_xy.hex() and conf[0]["lost_to"]["uid"] == lo_xy.hex()
+    _, conf = add("equal_hlc_hash_tiebreak_by_slot",
+                  "with uid and preceding keys tied, smaller slot d keeps the IPv4",
+                  base + [lease(803, t1, AUTHOR_2, x, 9, 2, free, op_hash=fake_op_hash(803)),
+                          lease(804, t1, AUTHOR_1, x, 2, 2, free, op_hash=fake_op_hash(803))])
+    assert conf[0]["d"] == 9 and conf[0]["lost_to"]["d"] == 2
+    _, conf = add("equal_hlc_hash_tiebreak_by_slot_gen",
+                  "with uid, slot and preceding keys tied, smaller slot generation keeps the IPv4",
+                  base + [lease(805, t1, AUTHOR_2, x, 2, 9, free, op_hash=fake_op_hash(805)),
+                          lease(806, t1, AUTHOR_1, x, 2, 2, free, op_hash=fake_op_hash(805))])
+    assert conf[0]["c_d"] == 9 and conf[0]["lost_to"]["c_d"] == 2
     host1 = str(ipaddress.IPv4Network(V4P).network_address + 1)
     bad = [lease(601, t1, AUTHOR_1, x, 0, 0, host1)]
     cases.append(err_case("lease_reserved_addr", "awg_addr .0.1 is the node itself",
