@@ -66,6 +66,60 @@
       }
     },
     {
+      "name": "encode-secret-path",
+      "comment": "authority URLs carry a secret base path (§2.6); the version stays 1",
+      "input": {
+        "kind": "encode",
+        "invite": {
+          "version": 1,
+          "network_id": "a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d69867717",
+          "device_id": "6465762d6c6170746f702d3031",
+          "bundle_token": "qLUz9dZ2Yf4hoq0dMulkGYW6LSlLKtX2",
+          "authorities": [
+            {
+              "url": "https://198.51.100.10:8443/EgijRRW-by_G5ho4L5LHkQ",
+              "pin_key": "a781f737ce8a3fe79d61d5b9e8c0bd3c8f1d6851fdf6a8abd3e9599e94a571b3"
+            },
+            {
+              "url": "https://auth.example.net/5Cr-lWA9WYZ_uNM4SZxdbQ",
+              "webpki": true
+            }
+          ]
+        }
+      },
+      "expect": {
+        "json": "{\"version\":1,\"network_id\":\"a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d69867717\",\"device_id\":\"6465762d6c6170746f702d3031\",\"bundle_token\":\"qLUz9dZ2Yf4hoq0dMulkGYW6LSlLKtX2\",\"authorities\":[{\"url\":\"https://198.51.100.10:8443/EgijRRW-by_G5ho4L5LHkQ\",\"pin_key\":\"a781f737ce8a3fe79d61d5b9e8c0bd3c8f1d6851fdf6a8abd3e9599e94a571b3\"},{\"url\":\"https://auth.example.net/5Cr-lWA9WYZ_uNM4SZxdbQ\",\"webpki\":true}]}",
+        "uri": "meshvpn-invite:eyJ2ZXJzaW9uIjoxLCJuZXR3b3JrX2lkIjoiYTJkYzdlY2ZiYzg3OTZjY2NhYTM4YTViMDA2M2Y0NTY4ZTllNDVkOGY3YWU5MjI2YmM2ZTBkN2Q2OTg2NzcxNyIsImRldmljZV9pZCI6IjY0NjU3NjJkNmM2MTcwNzQ2ZjcwMmQzMDMxIiwiYnVuZGxlX3Rva2VuIjoicUxVejlkWjJZZjRob3EwZE11bGtHWVc2TFNsTEt0WDIiLCJhdXRob3JpdGllcyI6W3sidXJsIjoiaHR0cHM6Ly8xOTguNTEuMTAwLjEwOjg0NDMvRWdpalJSVy1ieV9HNWhvNEw1TEhrUSIsInBpbl9rZXkiOiJhNzgxZjczN2NlOGEzZmU3OWQ2MWQ1YjllOGMwYmQzYzhmMWQ2ODUxZmRmNmE4YWJkM2U5NTk5ZTk0YTU3MWIzIn0seyJ1cmwiOiJodHRwczovL2F1dGguZXhhbXBsZS5uZXQvNUNyLWxXQTlXWVpfdU5NNFNaeGRiUSIsIndlYnBraSI6dHJ1ZX1dfQ",
+        "network_id": "a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d69867717",
+        "device_id": "6465762d6c6170746f702d3031",
+        "bundle_token": "a8b533f5d67661fe21a2ad1d32e9641985ba2d294b2ad5f6"
+      }
+    },
+    {
+      "name": "parse-secret-path",
+      "comment": "the path of an authority URL is kept as is",
+      "input": {
+        "kind": "parse",
+        "arg": "meshvpn-invite:eyJ2ZXJzaW9uIjoxLCJuZXR3b3JrX2lkIjoiYTJkYzdlY2ZiYzg3OTZjY2NhYTM4YTViMDA2M2Y0NTY4ZTllNDVkOGY3YWU5MjI2YmM2ZTBkN2Q2OTg2NzcxNyIsImRldmljZV9pZCI6IjY0NjU3NjJkNmM2MTcwNzQ2ZjcwMmQzMDMxIiwiYnVuZGxlX3Rva2VuIjoicUxVejlkWjJZZjRob3EwZE11bGtHWVc2TFNsTEt0WDIiLCJhdXRob3JpdGllcyI6W3sidXJsIjoiaHR0cHM6Ly8xOTguNTEuMTAwLjEwOjg0NDMvRWdpalJSVy1ieV9HNWhvNEw1TEhrUSIsInBpbl9rZXkiOiJhNzgxZjczN2NlOGEzZmU3OWQ2MWQ1YjllOGMwYmQzYzhmMWQ2ODUxZmRmNmE4YWJkM2U5NTk5ZTk0YTU3MWIzIn0seyJ1cmwiOiJodHRwczovL2F1dGguZXhhbXBsZS5uZXQvNUNyLWxXQTlXWVpfdU5NNFNaeGRiUSIsIndlYnBraSI6dHJ1ZX1dfQ"
+      },
+      "expect": {
+        "version": 1,
+        "network_id": "a2dc7ecfbc8796cccaa38a5b0063f4568e9e45d8f7ae9226bc6e0d7d69867717",
+        "device_id": "6465762d6c6170746f702d3031",
+        "bundle_token": "a8b533f5d67661fe21a2ad1d32e9641985ba2d294b2ad5f6",
+        "authorities": [
+          {
+            "url": "https://198.51.100.10:8443/EgijRRW-by_G5ho4L5LHkQ",
+            "pin_key": "a781f737ce8a3fe79d61d5b9e8c0bd3c8f1d6851fdf6a8abd3e9599e94a571b3"
+          },
+          {
+            "url": "https://auth.example.net/5Cr-lWA9WYZ_uNM4SZxdbQ",
+            "webpki": true
+          }
+        ]
+      }
+    },
+    {
       "name": "parse-uri-whitespace",
       "comment": "meshvpn-invite: URI with surrounding whitespace",
       "input": {

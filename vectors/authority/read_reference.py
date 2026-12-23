@@ -797,6 +797,60 @@ def run_invite(case):
         return {"error": e.code}
 
 
+# ---- authority/url (spec/proto/authority/README.md §2.6) ------------------------------------
+
+def chars_in(s, extra):
+    return bool(s) and all(c.isascii() and (c.isalnum() or c in extra) for c in s)
+
+
+def url_valid(u):
+    if len(u.encode()) > 256 or u[:8] != "https://":
+        return False
+    netloc, *segments = u[8:].split("/")
+    if netloc[:1] == "[":
+        host, sep, tail = netloc[1:].partition("]")
+        if not sep or not chars_in(host, ":.") or any(c.isalpha() and c.lower() > "f" for c in host):
+            return False
+        if tail and tail[0] != ":":
+            return False
+        port = tail[1:] if tail else None
+    else:
+        host, sep, port = netloc.partition(":")
+        port = port if sep else None
+        if not chars_in(host, ".-"):
+            return False
+    if port is not None and not (port.isascii() and port.isdigit() and port[0] != "0" and int(port) < 65536):
+        return False
+    return all(s not in (".", "..") and chars_in(s, "._~-") for s in segments)
+
+
+def run_url(case):
+    inp = case["input"]
+    if inp["kind"] == "validate":
+        return {"valid": url_valid(inp["url"])}
+    if inp["kind"] == "join":
+        scheme, _, rest = inp["base"].partition("://")
+        rest = rest.split("#")[0].split("?")[0]
+        netloc, slash, path = rest.partition("/")
+        path = (slash + path).rstrip("/")
+        return {"url": scheme + "://" + netloc.split("@")[-1] + path + inp["endpoint"]}
+    if inp["kind"] != "route":
+        raise AssertionError(inp["kind"])
+    path = inp["path"]
+    # split at the endpoint marker: what stands before it must be exactly a configured path
+    cuts = [i for i in range(len(path)) if path.startswith("/v1/", i)]
+    if inp["listener"] == "main":
+        for base in inp["api_paths"]:
+            if len(base) in cuts and path[:len(base)] == base:
+                return {"class": "api", "endpoint": path[len(base):]}
+    for base in inp["sub_paths"]:
+        if len(base) in cuts and path[:len(base)] == base:
+            parts = path[len(base):].split("/")  # "", "v1", "sub"[, token]
+            if parts[2:3] == ["sub"] and len(parts) <= 4 and parts[3:] not in (["."], [".."]):
+                return {"class": "subscription", "endpoint": path[len(base):]}
+    return {"class": "site"}
+
+
 def run_sync_limits(case):
     inp = case["input"]
     kind = inp["kind"]
@@ -892,10 +946,11 @@ def main():
         "authority/encoding": run_encoding,
         "authority/digest": run_digest,
         "authority/invite": run_invite,
+        "authority/url": run_url,
         "authority/sync_limits": run_sync_limits,
         "authority/telemetry": run_telemetry,
     }
-    for fn in ("encoding.json", "digest.json", "invite.json", "sync_limits.json", "telemetry.json"):
+    for fn in ("encoding.json", "digest.json", "invite.json", "url.json", "sync_limits.json", "telemetry.json"):
         with open(os.path.join(HERE, fn), encoding="utf-8") as f:
             suite = json.load(f)
         fn_run = runners[suite["suite"]]

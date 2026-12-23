@@ -1,0 +1,886 @@
+{
+  "suite": "authority/url",
+  "version": 1,
+  "spec": "spec/proto/authority/README.md; ADR-0016, ADR-0031",
+  "generator": "spec/vectors/authority/gen_reference.py",
+  "description": "Authority URL handling: request URL construction, AuthorityList URL validity and classification of request paths (spec/proto/authority/README.md §2.6, spec/oplog/README.md §5.5).",
+  "cases": [
+    {
+      "name": "join-secret-path",
+      "comment": "the base path is kept",
+      "input": {
+        "kind": "join",
+        "base": "https://198.51.100.10:8443/EgijRRW-by_G5ho4L5LHkQ",
+        "endpoint": "/v1/bundle"
+      },
+      "expect": {
+        "url": "https://198.51.100.10:8443/EgijRRW-by_G5ho4L5LHkQ/v1/bundle"
+      }
+    },
+    {
+      "name": "join-trailing-slash",
+      "comment": "trailing slashes of the base path are removed",
+      "input": {
+        "kind": "join",
+        "base": "https://198.51.100.10:8443/EgijRRW-by_G5ho4L5LHkQ//",
+        "endpoint": "/v1/ops"
+      },
+      "expect": {
+        "url": "https://198.51.100.10:8443/EgijRRW-by_G5ho4L5LHkQ/v1/ops"
+      }
+    },
+    {
+      "name": "join-no-path",
+      "comment": "a URL without a base path",
+      "input": {
+        "kind": "join",
+        "base": "https://198.51.100.10:8443",
+        "endpoint": "/v1/health"
+      },
+      "expect": {
+        "url": "https://198.51.100.10:8443/v1/health"
+      }
+    },
+    {
+      "name": "join-root-slash",
+      "comment": "a bare slash is no base path",
+      "input": {
+        "kind": "join",
+        "base": "https://198.51.100.10:8443/",
+        "endpoint": "/v1/health"
+      },
+      "expect": {
+        "url": "https://198.51.100.10:8443/v1/health"
+      }
+    },
+    {
+      "name": "join-proxy-path",
+      "comment": "a deeper base path behind a reverse proxy",
+      "input": {
+        "kind": "join",
+        "base": "https://auth.example.net/a/b/EgijRRW-by_G5ho4L5LHkQ",
+        "endpoint": "/v1/sync/ops"
+      },
+      "expect": {
+        "url": "https://auth.example.net/a/b/EgijRRW-by_G5ho4L5LHkQ/v1/sync/ops"
+      }
+    },
+    {
+      "name": "join-drops-extras",
+      "comment": "userinfo, query and fragment are dropped",
+      "input": {
+        "kind": "join",
+        "base": "https://u:p@198.51.100.10:8443/EgijRRW-by_G5ho4L5LHkQ?q=1#f",
+        "endpoint": "/v1/bundle/challenge"
+      },
+      "expect": {
+        "url": "https://198.51.100.10:8443/EgijRRW-by_G5ho4L5LHkQ/v1/bundle/challenge"
+      }
+    },
+    {
+      "name": "join-ipv6",
+      "comment": "IPv6 literal host",
+      "input": {
+        "kind": "join",
+        "base": "https://[2001:db8::1]:8443/EgijRRW-by_G5ho4L5LHkQ",
+        "endpoint": "/v1/bundle"
+      },
+      "expect": {
+        "url": "https://[2001:db8::1]:8443/EgijRRW-by_G5ho4L5LHkQ/v1/bundle"
+      }
+    },
+    {
+      "name": "url-secret-path",
+      "comment": "AuthorityList URL with a secret path",
+      "input": {
+        "kind": "validate",
+        "url": "https://198.51.100.10:8443/EgijRRW-by_G5ho4L5LHkQ"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "url-no-path",
+      "comment": "no base path",
+      "input": {
+        "kind": "validate",
+        "url": "https://198.51.100.10:8443"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "url-hostname",
+      "comment": "host name, default port",
+      "input": {
+        "kind": "validate",
+        "url": "https://auth.example.net/EgijRRW-by_G5ho4L5LHkQ"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "url-ipv6",
+      "comment": "bracketed IPv6",
+      "input": {
+        "kind": "validate",
+        "url": "https://[2001:db8::1]/EgijRRW-by_G5ho4L5LHkQ"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "url-port-max",
+      "comment": "port 65535",
+      "input": {
+        "kind": "validate",
+        "url": "https://192.0.2.1:65535"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "url-http",
+      "comment": "not https",
+      "input": {
+        "kind": "validate",
+        "url": "http://192.0.2.1"
+      },
+      "expect": {
+        "valid": false
+      }
+    },
+    {
+      "name": "url-no-host",
+      "comment": "empty host",
+      "input": {
+        "kind": "validate",
+        "url": "https:///p"
+      },
+      "expect": {
+        "valid": false
+      }
+    },
+    {
+      "name": "url-userinfo",
+      "comment": "userinfo",
+      "input": {
+        "kind": "validate",
+        "url": "https://u@192.0.2.1"
+      },
+      "expect": {
+        "valid": false
+      }
+    },
+    {
+      "name": "url-query",
+      "comment": "query",
+      "input": {
+        "kind": "validate",
+        "url": "https://198.51.100.10:8443/EgijRRW-by_G5ho4L5LHkQ?a=1"
+      },
+      "expect": {
+        "valid": false
+      }
+    },
+    {
+      "name": "url-fragment",
+      "comment": "fragment",
+      "input": {
+        "kind": "validate",
+        "url": "https://198.51.100.10:8443/EgijRRW-by_G5ho4L5LHkQ#a"
+      },
+      "expect": {
+        "valid": false
+      }
+    },
+    {
+      "name": "url-trailing-slash",
+      "comment": "trailing slash",
+      "input": {
+        "kind": "validate",
+        "url": "https://198.51.100.10:8443/EgijRRW-by_G5ho4L5LHkQ/"
+      },
+      "expect": {
+        "valid": false
+      }
+    },
+    {
+      "name": "url-empty-segment",
+      "comment": "empty segment",
+      "input": {
+        "kind": "validate",
+        "url": "https://198.51.100.10:8443//p"
+      },
+      "expect": {
+        "valid": false
+      }
+    },
+    {
+      "name": "url-dot-segment",
+      "comment": "dot segment",
+      "input": {
+        "kind": "validate",
+        "url": "https://198.51.100.10:8443/./p"
+      },
+      "expect": {
+        "valid": false
+      }
+    },
+    {
+      "name": "url-percent",
+      "comment": "percent-encoding",
+      "input": {
+        "kind": "validate",
+        "url": "https://198.51.100.10:8443/%41"
+      },
+      "expect": {
+        "valid": false
+      }
+    },
+    {
+      "name": "url-port-zero",
+      "comment": "port with a leading zero",
+      "input": {
+        "kind": "validate",
+        "url": "https://192.0.2.1:0443"
+      },
+      "expect": {
+        "valid": false
+      }
+    },
+    {
+      "name": "url-port-range",
+      "comment": "port above 65535",
+      "input": {
+        "kind": "validate",
+        "url": "https://192.0.2.1:65536"
+      },
+      "expect": {
+        "valid": false
+      }
+    },
+    {
+      "name": "url-port-empty",
+      "comment": "colon without a port",
+      "input": {
+        "kind": "validate",
+        "url": "https://192.0.2.1:"
+      },
+      "expect": {
+        "valid": false
+      }
+    },
+    {
+      "name": "url-unbracketed-ipv6",
+      "comment": "IPv6 without brackets",
+      "input": {
+        "kind": "validate",
+        "url": "https://2001:db8::1"
+      },
+      "expect": {
+        "valid": false
+      }
+    },
+    {
+      "name": "url-space",
+      "comment": "space in the path",
+      "input": {
+        "kind": "validate",
+        "url": "https://198.51.100.10:8443/a b"
+      },
+      "expect": {
+        "valid": false
+      }
+    },
+    {
+      "name": "url-newline",
+      "comment": "trailing newline",
+      "input": {
+        "kind": "validate",
+        "url": "https://198.51.100.10:8443\n"
+      },
+      "expect": {
+        "valid": false
+      }
+    },
+    {
+      "name": "api-bundle",
+      "comment": "endpoint under the API path",
+      "input": {
+        "kind": "route",
+        "api_paths": [
+          "/EgijRRW-by_G5ho4L5LHkQ"
+        ],
+        "sub_paths": [
+          "/d20tt69Cm5yw19K_nqWkBQ"
+        ],
+        "listener": "main",
+        "path": "/EgijRRW-by_G5ho4L5LHkQ/v1/bundle"
+      },
+      "expect": {
+        "class": "api",
+        "endpoint": "/v1/bundle"
+      }
+    },
+    {
+      "name": "api-unknown-endpoint",
+      "comment": "unknown path inside the API path stays an API error",
+      "input": {
+        "kind": "route",
+        "api_paths": [
+          "/EgijRRW-by_G5ho4L5LHkQ"
+        ],
+        "sub_paths": [
+          "/d20tt69Cm5yw19K_nqWkBQ"
+        ],
+        "listener": "main",
+        "path": "/EgijRRW-by_G5ho4L5LHkQ/v1/nope"
+      },
+      "expect": {
+        "class": "api",
+        "endpoint": "/v1/nope"
+      }
+    },
+    {
+      "name": "api-dot-segment",
+      "comment": "not cleaned or redirected",
+      "input": {
+        "kind": "route",
+        "api_paths": [
+          "/EgijRRW-by_G5ho4L5LHkQ"
+        ],
+        "sub_paths": [
+          "/d20tt69Cm5yw19K_nqWkBQ"
+        ],
+        "listener": "main",
+        "path": "/EgijRRW-by_G5ho4L5LHkQ/v1/../x"
+      },
+      "expect": {
+        "class": "api",
+        "endpoint": "/v1/../x"
+      }
+    },
+    {
+      "name": "root-health",
+      "comment": "no secret path",
+      "input": {
+        "kind": "route",
+        "api_paths": [
+          "/EgijRRW-by_G5ho4L5LHkQ"
+        ],
+        "sub_paths": [
+          "/d20tt69Cm5yw19K_nqWkBQ"
+        ],
+        "listener": "main",
+        "path": "/v1/health"
+      },
+      "expect": {
+        "class": "site"
+      }
+    },
+    {
+      "name": "root-ops",
+      "comment": "no secret path",
+      "input": {
+        "kind": "route",
+        "api_paths": [
+          "/EgijRRW-by_G5ho4L5LHkQ"
+        ],
+        "sub_paths": [
+          "/d20tt69Cm5yw19K_nqWkBQ"
+        ],
+        "listener": "main",
+        "path": "/v1/ops"
+      },
+      "expect": {
+        "class": "site"
+      }
+    },
+    {
+      "name": "root-sub",
+      "comment": "no secret path",
+      "input": {
+        "kind": "route",
+        "api_paths": [
+          "/EgijRRW-by_G5ho4L5LHkQ"
+        ],
+        "sub_paths": [
+          "/d20tt69Cm5yw19K_nqWkBQ"
+        ],
+        "listener": "main",
+        "path": "/v1/sub"
+      },
+      "expect": {
+        "class": "site"
+      }
+    },
+    {
+      "name": "root",
+      "comment": "the site root",
+      "input": {
+        "kind": "route",
+        "api_paths": [
+          "/EgijRRW-by_G5ho4L5LHkQ"
+        ],
+        "sub_paths": [
+          "/d20tt69Cm5yw19K_nqWkBQ"
+        ],
+        "listener": "main",
+        "path": "/"
+      },
+      "expect": {
+        "class": "site"
+      }
+    },
+    {
+      "name": "wrong-secret",
+      "comment": "another installation's path",
+      "input": {
+        "kind": "route",
+        "api_paths": [
+          "/EgijRRW-by_G5ho4L5LHkQ"
+        ],
+        "sub_paths": [
+          "/d20tt69Cm5yw19K_nqWkBQ"
+        ],
+        "listener": "main",
+        "path": "/5Cr-lWA9WYZ_uNM4SZxdbQ/v1/health"
+      },
+      "expect": {
+        "class": "site"
+      }
+    },
+    {
+      "name": "secret-alone",
+      "comment": "the secret without an endpoint",
+      "input": {
+        "kind": "route",
+        "api_paths": [
+          "/EgijRRW-by_G5ho4L5LHkQ"
+        ],
+        "sub_paths": [
+          "/d20tt69Cm5yw19K_nqWkBQ"
+        ],
+        "listener": "main",
+        "path": "/EgijRRW-by_G5ho4L5LHkQ"
+      },
+      "expect": {
+        "class": "site"
+      }
+    },
+    {
+      "name": "secret-slash",
+      "comment": "the secret without /v1/",
+      "input": {
+        "kind": "route",
+        "api_paths": [
+          "/EgijRRW-by_G5ho4L5LHkQ"
+        ],
+        "sub_paths": [
+          "/d20tt69Cm5yw19K_nqWkBQ"
+        ],
+        "listener": "main",
+        "path": "/EgijRRW-by_G5ho4L5LHkQ/"
+      },
+      "expect": {
+        "class": "site"
+      }
+    },
+    {
+      "name": "secret-v1",
+      "comment": "without the slash after v1",
+      "input": {
+        "kind": "route",
+        "api_paths": [
+          "/EgijRRW-by_G5ho4L5LHkQ"
+        ],
+        "sub_paths": [
+          "/d20tt69Cm5yw19K_nqWkBQ"
+        ],
+        "listener": "main",
+        "path": "/EgijRRW-by_G5ho4L5LHkQ/v1"
+      },
+      "expect": {
+        "class": "site"
+      }
+    },
+    {
+      "name": "secret-prefix-only",
+      "comment": "secret followed by more characters",
+      "input": {
+        "kind": "route",
+        "api_paths": [
+          "/EgijRRW-by_G5ho4L5LHkQ"
+        ],
+        "sub_paths": [
+          "/d20tt69Cm5yw19K_nqWkBQ"
+        ],
+        "listener": "main",
+        "path": "/EgijRRW-by_G5ho4L5LHkQx/v1/health"
+      },
+      "expect": {
+        "class": "site"
+      }
+    },
+    {
+      "name": "secret-truncated",
+      "comment": "secret one character short",
+      "input": {
+        "kind": "route",
+        "api_paths": [
+          "/EgijRRW-by_G5ho4L5LHkQ"
+        ],
+        "sub_paths": [
+          "/d20tt69Cm5yw19K_nqWkBQ"
+        ],
+        "listener": "main",
+        "path": "/EgijRRW-by_G5ho4L5LHk/v1/health"
+      },
+      "expect": {
+        "class": "site"
+      }
+    },
+    {
+      "name": "secret-wrong-case",
+      "comment": "comparison is case-sensitive",
+      "input": {
+        "kind": "route",
+        "api_paths": [
+          "/EgijRRW-by_G5ho4L5LHkQ"
+        ],
+        "sub_paths": [
+          "/d20tt69Cm5yw19K_nqWkBQ"
+        ],
+        "listener": "main",
+        "path": "/eGIJrrw-BY_g5HO4l5lhKq/v1/health"
+      },
+      "expect": {
+        "class": "site"
+      }
+    },
+    {
+      "name": "secret-percent-encoded",
+      "comment": "no percent-decoding",
+      "input": {
+        "kind": "route",
+        "api_paths": [
+          "/EgijRRW-by_G5ho4L5LHkQ"
+        ],
+        "sub_paths": [
+          "/d20tt69Cm5yw19K_nqWkBQ"
+        ],
+        "listener": "main",
+        "path": "/%45gijRRW-by_G5ho4L5LHkQ/v1/health"
+      },
+      "expect": {
+        "class": "site"
+      }
+    },
+    {
+      "name": "double-slash",
+      "comment": "no path cleaning",
+      "input": {
+        "kind": "route",
+        "api_paths": [
+          "/EgijRRW-by_G5ho4L5LHkQ"
+        ],
+        "sub_paths": [
+          "/d20tt69Cm5yw19K_nqWkBQ"
+        ],
+        "listener": "main",
+        "path": "//EgijRRW-by_G5ho4L5LHkQ/v1/health"
+      },
+      "expect": {
+        "class": "site"
+      }
+    },
+    {
+      "name": "sub-token",
+      "comment": "subscription with a token",
+      "input": {
+        "kind": "route",
+        "api_paths": [
+          "/EgijRRW-by_G5ho4L5LHkQ"
+        ],
+        "sub_paths": [
+          "/d20tt69Cm5yw19K_nqWkBQ"
+        ],
+        "listener": "main",
+        "path": "/d20tt69Cm5yw19K_nqWkBQ/v1/sub/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+      },
+      "expect": {
+        "class": "subscription",
+        "endpoint": "/v1/sub/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+      }
+    },
+    {
+      "name": "sub-bare",
+      "comment": "bearer form",
+      "input": {
+        "kind": "route",
+        "api_paths": [
+          "/EgijRRW-by_G5ho4L5LHkQ"
+        ],
+        "sub_paths": [
+          "/d20tt69Cm5yw19K_nqWkBQ"
+        ],
+        "listener": "main",
+        "path": "/d20tt69Cm5yw19K_nqWkBQ/v1/sub"
+      },
+      "expect": {
+        "class": "subscription",
+        "endpoint": "/v1/sub"
+      }
+    },
+    {
+      "name": "sub-empty-token",
+      "comment": "empty token segment",
+      "input": {
+        "kind": "route",
+        "api_paths": [
+          "/EgijRRW-by_G5ho4L5LHkQ"
+        ],
+        "sub_paths": [
+          "/d20tt69Cm5yw19K_nqWkBQ"
+        ],
+        "listener": "main",
+        "path": "/d20tt69Cm5yw19K_nqWkBQ/v1/sub/"
+      },
+      "expect": {
+        "class": "subscription",
+        "endpoint": "/v1/sub/"
+      }
+    },
+    {
+      "name": "sub-two-segments",
+      "comment": "not a subscription form",
+      "input": {
+        "kind": "route",
+        "api_paths": [
+          "/EgijRRW-by_G5ho4L5LHkQ"
+        ],
+        "sub_paths": [
+          "/d20tt69Cm5yw19K_nqWkBQ"
+        ],
+        "listener": "main",
+        "path": "/d20tt69Cm5yw19K_nqWkBQ/v1/sub/a/b"
+      },
+      "expect": {
+        "class": "site"
+      }
+    },
+    {
+      "name": "sub-dot-token",
+      "comment": "dot segment as token",
+      "input": {
+        "kind": "route",
+        "api_paths": [
+          "/EgijRRW-by_G5ho4L5LHkQ"
+        ],
+        "sub_paths": [
+          "/d20tt69Cm5yw19K_nqWkBQ"
+        ],
+        "listener": "main",
+        "path": "/d20tt69Cm5yw19K_nqWkBQ/v1/sub/.."
+      },
+      "expect": {
+        "class": "site"
+      }
+    },
+    {
+      "name": "sub-path-no-api",
+      "comment": "the subscription path serves nothing else",
+      "input": {
+        "kind": "route",
+        "api_paths": [
+          "/EgijRRW-by_G5ho4L5LHkQ"
+        ],
+        "sub_paths": [
+          "/d20tt69Cm5yw19K_nqWkBQ"
+        ],
+        "listener": "main",
+        "path": "/d20tt69Cm5yw19K_nqWkBQ/v1/health"
+      },
+      "expect": {
+        "class": "site"
+      }
+    },
+    {
+      "name": "public-sub",
+      "comment": "public subscription listener",
+      "input": {
+        "kind": "route",
+        "api_paths": [
+          "/EgijRRW-by_G5ho4L5LHkQ"
+        ],
+        "sub_paths": [
+          "/d20tt69Cm5yw19K_nqWkBQ"
+        ],
+        "listener": "sub",
+        "path": "/d20tt69Cm5yw19K_nqWkBQ/v1/sub/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+      },
+      "expect": {
+        "class": "subscription",
+        "endpoint": "/v1/sub/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+      }
+    },
+    {
+      "name": "public-sub-no-api",
+      "comment": "the API is not on the public subscription listener",
+      "input": {
+        "kind": "route",
+        "api_paths": [
+          "/EgijRRW-by_G5ho4L5LHkQ"
+        ],
+        "sub_paths": [
+          "/d20tt69Cm5yw19K_nqWkBQ"
+        ],
+        "listener": "sub",
+        "path": "/EgijRRW-by_G5ho4L5LHkQ/v1/health"
+      },
+      "expect": {
+        "class": "site"
+      }
+    },
+    {
+      "name": "public-sub-api-path",
+      "comment": "the API path does not serve subscriptions there",
+      "input": {
+        "kind": "route",
+        "api_paths": [
+          "/EgijRRW-by_G5ho4L5LHkQ"
+        ],
+        "sub_paths": [
+          "/d20tt69Cm5yw19K_nqWkBQ"
+        ],
+        "listener": "sub",
+        "path": "/EgijRRW-by_G5ho4L5LHkQ/v1/sub/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+      },
+      "expect": {
+        "class": "site"
+      }
+    },
+    {
+      "name": "rotation-old",
+      "comment": "the previous path is still accepted",
+      "input": {
+        "kind": "route",
+        "api_paths": [
+          "/EgijRRW-by_G5ho4L5LHkQ",
+          "/sD_7Cq8zq6yUeMcrhtoCqQ"
+        ],
+        "sub_paths": [
+          "/d20tt69Cm5yw19K_nqWkBQ"
+        ],
+        "listener": "main",
+        "path": "/sD_7Cq8zq6yUeMcrhtoCqQ/v1/bundle"
+      },
+      "expect": {
+        "class": "api",
+        "endpoint": "/v1/bundle"
+      }
+    },
+    {
+      "name": "rotation-removed",
+      "comment": "a removed path",
+      "input": {
+        "kind": "route",
+        "api_paths": [
+          "/EgijRRW-by_G5ho4L5LHkQ"
+        ],
+        "sub_paths": [
+          "/d20tt69Cm5yw19K_nqWkBQ"
+        ],
+        "listener": "main",
+        "path": "/sD_7Cq8zq6yUeMcrhtoCqQ/v1/bundle"
+      },
+      "expect": {
+        "class": "site"
+      }
+    },
+    {
+      "name": "legacy-root",
+      "comment": "migration: \"\" serves the root",
+      "input": {
+        "kind": "route",
+        "api_paths": [
+          "/EgijRRW-by_G5ho4L5LHkQ",
+          ""
+        ],
+        "sub_paths": [
+          "/d20tt69Cm5yw19K_nqWkBQ"
+        ],
+        "listener": "main",
+        "path": "/v1/bundle"
+      },
+      "expect": {
+        "class": "api",
+        "endpoint": "/v1/bundle"
+      }
+    },
+    {
+      "name": "legacy-root-secret",
+      "comment": "the secret path works beside the root",
+      "input": {
+        "kind": "route",
+        "api_paths": [
+          "/EgijRRW-by_G5ho4L5LHkQ",
+          ""
+        ],
+        "sub_paths": [
+          "/d20tt69Cm5yw19K_nqWkBQ"
+        ],
+        "listener": "main",
+        "path": "/EgijRRW-by_G5ho4L5LHkQ/v1/bundle"
+      },
+      "expect": {
+        "class": "api",
+        "endpoint": "/v1/bundle"
+      }
+    },
+    {
+      "name": "legacy-root-site",
+      "comment": "only /v1/ paths belong to the API at the root",
+      "input": {
+        "kind": "route",
+        "api_paths": [
+          ""
+        ],
+        "sub_paths": [
+          ""
+        ],
+        "listener": "main",
+        "path": "/index.html"
+      },
+      "expect": {
+        "class": "site"
+      }
+    },
+    {
+      "name": "legacy-root-public-sub",
+      "comment": "migration on the public listener",
+      "input": {
+        "kind": "route",
+        "api_paths": [
+          "/EgijRRW-by_G5ho4L5LHkQ"
+        ],
+        "sub_paths": [
+          "/d20tt69Cm5yw19K_nqWkBQ",
+          ""
+        ],
+        "listener": "sub",
+        "path": "/v1/sub/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+      },
+      "expect": {
+        "class": "subscription",
+        "endpoint": "/v1/sub/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+      }
+    }
+  ]
+}

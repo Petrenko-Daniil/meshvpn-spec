@@ -159,7 +159,8 @@ NetworkBundle | 1 version u8 req | 2 network_id bytes req | 3 audience Audience 
   | 5 created u64 req | 6 not_after u64 req | 7 chain bytes[] req | 8 chain_head bytes req
   | 9 ops bytes[] opt | 10 snapshots bytes[] opt | 11 legacy_view ClientView opt | 12 device_creds bytes opt
   | 13 mirrors text[] opt | 14 node_keys NodeKeyBox[] opt | 15 node_slots NodeSlots opt
-  | 16 node_ext_creds NodeExtCredBox[] opt | 17 sealed_view bytes opt | 23 signatures sigs req
+  | 16 node_ext_creds NodeExtCredBox[] opt | 17 sealed_view bytes opt
+  | 18 authority_list bytes opt | 23 signatures sigs req
 NodeKeyBox | 1 generation u64 req | 2 box bytes req
 NodeExtCredBox | 1 resource_id bytes req | 2 seat_idx u16 req | 3 box bytes req
 NodeSlots | 1 secret_gen u64 req | 2 g_rotated_at u64 opt | 3 g_grace u64 opt | 4 slots NodeSlot[] req
@@ -171,6 +172,7 @@ Audience | 1 kind u8 req | 2 id bytes req
 ClientView | 1 version u8 req | 2 device_id bytes req | 3 bucket bytes req | 4 entries EntryPoint[] req
   | 5 nodes LogicalNode[] req | 6 paths CandidatePath[] opt | 7 edges EdgeEstimate[] opt
   | 8 exit_classes ExitClass[] opt | 9 tactics Tactics req | 10 probe_sink ProbeSink opt
+  | 11 authority_list bytes opt
 ProbeSink | 1 address bytes opt | 2 port u16 req | 3 paths text[] opt
 EntryPoint | 1 ref bytes req | 2 node bytes req | 3 bucket bytes req | 4 address bytes req | 5 port u16 req
   | 6 transport Transport req | 7 not_after u64 opt
@@ -402,7 +404,7 @@ def static(tree, top):
     if top == "NetworkBundle":
         b = tree.of("NetworkBundle")[0]
         present = set(b)
-        if b[3][1] == 1 and not ({12, 17} <= present and not (present & {10, 11, 14, 15, 16})):
+        if b[3][1] == 1 and not ({12, 17} <= present and not (present & {10, 11, 14, 15, 16, 18})):
             raise Err("bad_fields")
         if b[3][1] == 2 and present & {11, 12, 17}:
             raise Err("bad_fields")
@@ -1010,6 +1012,23 @@ def run_verify(c):
     return check_bundle(hx(i["bundle"]), ctx)
 
 
+def run_authority_list(c):
+    got = run_verify(c)
+    if "error" in got:
+        return got
+    out = {"result": got["result"], "bundle_hash": got["bundle_hash"]}
+    buf = hx(c["input"]["bundle"])
+    carried = load(buf, "NetworkBundle")[0]
+    if c["input"]["audience_kind"] == 1:
+        carried = load(hx(got["view"]), "ClientView")[0]
+        field = 11
+    else:
+        field = 18
+    if field in carried:
+        out["authority_list"] = carried[field].hex()
+    return out
+
+
 def run_clientview(c):
     i = c["input"]
     try:
@@ -1191,9 +1210,10 @@ def main():
     self_test()
     runners = {"bundle/encoding": run_encoding, "bundle/verify": run_verify,
                "bundle/clientview": run_clientview, "bundle/gateway": run_gateway,
-               "bundle/project_errors": run_project_errors}
+               "bundle/project_errors": run_project_errors, "bundle/authority_list": run_authority_list}
     bad = total = 0
-    for fn in ("encoding.json", "verify.json", "clientview.json", "project.json", "gateway.json", "project_errors.json"):
+    for fn in ("encoding.json", "verify.json", "clientview.json", "project.json", "gateway.json", "project_errors.json",
+               "authority_list.json"):
         with open(os.path.join(HERE, fn), encoding="utf-8") as f:
             suite = json.load(f)
         for c in suite["cases"]:

@@ -1585,6 +1585,20 @@ def gen_invite():
             "expect": exp,
         })
 
+    inv_secret = dict(inv_single, authorities=[
+        {"url": "https://198.51.100.10:8443" + secret_path("api a"), "pin_key": pin_key_1.hex()},
+        {"url": "https://auth.example.net" + secret_path("api b"), "webpki": True},
+    ])
+    j3, u3, nid3, did3, tok3 = encode_invite(inv_secret)
+    cases.append({
+        "name": "encode-secret-path",
+        "comment": "authority URLs carry a secret base path (§2.6); the version stays 1",
+        "input": {"kind": "encode", "invite": inv_secret},
+        "expect": {"json": j3, "uri": u3, "network_id": nid3.hex(), "device_id": did3.hex(),
+                   "bundle_token": tok3.hex()},
+    })
+    parse_case("parse-secret-path", "the path of an authority URL is kept as is", u3)
+
     parse_case("parse-uri-whitespace", "meshvpn-invite: URI with surrounding whitespace",
                "  " + u1 + "\n")
     parse_case("parse-json-multi", "raw JSON invite document with multiple authorities", j2)
@@ -1636,6 +1650,147 @@ def gen_invite():
     write("authority/invite",
           "Device enrollment invite v1 JSON and meshvpn-invite:<base64url> URI encoding, parsing, "
           "and deterministic validation order (spec/proto/authority/README.md §5.6).",
+          cases)
+
+
+# ---- Suite: authority/url (spec/proto/authority/README.md §2.6) -----------------------
+
+def secret_path(name):
+    """A fake secret base path derived from a public seed."""
+    raw = blake(b"meshvpn url vectors, public seed: " + name.encode())[:16]
+    return "/" + base64.urlsafe_b64encode(raw).rstrip(b"=").decode("ascii")
+
+
+def join_url(base, endpoint):
+    u = urllib.parse.urlsplit(base)
+    return "%s://%s%s%s" % (u.scheme, u.netloc.rsplit("@", 1)[-1], u.path.rstrip("/"), endpoint)
+
+
+def is_sub_path(rest):
+    if rest == "/v1/sub":
+        return True
+    if not rest.startswith("/v1/sub/"):
+        return False
+    token = rest[len("/v1/sub/"):]
+    return "/" not in token and token not in (".", "..")
+
+
+def route(api_paths, sub_paths, listener, path):
+    if listener == "main":
+        for p in api_paths:
+            if path.startswith(p + "/v1/"):
+                return {"class": "api", "endpoint": path[len(p):]}
+    for q in sub_paths:
+        if path.startswith(q) and is_sub_path(path[len(q):]):
+            return {"class": "subscription", "endpoint": path[len(q):]}
+    return {"class": "site"}
+
+
+def gen_url():
+    cases = []
+    url_ok = _load("auth_oplog_ref", "../oplog/gen_reference.py").authority_url_ok
+    api, sub, old = secret_path("api a"), secret_path("sub a"), secret_path("api old")
+    host = "https://198.51.100.10:8443"
+
+    def join(name, comment, base, endpoint, want):
+        assert join_url(base, endpoint) == want, (name, join_url(base, endpoint))
+        cases.append({"name": name, "comment": comment,
+                      "input": {"kind": "join", "base": base, "endpoint": endpoint}, "expect": {"url": want}})
+
+    join("join-secret-path", "the base path is kept", host + api, "/v1/bundle", host + api + "/v1/bundle")
+    join("join-trailing-slash", "trailing slashes of the base path are removed", host + api + "//", "/v1/ops",
+         host + api + "/v1/ops")
+    join("join-no-path", "a URL without a base path", host, "/v1/health", host + "/v1/health")
+    join("join-root-slash", "a bare slash is no base path", host + "/", "/v1/health", host + "/v1/health")
+    join("join-proxy-path", "a deeper base path behind a reverse proxy", "https://auth.example.net/a/b" + api,
+         "/v1/sync/ops", "https://auth.example.net/a/b" + api + "/v1/sync/ops")
+    join("join-drops-extras", "userinfo, query and fragment are dropped",
+         "https://u:p@198.51.100.10:8443" + api + "?q=1#f", "/v1/bundle/challenge",
+         host + api + "/v1/bundle/challenge")
+    join("join-ipv6", "IPv6 literal host", "https://[2001:db8::1]:8443" + api, "/v1/bundle",
+         "https://[2001:db8::1]:8443" + api + "/v1/bundle")
+
+    def validate(name, comment, url, ok):
+        assert url_ok(url) == ok, (name, url)
+        cases.append({"name": name, "comment": comment, "input": {"kind": "validate", "url": url},
+                      "expect": {"valid": ok}})
+
+    validate("url-secret-path", "AuthorityList URL with a secret path", host + api, True)
+    validate("url-no-path", "no base path", host, True)
+    validate("url-hostname", "host name, default port", "https://auth.example.net" + api, True)
+    validate("url-ipv6", "bracketed IPv6", "https://[2001:db8::1]" + api, True)
+    validate("url-port-max", "port 65535", "https://192.0.2.1:65535", True)
+    for n, comment, u in (
+            ("url-http", "not https", "http://192.0.2.1"),
+            ("url-no-host", "empty host", "https:///p"),
+            ("url-userinfo", "userinfo", "https://u@192.0.2.1"),
+            ("url-query", "query", host + api + "?a=1"),
+            ("url-fragment", "fragment", host + api + "#a"),
+            ("url-trailing-slash", "trailing slash", host + api + "/"),
+            ("url-empty-segment", "empty segment", host + "//p"),
+            ("url-dot-segment", "dot segment", host + "/./p"),
+            ("url-percent", "percent-encoding", host + "/%41"),
+            ("url-port-zero", "port with a leading zero", "https://192.0.2.1:0443"),
+            ("url-port-range", "port above 65535", "https://192.0.2.1:65536"),
+            ("url-port-empty", "colon without a port", "https://192.0.2.1:"),
+            ("url-unbracketed-ipv6", "IPv6 without brackets", "https://2001:db8::1"),
+            ("url-space", "space in the path", host + "/a b"),
+            ("url-newline", "trailing newline", host + "\n")):
+        validate(n, comment, u, False)
+
+    def rt(name, comment, path, want, listener="main", apis=(api,), subs=(sub,), endpoint=None):
+        got = route(apis, subs, listener, path)
+        assert got == ({"class": want} if want == "site" else {"class": want, "endpoint": endpoint}), (name, got)
+        cases.append({"name": name, "comment": comment,
+                      "input": {"kind": "route", "api_paths": list(apis), "sub_paths": list(subs),
+                                "listener": listener, "path": path}, "expect": got})
+
+    token = "A" * 32
+    rt("api-bundle", "endpoint under the API path", api + "/v1/bundle", "api", endpoint="/v1/bundle")
+    rt("api-unknown-endpoint", "unknown path inside the API path stays an API error", api + "/v1/nope", "api",
+       endpoint="/v1/nope")
+    rt("api-dot-segment", "not cleaned or redirected", api + "/v1/../x", "api", endpoint="/v1/../x")
+    rt("root-health", "no secret path", "/v1/health", "site")
+    rt("root-ops", "no secret path", "/v1/ops", "site")
+    rt("root-sub", "no secret path", "/v1/sub", "site")
+    rt("root", "the site root", "/", "site")
+    rt("wrong-secret", "another installation's path", secret_path("api b") + "/v1/health", "site")
+    rt("secret-alone", "the secret without an endpoint", api, "site")
+    rt("secret-slash", "the secret without /v1/", api + "/", "site")
+    rt("secret-v1", "without the slash after v1", api + "/v1", "site")
+    rt("secret-prefix-only", "secret followed by more characters", api + "x/v1/health", "site")
+    rt("secret-truncated", "secret one character short", api[:-1] + "/v1/health", "site")
+    rt("secret-wrong-case", "comparison is case-sensitive", api.swapcase() + "/v1/health", "site")
+    rt("secret-percent-encoded", "no percent-decoding", "/%%%02X" % ord(api[1]) + api[2:] + "/v1/health", "site")
+    rt("double-slash", "no path cleaning", "/" + api + "/v1/health", "site")
+    rt("sub-token", "subscription with a token", sub + "/v1/sub/" + token, "subscription",
+       endpoint="/v1/sub/" + token)
+    rt("sub-bare", "bearer form", sub + "/v1/sub", "subscription", endpoint="/v1/sub")
+    rt("sub-empty-token", "empty token segment", sub + "/v1/sub/", "subscription", endpoint="/v1/sub/")
+    rt("sub-two-segments", "not a subscription form", sub + "/v1/sub/a/b", "site")
+    rt("sub-dot-token", "dot segment as token", sub + "/v1/sub/..", "site")
+    rt("sub-path-no-api", "the subscription path serves nothing else", sub + "/v1/health", "site")
+    rt("public-sub", "public subscription listener", sub + "/v1/sub/" + token, "subscription",
+       listener="sub", endpoint="/v1/sub/" + token)
+    rt("public-sub-no-api", "the API is not on the public subscription listener", api + "/v1/health", "site",
+       listener="sub")
+    rt("public-sub-api-path", "the API path does not serve subscriptions there", api + "/v1/sub/" + token,
+       "site", listener="sub")
+    rt("rotation-old", "the previous path is still accepted", old + "/v1/bundle", "api", apis=(api, old),
+       endpoint="/v1/bundle")
+    rt("rotation-removed", "a removed path", old + "/v1/bundle", "site")
+    rt("legacy-root", "migration: \"\" serves the root", "/v1/bundle", "api", apis=(api, ""),
+       endpoint="/v1/bundle")
+    rt("legacy-root-secret", "the secret path works beside the root", api + "/v1/bundle", "api",
+       apis=(api, ""), endpoint="/v1/bundle")
+    rt("legacy-root-site", "only /v1/ paths belong to the API at the root", "/index.html", "site",
+       apis=("",), subs=("",))
+    rt("legacy-root-public-sub", "migration on the public listener", "/v1/sub/" + token, "subscription",
+       listener="sub", subs=(sub, ""), endpoint="/v1/sub/" + token)
+
+    write("authority/url",
+          "Authority URL handling: request URL construction, AuthorityList URL validity and "
+          "classification of request paths (spec/proto/authority/README.md §2.6, spec/oplog/README.md §5.5).",
           cases)
 
 
@@ -2112,6 +2267,7 @@ def main():
     gen_encoding()
     gen_digest()
     gen_invite()
+    gen_url()
     gen_sync_limits()
     gen_telemetry()
     diff = False

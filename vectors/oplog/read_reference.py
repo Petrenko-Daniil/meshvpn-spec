@@ -161,7 +161,7 @@ def parse(raw):
 
 # ---- validation (README §6) ---------------------------------------------------------------
 
-RIGHTS = {(1, 1): "network:write", (2, 1): "nodes:write", (2, 2): "nodes:write", (2, 5): "nodes:revoke",
+RIGHTS = {(1, 1): "network:write", (12, 1): "network:write", (2, 1): "nodes:write", (2, 2): "nodes:write", (2, 5): "nodes:revoke",
           (3, 1): "nodes:write", (3, 2): "nodes:write", (4, 1): "users:write", (4, 2): "users:write",
           (5, 1): "users:write", (5, 2): "users:write", (5, 5): "users:write",
           (6, 1): "awg:lease", (6, 2): "awg:lease",
@@ -255,6 +255,7 @@ FIELDS = {
         5: u63, 6: u63, 7: lambda v: type(v) is bool, 8: u63},
     6: {1: k32, 2: k16, 3: u63, 4: u63, 5: k4},
 }
+FIELDS[12] = {1: lambda v: list_entries(v)}
 
 # ---- resource layer (README §5 entities 7..11, §5.3 records) -------------------------------
 
@@ -351,6 +352,50 @@ FIELDS[10] = {1: label64, 2: RES_SELECTOR, 3: SELECTOR, 4: rng(1, 3), 5: rng(1, 
 FIELDS[11] = {1: label64, 2: RES_SELECTOR, 3: rng(1, 2), 4: k16, 5: SELECTOR, 6: rng(0, 10 ** 6),
               7: rng(0, 10 ** 6), 8: rng(1, 65535), 9: rng(1, 3), 10: U63, 11: rng(1, 2), 12: k32, 13: k16}
 CREATOR = {7: (13, 14, "resource-id"), 10: (12, 13, "policy-id"), 11: (12, 13, "pool-id")}
+
+
+# ---- AuthorityList (README §5.5), checked by hand rather than with a URL library ------------
+
+ALNUM = set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789")
+
+
+def list_url(u):
+    if not is_text(u) or len(u.encode()) > 256 or not u.startswith("https://"):
+        return False
+    authority, slash, path = u[8:].partition("/")
+    if authority.startswith("["):
+        host, bracket, port = authority[1:].partition("]")
+        if not bracket or not host or not chars(host, set("0123456789abcdefABCDEF:.")):
+            return False
+        if port and not port.startswith(":"):
+            return False
+        has_port, port = bool(port), port[1:]
+    else:
+        host, colon, port = authority.partition(":")
+        has_port = bool(colon)
+        if not host or not chars(host, ALNUM | set(".-")):
+            return False
+    if has_port and not (port and chars(port, set("0123456789")) and port[0] != "0" and int(port) <= 65535):
+        return False
+    return not slash or all(seg not in ("", ".", "..") and chars(seg, ALNUM | set("._~-"))
+                            for seg in path.split("/"))
+
+
+def list_entries(v):
+    if type(v) is not Arr or not 1 <= len(v) <= 32:
+        return False
+    for e in v:
+        if type(e) is not Map or not {1, 2, 3} <= set(e) or not k32(e[1]) or not k32(e[2]):
+            return False
+        urls = e[3]
+        if type(urls) is not Arr or not 1 <= len(urls) <= 4:
+            return False
+        for x in urls:
+            if type(x) is not Map or 1 not in x or not list_url(x[1]) or (2 in x and x[2] is not True):
+                return False
+        if not asc([x[1].encode() for x in urls]):
+            return False
+    return asc([e[1] for e in v])
 
 
 def combos_ok(etype, f):
@@ -454,7 +499,9 @@ class Reader:
         fields = op[9].get(3)
         if (action == 1) != (fields is not None):
             return "bad_body"
-        if etype == 1 and op[9][1][2] != op[2]:
+        if etype in (1, 12) and op[9][1][2] != op[2]:
+            return "bad_body"
+        if etype == 12 and (1 not in (fields or {}) or 10 in op):
             return "bad_body"
         eid = op[9][1][2]
         if etype in (6, 8) and len(eid) != 32 or etype in (7, 9, 10, 11) and len(eid) != 16:
@@ -744,18 +791,68 @@ def run_log(c):
     return got
 
 
+# ---- oplog/authority_list (spec/proto/authority/README.md §4.8) -----------------------------
+
+class Recipient(Reader):
+    def ok(self, h, stack):
+        return True  # a recipient has no log: Deps are not looked up (§6 steps 4, 5, 8 skipped)
+
+
+def order_key(o, h):
+    return (o[7], o[3][1], o[3][2], h)
+
+
+def run_accept(c):
+    i = c["input"]
+    ch = read_chain([bytes.fromhex(a) for a in i["aums"]])
+    raw = bytes.fromhex(i["op"])
+    try:
+        op, h = parse(raw)
+    except Err as e:
+        return {"error": e.code}
+    if op[2] != ch["network"]:
+        return {"error": "wrong_network"}
+    if op[9][1][1] != 12:
+        return {"error": "not_authority_list"}
+    status = Recipient(ch, [raw], i["now"]).check(op, h)
+    if status != "ok":
+        return {"error": status}
+    if "stored" in i:
+        old, old_h = parse(bytes.fromhex(i["stored"]))
+        if old_h == h:
+            return {"result": "unchanged", "op_hash": h.hex()}
+        if ch["revoked"].get(old[3][1]) != 2 and not order_key(op, h) > order_key(old, old_h):
+            return {"error": "stale_list"}
+    return {"result": "accepted", "op_hash": h.hex()}
+
+
+def run_usable(c):
+    ch = read_chain([bytes.fromhex(a) for a in c["input"]["aums"]])
+    head_keys = list(ch["at"].values())[-1]
+    live = {issuer_node(kd) for kd in head_keys.values() if "bundle:issue" in kd[5]} - {None}
+    op, _ = parse(bytes.fromhex(c["input"]["op"]))
+    entries = op[9][3][1]
+    kept = [e for e in entries if e[1] in live] or entries
+    return {"node_ids": [e[1].hex() for e in kept]}
+
+
+def run_authority_list(c):
+    return {"accept": run_accept, "usable": run_usable, "state": run_log}[c["input"]["kind"]](c)
+
+
 def main():
     if sys.argv[1:]:
         sys.exit("usage: read_reference.py")
     R.self_test()
     bad = total = 0
-    for fn in ("encoding.json", "validate.json", "merge.json", "resources.json", "seats.json", "seat_limits.json"):
+    for fn in ("encoding.json", "validate.json", "merge.json", "resources.json", "seats.json", "seat_limits.json",
+               "authority_list.json"):
         if fn in ("resources.json", "seats.json") and not os.path.exists(os.path.join(HERE, fn)):
             print("oplog/read_reference: %s not present yet, skipped" % fn)
             continue
         with open(os.path.join(HERE, fn), encoding="utf-8") as f:
             suite = json.load(f)
-        run = run_encoding if suite["suite"] == "oplog/encoding" else run_log
+        run = {"oplog/encoding": run_encoding, "oplog/authority_list": run_authority_list}.get(suite["suite"], run_log)
         for c in suite["cases"]:
             total += 1
             got = run(c)

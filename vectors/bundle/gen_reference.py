@@ -69,6 +69,7 @@ SCHEMAS = {
                       15: ("node_slots", "NodeSlots", False),
                       16: ("node_ext_creds", ["NodeExtCredBox"], False),
                       17: ("sealed_view", "bytes", False),
+                      18: ("authority_list", "bytes", False),
                       23: ("signatures", "sigs", True)},
     "NodeKeyBox": {1: ("generation", "u64", True), 2: ("box", "bytes", True)},
     "NodeExtCredBox": {1: ("resource_id", "bytes", True), 2: ("seat_idx", "u16", True),
@@ -86,7 +87,8 @@ SCHEMAS = {
                    3: ("bucket", "bytes", True), 4: ("entries", ["EntryPoint"], True),
                    5: ("nodes", ["LogicalNode"], True), 6: ("paths", ["CandidatePath"], False),
                    7: ("edges", ["EdgeEstimate"], False), 8: ("exit_classes", ["ExitClass"], False),
-                   9: ("tactics", "Tactics", True), 10: ("probe_sink", "ProbeSink", False)},
+                   9: ("tactics", "Tactics", True), 10: ("probe_sink", "ProbeSink", False),
+                   11: ("authority_list", "bytes", False)},
     "ProbeSink": {1: ("address", "bytes", False), 2: ("port", "u16", True), 3: ("paths", ["text"], False)},
     "EntryPoint": {1: ("ref", "bytes", True), 2: ("node", "bytes", True), 3: ("bucket", "bytes", True),
                    4: ("address", "bytes", True), 5: ("port", "u16", True),
@@ -291,7 +293,7 @@ def static_checks(recs, top):
     if top == "NetworkBundle":
         b = recs[0][1]
         kind = b[3][1]
-        if kind == 1 and (17 not in b or 12 not in b or 10 in b or 11 in b or 14 in b or 15 in b or 16 in b):
+        if kind == 1 and (17 not in b or 12 not in b or 10 in b or 11 in b or 14 in b or 15 in b or 16 in b or 18 in b):
             raise Fail("bad_fields")
         if kind == 2 and (11 in b or 12 in b or 17 in b):
             raise Fail("bad_fields")
@@ -2009,6 +2011,72 @@ def gen_project_errors():
 
 # ---- main -------------------------------------------------------------------------
 
+# ---- authority_list.json (README §4.1, ADR-0042) -------------------------------------
+
+def list_op_bytes():
+    """A structurally valid AuthorityList op. Bundle verification treats it as opaque bytes;
+    its acceptance is pinned by oplog/authority_list."""
+    entry = {1: blake(b"authority a node id"), 2: PUB["node-s5"],
+             3: [{1: "https://192.0.2.10:8443/AAAAAAAAAAAAAAAAAAAAAA"}]}
+    m = {1: 1, 2: NETWORK_ID, 3: {1: KID["issuer"], 2: 0}, 4: 1, 6: chash(CHAIN[-1]), 7: hlc(MS),
+         9: {1: {1: 12, 2: NETWORK_ID}, 2: 1, 3: {1: [entry]}}}
+    h = blake(enc(m))
+    m[23] = [[KID["issuer"], CH.sign(ED["issuer"], label("op") + h)]]
+    return enc(m)
+
+
+def gen_authority_list():
+    cases = []
+    lst = list_op_bytes()
+
+    def case(name, comment, m, ctx, want_error=None, carried=None):
+        raw = m if isinstance(m, bytes) else enc(m)
+        got = verify(raw, ctx)
+        assert got.get("error") == want_error, (name, got)
+        if want_error:
+            exp = got
+        else:
+            exp = {"result": got["result"], "bundle_hash": got["bundle_hash"]}
+            if carried is not None:
+                exp["authority_list"] = carried.hex()
+        cases.append({"name": name, "comment": comment, "input": dict(ctx_json(ctx), bundle=raw.hex()),
+                      "expect": exp})
+
+    node_ctx = dctx(kind=NODE, id=NODE_ID)
+
+    def view_with(value):
+        return project("logical", BUCKET_A, DEVICE_ID) | {11: value}
+
+    case("node-with-list", "node bundle carries the signed op in field 18",
+         bundle(kind=NODE, aud=NODE_ID, extra={18: lst}), node_ctx, carried=lst)
+    case("node-without-list", "absent field: the recipient keeps its stored list",
+         bundle(kind=NODE, aud=NODE_ID), node_ctx)
+    case("device-with-list", "device bundle carries it inside SealedView, ClientView field 11",
+         bundle(view=view_with(lst)), dctx(), carried=lst)
+    case("device-without-list", "absent field: the recipient keeps its stored list", bundle(), dctx())
+    case("node-list-not-an-op", "a list that does not decode leaves the bundle valid",
+         bundle(kind=NODE, aud=NODE_ID, extra={18: b"\x00"}), node_ctx, carried=b"\x00")
+    case("device-list-not-an-op", "the same inside SealedView",
+         bundle(view=view_with(b"\x00")), dctx(), carried=b"\x00")
+    case("device-unsealed-list", "field 18 is forbidden for the device audience",
+         bundle(extra={18: lst}), dctx(), "bad_fields")
+    case("node-empty-list-field", "an empty optional field is never written",
+         bundle(kind=NODE, aud=NODE_ID, extra={18: b""}), node_ctx, "non_canonical_record")
+    case("node-list-wrong-type", "field 18 is a byte string",
+         bundle(kind=NODE, aud=NODE_ID, extra={18: "list"}), node_ctx, "type")
+    case("device-empty-list-field", "an empty ClientView field 11",
+         bundle(view=view_with(b"")), dctx(), "bad_view")
+    tampered = enc(bundle(kind=NODE, aud=NODE_ID, extra={18: lst}))
+    at = tampered.index(lst) + len(lst) - 1
+    case("node-list-altered", "field 18 is covered by the bundle signature",
+         tampered[:at] + bytes([tampered[at] ^ 1]) + tampered[at + 1:], node_ctx, "bad_signature")
+
+    write("bundle/authority_list",
+          "NetworkBundle field 18 and ClientView field 11: audience rules and verification of bundles "
+          "carrying an AuthorityList op.", cases,
+          spec="spec/bundle/README.md §4, §6; spec/proto/authority/README.md §4.8; ADR-0042")
+
+
 def main():
     check = sys.argv[1:] == ["--check"]
     if sys.argv[1:] not in ([], ["--check"]):
@@ -2021,6 +2089,7 @@ def main():
     gen_project()
     gen_gateway()
     gen_project_errors()
+    gen_authority_list()
     fail = False
     for name, text in OUTPUTS.items():
         path = os.path.join(OUT, name)

@@ -17,6 +17,7 @@ Usage: python3 -I gen_reference.py           # rewrite the JSON files
        python3 -I gen_reference.py --check   # exit 1 if a file differs
 """
 
+import base64
 import importlib.util
 import itertools
 import json
@@ -44,11 +45,13 @@ enc, dec, blake, label, sign, verify = CH.enc, CH.dec, CH.blake, CH.label, CH.si
 PUT, TOMB, SETADD, SETREM, REVOKE = 1, 2, 3, 4, 5
 NETWORK, NODE, PROFILE, USER, DEVICE, AWGL = 1, 2, 3, 4, 5, 6
 RES, SEAT, GROUP, POLICY, POOL = 7, 8, 9, 10, 11
+AUTHLIST = 12
 DELTA = 300_000
 U63_MAX = (1 << 63) - 1
 
 SCOPES = {
     (NETWORK, PUT): "network:write",
+    (AUTHLIST, PUT): "network:write",
     (NODE, PUT): "nodes:write", (NODE, TOMB): "nodes:write", (NODE, REVOKE): "nodes:revoke",
     (PROFILE, PUT): "nodes:write", (PROFILE, TOMB): "nodes:write",
     (USER, PUT): "users:write", (USER, TOMB): "users:write",
@@ -358,6 +361,7 @@ FIELD_CHECKS = {
     AWGL: {1: b32, 2: b16, 3: is_u63, 4: is_u63, 5: b4},
     RES: RESOURCE_FIELDS, SEAT: SEAT_FIELDS, GROUP: GROUP_FIELDS, POLICY: POLICY_FIELDS, POOL: POOL_FIELDS,
 }
+FIELD_CHECKS[AUTHLIST] = {1: lambda v: authority_entries(v)}
 FIELD_CHECKS[USER].update({5: bytes_list(16, 16), 6: tag_list})
 FIELD_CHECKS[NODE].update({11: bytes_list(16, 16), 12: uint_in(0, 100)})
 
@@ -407,7 +411,9 @@ def body_ok(op):
     if action == PUT and not fields or action != PUT and fields is not None:
         return False
     # 7b entity id
-    if etype == NETWORK and eid != op[2]:
+    if etype in (NETWORK, AUTHLIST) and eid != op[2]:
+        return False
+    if etype == AUTHLIST and (1 not in (fields or {}) or 10 in op):
         return False
     if etype in (AWGL, SEAT) and len(eid) != 32 or etype in (RES, GROUP, POLICY, POOL) and len(eid) != 16:
         return False
@@ -418,6 +424,38 @@ def body_ok(op):
         return False
     # 7d combinations, 7e derived ids
     return combos_ok(etype, f) and ids_ok(etype, eid, f)
+
+
+# ---- AuthorityList (README §5.5) -----------------------------------------------------
+
+URL_RE = re.compile(r"https://(\[[0-9A-Fa-f:.]+\]|[A-Za-z0-9.-]+)(:[1-9][0-9]{0,4})?((?:/[A-Za-z0-9._~-]+)*)")
+
+
+def authority_url_ok(u):
+    if not isinstance(u, str) or len(u.encode()) > 256:
+        return False
+    m = URL_RE.fullmatch(u)
+    if not m or m.group(2) and int(m.group(2)[1:]) > 65535:
+        return False
+    return not any(seg in (".", "..") for seg in m.group(3).split("/"))
+
+
+def authority_url(v):
+    return isinstance(v, dict) and all(is_uint(k) for k in v) and authority_url_ok(v.get(1)) \
+        and (2 not in v or v[2] is True)
+
+
+def authority_entry(v):
+    if not (isinstance(v, dict) and all(is_uint(k) for k in v) and b32(v.get(1)) and b32(v.get(2))):
+        return False
+    urls = v.get(3)
+    return isinstance(urls, list) and 1 <= len(urls) <= 4 and all(authority_url(x) for x in urls) \
+        and sorted_strict([x[1].encode() for x in urls])
+
+
+def authority_entries(v):
+    return isinstance(v, list) and 1 <= len(v) <= 32 and all(authority_entry(e) for e in v) \
+        and sorted_strict([e[1] for e in v])
 
 
 ISSUER_LABEL = re.compile(r"authority ([0-9a-f]{64})")
@@ -1072,7 +1110,7 @@ def gen_validate():
     one("key-not-expired", "Key NotAfter = Time is still valid",
         s(op(USER, USER_A, PUT, USER_FIELDS, author="nouser", t=5000), "nouser"), "ok")
     one("unsupported-action", "SetAdd is reserved", s(op(USER, USER_A, SETADD, {3: 1})), "unsupported_body")
-    one("unsupported-entity", "Entity type 12 is unknown", s(op(12, b"x", PUT, {1: 1})), "unsupported_body")
+    one("unsupported-entity", "Entity type 99 is unknown", s(op(99, b"x", PUT, {1: 1})), "unsupported_body")
     one("revoke-user", "Revoke is not defined for User", s(op(USER, USER_A, REVOKE)), "unsupported_body")
     one("tombstone-network", "Tombstone is not defined for Network", s(op(NETWORK, GEN_HASH, TOMB)),
         "unsupported_body")
@@ -1836,6 +1874,224 @@ def gen_seat_limits():
           cases, spec=SPEC_RES)
 
 
+# ---- authority_list.json (README §5.5; spec/proto/authority/README.md §4.8) -------------
+
+class Recipient(Log):
+    """A recipient holds only the bundle's chain: §6 steps 4, 5 and 8 do not apply."""
+
+    def valid(self, h, seen=()):
+        return True
+
+
+def accept_list(chain, now, raw, stored=None):
+    """spec/proto/authority §4.8: result of one AuthorityList op against the stored one."""
+    try:
+        m = decode(raw)
+    except Fail as e:
+        return {"error": e.code}
+    if m[2] != chain.genesis:
+        return {"error": "wrong_network"}
+    if m[9][1][1] != AUTHLIST:
+        return {"error": "not_authority_list"}
+    status = Recipient(chain, [raw], now).status(m)
+    if status != "ok":
+        return {"error": status}
+    h = op_hash(m)
+    if stored is not None:
+        old = decode(stored)
+        if op_hash(old) == h:
+            return {"result": "unchanged", "op_hash": h.hex()}
+        revoked = chain.aums[chain.head()]["state"].revoked.get(old[3][1]) == CH.FULL
+        if not revoked and order_key(m, h) <= order_key(old, op_hash(old)):
+            return {"error": "stale_list"}
+    return {"result": "accepted", "op_hash": h.hex()}
+
+
+def usable_entries(chain, raw):
+    nodes = set()
+    for kd in chain.aums[chain.head()]["state"].keys.values():
+        if issuer_node(kd) is not None and "bundle:issue" in kd[5]:
+            nodes.add(issuer_node(kd))
+    entries = decode(raw)[9][3][1]
+    kept = [e for e in entries if e[1] in nodes] or entries
+    return [e[1].hex() for e in kept]
+
+
+def al_path(name):
+    """A fake secret base path derived from a public seed."""
+    return "/" + base64.urlsafe_b64encode(blake(b"meshvpn url vectors, public seed: " + name.encode())[:16]) \
+        .rstrip(b"=").decode("ascii")
+
+
+AL_NODE = {n: blake(b"authority list node " + n.encode()) for n in "abcd"}
+AL_NODE = dict(zip("abcd", sorted(AL_NODE.values())))   # names follow node_id order
+
+
+def al_entry(n, *urls, sign_key=None):
+    urls = urls or ("https://192.0.2.%d:8443%s" % (10 + "abcd".index(n), al_path("api " + n)),)
+    return {1: AL_NODE[n], 2: sign_key or CH.public_of(seed("authority " + n)),
+            3: [{1: u} if isinstance(u, str) else u for u in urls]}
+
+
+def al_chain():
+    """build_chain() plus: list admin keys (one later removed forward, one full) and the issuer
+    keys of authorities a and b; c's issuer key is removed, d never had one."""
+    for n in ("lister", "lister2"):
+        SEEDS[n] = seed(n)
+        KID[n] = CH.key_id(1, CH.public_of(SEEDS[n]))
+        PUB[n] = CH.public_of(SEEDS[n])
+    CH.CLOCK[0] = 100 << 16
+    a, hs = list(AUMS), [CH.aum_hash(x) for x in AUMS]
+
+    def push(kind, **f):
+        a.append(CH.signed(CH.aum(kind, hs[-1], **f), "root"))
+        hs.append(CH.aum_hash(a[-1]))
+
+    push(CH.ADDKEY, key=owner_kd("lister", ["network:write"]))
+    push(CH.ADDKEY, key=owner_kd("lister2", ["network:write"]))
+    for n in "abc":
+        PUB["issuer " + n] = CH.public_of(seed("issuer " + n))
+        push(CH.ADDKEY, key=CH.keydef("root", CH.SERVICE, 0, ["awg:lease", "bundle:issue"],
+                                      "authority " + AL_NODE[n].hex(), public=PUB["issuer " + n]))
+    push(CH.REMOVEKEY, key_id=CH.key_id(1, PUB["issuer c"]), revoke={1: CH.FORWARD})
+    before = list(a)
+    push(CH.REMOVEKEY, key_id=KID["lister"], revoke={1: CH.FORWARD})
+    push(CH.REMOVEKEY, key_id=KID["lister2"], revoke={1: CH.FULL})
+
+    def model(aums):
+        c = CH.Chain()
+        for m in aums:
+            assert c.add(enc(m)) == "ok"
+        return c
+
+    return (a, model(a), hs[-1]), (before, model(before), CH.aum_hash(before[-1]))
+
+
+def gen_authority_list():
+    (aums, chain, head), (aums0, chain0, head0) = al_chain()
+    cases = []
+
+    def lop(entries, *, signer=OWNER, t=100, th=None, seq=1, **kw):
+        return s(op(AUTHLIST, kw.pop("eid", GEN_HASH), PUT, {1: entries}, t=t, author=signer,
+                    th=th or head, seq=seq, **kw), signer)
+
+    def acc(name, comment, raw, want, stored=None, c=None, now=NOW):
+        a_, ch_ = (aums0, chain0) if c else (aums, chain)
+        raw = raw if isinstance(raw, bytes) else enc(raw)
+        got = accept_list(ch_, now, raw, None if stored is None else enc(stored))
+        assert got.get("error", got.get("result")) == want, (name, got)
+        inp = {"kind": "accept", "aums": [enc(m).hex() for m in a_], "now": now, "op": raw.hex()}
+        if stored is not None:
+            inp["stored"] = enc(stored).hex()
+        cases.append({"name": name, "comment": comment, "input": inp, "expect": got})
+
+    full = [al_entry("a"), al_entry("b", "https://198.51.100.7" + al_path("api b"),
+                                    {1: "https://auth.example.net" + al_path("api b"), 2: True}),
+            al_entry("d", "https://[2001:db8::1]:8443" + al_path("api d"))]
+    good = lop(full)
+    newer = lop([al_entry("a")], t=200)
+    acc("first-list", "no stored list: secret paths, IPv6, DNS with webpki", good, "accepted")
+    acc("newer", "later Time replaces the stored list", newer, "accepted", stored=good)
+    acc("same-op", "the stored op again", good, "unchanged", stored=good)
+    acc("rollback", "older than the stored list", good, "stale_list", stored=newer)
+    tie = sorted([lop([al_entry("a")]), lop([al_entry("b")])], key=op_hash)
+    acc("tie-hash-greater", "equal Time and Author: the greater op_hash wins", tie[1], "accepted", stored=tie[0])
+    acc("tie-hash-smaller", "equal Time and Author: the smaller op_hash loses", tie[0], "stale_list", stored=tie[1])
+    acc("path-without-secret", "a URL with no base path is valid (migration)",
+        lop([al_entry("a", "https://192.0.2.10:8443")]), "accepted")
+    acc("future", "Time more than 5 minutes ahead", lop(full, t=NOW_T + DELTA + 1), "future")
+    acc("decode-error", "not an op record", enc({1: 1}), "missing_field")
+    acc("wrong-network", "op of another network",
+        lop(full, net=blake(b"other network"), eid=blake(b"other network")), "wrong_network")
+    acc("not-a-list", "a Network op in the list field",
+        s(op(NETWORK, GEN_HASH, PUT, NETWORK_FIELDS, th=head)), "not_authority_list")
+    acc("tombstone", "only Put is defined", s(op(AUTHLIST, GEN_HASH, TOMB, th=head)), "unsupported_body")
+    acc("revoke", "only Put is defined", s(op(AUTHLIST, GEN_HASH, REVOKE, th=head)), "unsupported_body")
+    forged = dict(good)
+    forged[23] = [[forged[23][0][0], flip(forged[23][0][1])]]
+    acc("bad-signature", "altered signature", forged, "bad_signature")
+    acc("no-scope", "signer without network:write", lop(full, signer="nouser"), "no_scope")
+    acc("issuer-key-cannot-sign", "an authority issuer key is not an author of lists",
+        signed_by_seed(op(AUTHLIST, GEN_HASH, PUT, {1: full}, th=head), seed("issuer a")), "no_scope")
+    acc("unknown-signer", "key not in the chain at TrustHead", lop(full, signer="lister", th=GEN_HASH),
+        "not_authorized")
+    acc("forward-removed-old-head", "forward removal keeps ops made before it",
+        lop(full, signer="lister", th=head0), "accepted")
+    acc("forward-removed-new-head", "the removed key is unknown at the new head",
+        lop(full, signer="lister"), "not_authorized")
+    stolen = lop([al_entry("b")], signer="lister2", t=300, th=head0)
+    acc("floor-while-key-active", "the stored list of an active admin sets the version floor",
+        lop(full, th=head0), "stale_list", stored=stolen, c=True)
+    acc("floor-dropped-after-full-revocation", "the stored list's author is revoked in full mode",
+        good, "accepted", stored=stolen)
+    acc("revoked-author", "a list signed by a fully revoked key is rejected", stolen, "author_revoked")
+
+    def bad(name, comment, entries, **kw):
+        acc(name, comment, lop(entries, **kw), "bad_body")
+
+    a = al_entry("a")
+    bad("empty-list", "an empty list is invalid", [])
+    bad("too-many-entries", "33 entries", [{1: bytes([i]) * 32, 2: a[2], 3: a[3]} for i in range(33)])
+    bad("unsorted-entries", "entries not ascending by node_id", [al_entry("b"), a])
+    bad("duplicate-node", "one node_id twice", [a, a])
+    bad("short-sign-key", "sign_key of 31 bytes", [al_entry("a", sign_key=b"k" * 31)])
+    bad("no-urls", "urls empty", [{1: a[1], 2: a[2], 3: []}])
+    bad("five-urls", "more than 4 urls", [al_entry("a", *["https://192.0.2.%d" % i for i in range(1, 6)])])
+    bad("unsorted-urls", "urls not ascending", [al_entry("a", "https://192.0.2.2", "https://192.0.2.1")])
+    bad("http-url", "scheme must be https", [al_entry("a", "http://192.0.2.10:8443")])
+    bad("url-query", "query is not allowed", [al_entry("a", "https://192.0.2.10/p?x=1")])
+    bad("url-userinfo", "userinfo is not allowed", [al_entry("a", "https://u@192.0.2.10")])
+    bad("url-trailing-slash", "trailing slash is not canonical", [al_entry("a", "https://192.0.2.10/p/")])
+    bad("url-dot-segment", "dot segment", [al_entry("a", "https://192.0.2.10/p/..")])
+    bad("url-port-range", "port above 65535", [al_entry("a", "https://192.0.2.10:65536")])
+    bad("url-too-long", "257 bytes", [al_entry("a", "https://192.0.2.10/" + "p" * 238)])
+    bad("webpki-false-written", "an empty optional field is omitted, never written",
+        [al_entry("a", {1: "https://192.0.2.10", 2: False})])
+    bad("wrong-entity-id", "id must be network_id", full, eid=blake(b"not the network"))
+    bad("with-deps", "an AuthorityList op has no Deps", full, deps=[blake(b"dep")])
+    acc("missing-entries-field", "Put without field 1",
+        s(op(AUTHLIST, GEN_HASH, PUT, {2: 1}, th=head)), "bad_body")
+
+    def usable(name, comment, entries, want):
+        raw = enc(lop(entries))
+        got = usable_entries(chain, raw)
+        assert got == [AL_NODE[n].hex() for n in want], (name, got)
+        cases.append({"name": name, "comment": comment,
+                      "input": {"kind": "usable", "aums": [enc(m).hex() for m in aums], "op": raw.hex()},
+                      "expect": {"node_ids": got}})
+
+    every = [al_entry(n) for n in "abcd"]
+    usable("skip-without-issuer-key", "c's issuer key was removed, d never had one", every, "ab")
+    usable("filter-would-empty", "no entry has an issuer key: the filter is ignored",
+           [al_entry("c"), al_entry("d")], "cd")
+
+    def state(name, comment, ops, codes):
+        c = log_case(name, comment, ops, expect=codes, chain=chain, aums=aums,
+                     orders=[list(range(len(ops)))[::-1]])
+        c["input"] = dict(kind="state", **c["input"])
+        cases.append(c)
+
+    state("latest-put-wins", "the winning op is the one an authority attaches", [good, newer], ["ok", "ok"])
+    state("invalid-newer-ignored", "a newer invalid list does not replace a valid one",
+          [good, lop([], t=200)], ["ok", "bad_body"])
+
+    write("oplog/authority_list",
+          "AuthorityList (entity 12): recipient acceptance, version floor, usable entries and the "
+          "winning op (spec/oplog/README.md §5.5, spec/proto/authority/README.md §4.8).", cases,
+          spec="spec/oplog/README.md §5.5; spec/proto/authority/README.md §4.8; ADR-0042")
+
+
+def signed_by_seed(m, sk):
+    kid = CH.key_id(1, CH.public_of(sk))
+    out = dict(m)
+    out[3] = {1: kid, 2: m[3][2]}
+    out[23] = [[kid, sign(sk, sig_msg(op_hash(out)))]]
+    return out
+
+
+NOW_T = NOW >> 16
+
+
 def main():
     CH.self_test()
     gen_encoding()
@@ -1844,6 +2100,7 @@ def main():
     gen_resources()
     gen_seats()
     gen_seat_limits()
+    gen_authority_list()
     check = "--check" in sys.argv[1:]
     bad = False
     for name, text in sorted(OUTPUTS.items()):
