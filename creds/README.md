@@ -39,7 +39,8 @@ AWG `/16` IPv4 + `/64` IPv6 pool:
 
 - Fields: `op_hash` (32 bytes), `hlc` (`0..2^63−1`), `author` (32 bytes), `uid` (16 bytes), `d`
   (`0..2^63−1`), `c_d` (`0..2^63−1`), `ipv4` (ignored when `tombstone = true`), `tombstone` (bool),
-  `anchored` (bool, `spec/oplog/README.md` §5.1).
+  `anchored` (derived, not an `AwgLease` wire field; `spec/oplog/README.md` §5.1 defines the
+  dependency and HLC rule).
 - **Per-peer merge (LWW):** among all leases for one `(uid, d, c_d)`, the lease with the **largest**
   `(hlc, author, op_hash)` wins (`hlc` numeric, `author` bytewise, `op_hash` bytewise). `anchored`
   does NOT participate in per-peer LWW. If the peer's winning lease has `tombstone = true`, the peer

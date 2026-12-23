@@ -19,6 +19,15 @@ Entry format:
 
 ## Unreleased (v0-draft)
 
+### AwgLease lower-bound and peer tie-break coverage (#12)
+- Suites: `creds/awg_pinned` (new slot and slot-generation peer tie-break cases, generated in a
+  separate commit).
+- Compatibility: additive (clarifies that anchoring is derived under `spec/oplog` §5.1 and
+  cross-references the existing authority sync re-forwarding contract; no wire format change).
+- Clarifies that the `anchored` value consumed by AWG lease resolution is derived from the `Deps`
+  and HLC rule, and points sync signature-set re-forwarding to `spec/proto/authority` §7.1 and
+  fork resolution to `CONTROL_PLANE.md` §3.6.
+
 ### Authority API under secret base paths (#28)
 - Suites: `authority/url` (new), `authority/invite` (new cases with URL paths; existing cases
   unchanged), added in a following separate commit.

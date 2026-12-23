@@ -105,6 +105,9 @@ sig      = Ed25519.Sign(priv, sig_msg)       // verification: ZIP-215
 `L` is the label primitive of CONTROL_PLANE §5.1a. The label keeps an AUM or bundle signature from
 being replayed as an op signature (ADR-0021). Copies of one op that differ only in field 23 have one
 `op_hash` and are one op: it is valid if any copy is valid.
+During authority sync, merged and normalised AUM signature sets are re-forwarded through the pull
+flow described in `spec/proto/authority/README.md` §7.1; fork selection remains the rule in
+`CONTROL_PLANE.md` §3.6.
 
 ## 4. Order key
 
