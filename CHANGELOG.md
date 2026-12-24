@@ -19,6 +19,19 @@ Entry format:
 
 ## Unreleased (v0-draft)
 
+### `users:create` scope and creator-derived `User`/`Device` ids
+- Suites: `oplog/resources` (vectors-only change; new cases).
+- Compatibility: additive. New optional fields `User.creator_key`/`User.id_nonce` (7/8) and
+  `Device.creator_key`/`Device.id_nonce` (9/10); new scope `users:create` as an alternative to
+  `users:write` for `(User, Put)` and `(Device, Put)` only; new validation code `not_creator`
+  (§6 step 8c). Ops and ids that did not carry these fields are unaffected.
+- Defined by: `spec/oplog/README.md` §5, §5.2, §5.3, §6 steps 3, 7e, 8c; ADR-0041 addendum
+  (meshvpn#34).
+  A key holding `users:create` can create a new `User` and enroll its first `Device` (linked by
+  `Deps`) but cannot edit or tombstone a `User`/`Device` it did not create, cannot revoke any
+  `Device`, and cannot touch `Group` at all — narrower than `users:write`, which this scope
+  supplements, not replaces.
+
 ### AwgLease lower-bound and peer tie-break coverage (#12)
 - Suites: `creds/awg_pinned` (new slot and slot-generation peer tie-break cases, generated in a
   separate commit).

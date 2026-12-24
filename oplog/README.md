@@ -144,6 +144,8 @@ digested like known ones, and ignored by logic. "sorted" = strictly ascending.
 | | | 4 | cred_grace | uint, `0..2^63-1` seconds: `c_grace` of the change to field 3; only in a `Put` that also carries field 3 |
 | | | 5 | groups | [bytes 16], sorted; `Group` ids of kind `user` *(ADR-0033)* |
 | | | 6 | tags | [text], sorted, each a tag (§5.3) *(ADR-0033)* |
+| | | 7 | creator_key | bytes, 32 (`key_id`); only together with field 8 (§5.2, ADR-0041 addendum) |
+| | | 8 | id_nonce | bytes, 16; only together with field 7 (§5.2, ADR-0041 addendum) |
 | 5 Device | device_id, 1..32 bytes | 1 | user | bytes 1..32, a User entity id |
 | | | 2 | box_key | bytes, 32 (X25519, recipient of sealed device creds; omitted for `manual = true` slots) |
 | | | 3 | kind | uint 1 android, 2 windows, 3 linux, 4 openwrt |
@@ -152,6 +154,8 @@ digested like known ones, and ignored by logic. "sorted" = strictly ascending.
 | | | 6 | slot_gen | uint, `0..2^63-1` (per-slot rotation counter `c_d`, ADR-0030) |
 | | | 7 | manual | bool (`true` for third-party-client / raw-config slots; `false` or omitted for native client) |
 | | | 8 | slot_grace | uint, `0..2^63-1` seconds: `c_d_grace` of the change to field 6; only in a `Put` that also carries field 6 |
+| | | 9 | creator_key | bytes, 32 (`key_id`); only together with field 10 (§5.2, ADR-0041 addendum) |
+| | | 10 | id_nonce | bytes, 16; only together with field 9 (§5.2, ADR-0041 addendum) |
 | 6 AwgLease | lease_id, 32 bytes | 1 | node | bytes, 32 (`node_id`) |
 | | | 2 | uid | bytes, 16 (`uid_N`, never `user_id`) |
 | | | 3 | slot | uint, `0..2^63-1` (device slot index `d`) |
@@ -296,7 +300,9 @@ values in `NodeSlots` (`spec/bundle/README.md` §4.1.1).
 **`user_id` length.** Credential and token derivations take `user_id` of exactly 16 bytes
 (CONTROL_PLANE §5.1a, `spec/proto/authority/README.md` §5.4–§5.5): `meshctl` creates User entity ids as
 16 random bytes. The log itself accepts 1..32-byte ids (§2); a User whose id is not 16 bytes gets no
-credentials, slots or tokens (`bad_length` at derivation, reported by `meshctl explain`).
+credentials, slots or tokens (`bad_length` at derivation, reported by `meshctl explain`). A `User`/
+`Device` id created with `creator_key`/`id_nonce` (§5.2, `users:create`) is likewise 16 bytes (the
+creator derivation is truncated to 16 bytes), so it needs no special case here.
 
 ### 5.1. `AwgLease` re-lease and HLC lower bound
 
@@ -329,23 +335,40 @@ Supplements entity types `7..11` above (sealed payloads and the parser live in
 `spec/extsub/README.md`). The checks named here run at §6 steps 7 and 8; the seat rules run in the
 projection of §5.4.
 
-- **Creator-derived ids.** `Resource`, `ResourcePolicy` and `QuotaPool` ids may be derived from their
-  creator:
+- **Creator-derived ids.** `Resource`, `ResourcePolicy`, `QuotaPool`, `User` and `Device` ids may be
+  derived from their creator:
 
   ```text
   entity_id = BLAKE2b-256(L(label) ‖ lp(creator_key) ‖ lp(id_nonce))[0:16]
-  label     = "resource-id" | "policy-id" | "pool-id"
+  label     = "resource-id" | "policy-id" | "pool-id" | "user-id" | "device-id"
   ```
 
   A `Put` carrying `creator_key` and `id_nonce` (`Resource` fields 13/14, `ResourcePolicy` and
-  `QuotaPool` fields 12/13) must carry both and satisfy the derivation for its `Entity.ID` (§6 step
-  7, else `bad_body`). Because the id fixes the creator, `creator_key` is immutable without a
-  separate rule. Ids created without these fields (by full-scope keys) are 16 random bytes and have
-  no owner for `@own`.
+  `QuotaPool` fields 12/13, `User` fields 7/8, `Device` fields 9/10) must carry both and satisfy the
+  derivation for its `Entity.ID` (§6 step 7, else `bad_body`). Because the id fixes the creator,
+  `creator_key` is immutable without a separate rule. Ids created without these fields (by
+  full-scope keys) are 16 random bytes and have no owner for `@own` or `users:create` (§6 step 8c);
+  `meshctl` keeps creating plain random `User`/`Device` ids for people, as before (§5 "`user_id`
+  length"). `creator_key`/`id_nonce` on `User`/`Device` exist only to support the `users:create`
+  scope below and carry no meaning for keys holding full `users:write`.
 - **`@own` scopes.** A key that holds `res:write@own`, `res:lease@own` or `res:policy@own` but not
   the unqualified scope passes §6 step 3 provisionally and must then pass the ownership check of §6
   step 8a (`not_owner`). A full-scope key may set `creator_key` to another key (creating an entity
   owned by a delegate).
+- **`users:create` scope (ADR-0041 addendum).** A key that holds `users:create` but not
+  `users:write` passes §6 step 3 for `(User, Put)` and `(Device, Put)` only (every other
+  `User`/`Device`/`Group` action — `Tombstone`, `Revoke`, `Group` of any action — still needs
+  `users:write` and is `no_scope` otherwise) and must then pass the creation check of §6 step 8c
+  (`not_creator`): the op must carry `creator_key = Author.Key` and `id_nonce` (so `Entity.ID` is
+  self-derived, checked already at step 7e), and for `Device` the op's `Deps` must also contain a
+  `Put` of the named `User` (field 1) that itself carries `creator_key = Author.Key`. This lets the
+  key create a new `User` and enroll its first `Device` in one logical step (two ops, linked by
+  `Deps`, §6 step 5), signing nothing else: no edit or tombstone of a `User`/`Device` it did not
+  create itself, no device revocation, no `Group` of any kind. Like `res:write@own` elsewhere in
+  this scope family, a `users:create` key can still re-`Put` a `User`/`Device` id it created earlier
+  (the derivation only proves it created *that* id, not that this is the first `Put` of it); that is
+  the scope's documented boundary, not a defect — it can amend only what it created, nothing it did
+  not create.
 - **Deterministic `SeatLease` id:**
 
   ```text
@@ -476,8 +499,8 @@ Actions and the scope each needs (CONTROL_PLANE §3.3):
 | Network | `network:write` | — | — |
 | Node | `nodes:write` | `nodes:write` | `nodes:revoke` |
 | TransportProfile | `nodes:write` | `nodes:write` | — |
-| User | `users:write` | `users:write` | — |
-| Device | `users:write` | `users:write` | `users:write` |
+| User | `users:write`¹ | `users:write` | — |
+| Device | `users:write`¹ | `users:write` | `users:write` |
 | AwgLease | `awg:lease` | `awg:lease` | — |
 | Resource | `res:write` | `res:write` | `res:write` |
 | SeatLease | `res:lease` | `res:lease` | — |
@@ -488,6 +511,10 @@ Actions and the scope each needs (CONTROL_PLANE §3.3):
 Each `res:*` scope may instead be held with the qualifier `@own` (`res:write@own`, …), which limits
 it to entities the author owns (§5.2, §6 step 8a). New fields `User.groups`/`User.tags` need `users:write`,
 `Node.groups` needs `nodes:write`, like the other fields of their entity.
+
+¹ `Put` of a `User` or `Device` may instead be authorized by the narrower scope `users:create`
+(§5.2, §6 step 8c, ADR-0041 addendum): create-only, self-owned, no `Tombstone`/`Revoke` and no
+`Group` of any kind.
 
 "—", `SetAdd`, `SetRemove` and unknown entity types are `unsupported_body`.
 
@@ -672,8 +699,9 @@ whenever the inputs change.
       after `TrustHead` does not invalidate the op, CONTROL_PLANE §3.7);
    f. the key has `NotAfter ≠ 0` and `Time > NotAfter` → `key_expired`.
 3. `(Entity.Type, Action)` not in the table of §5 (`AuthorityList` defines only `Put`, scope `network:write`) → `unsupported_body`; the key at `TrustHead` holds
-   neither the scope nor, for a `res:*` scope, its `@own` variant → `no_scope`. A key holding only
-   the `@own` variant passes here and is checked at step 8a.
+   neither the scope nor, for a `res:*` scope, its `@own` variant, nor, for `(User, Put)` or
+   `(Device, Put)`, `users:create` → `no_scope`. A key holding only the `@own` variant passes here
+   and is checked at step 8a; a key holding only `users:create` passes here and is checked at step 8c.
 4. `PrevByAuthor` names an op present in the set whose `Author` differs or whose `Seq ≠ Seq − 1`
    → `bad_prev`. A missing previous op is not an error (slices of the log, CONTROL_PLANE §8.4).
 5. A `Deps` element is not in the set or is not valid → `missing_deps`.
@@ -697,8 +725,8 @@ whenever the inputs change.
       when both are present;
    e. derived ids: an `AwgLease` id equals `lease_id` of §5 when fields `1..4` are all present; a
       `SeatLease` id equals `lease_id` of §5.2 when fields `1..3` are all present; a `Resource`,
-      `ResourcePolicy` or `QuotaPool` id equals the creator derivation of §5.2 when its creator
-      fields are present.
+      `ResourcePolicy`, `QuotaPool`, `User` or `Device` id equals the creator derivation of §5.2 when
+      its creator fields are present.
 8. Authorization by content, in this order:
    a. **ownership**, only when the key holds the `@own` variant of the needed scope and not the scope
       itself → else `not_owner`. The **creation op** of entity `X` for this op is the op itself or a
@@ -715,6 +743,13 @@ whenever the inputs change.
    b. **allocator**, only for `SeatLease` ops whose author is an authority issuer key (§5.2) → else
       `not_allocator`: the op has an identity (as in 8a) and its `Deps` contain a `Put` of
       `(7, resource)` carrying `allocator_node` (field 24) equal to the issuer key's node.
+   c. **creation**, only for `(User, Put)` and `(Device, Put)` ops whose author holds `users:create`
+      and not `users:write` (§5.2, ADR-0041 addendum) → else `not_creator`: the op itself carries
+      `creator_key = Author.Key` and `id_nonce` (so `Entity.ID` matches the derivation of §5.2,
+      already checked at step 7e; an op missing `creator_key` fails here, not silently as `bad_body`,
+      because step 7e's id check only applies when the fields are present); for `Device` the op's
+      `Deps` additionally contain a `Put` of `(4, user)` (field 1 of this op) that itself carries
+      `creator_key = Author.Key`.
 
    `Deps` ops are valid by step 5 and their bodies by their own step 7, so these checks read only
    the op and its `Deps`; they do not depend on the merged state.
@@ -755,7 +790,7 @@ order and any duplicates give the same `State` bytes and digest.
 | `oplog/encoding` | Unsigned and signed canonical bytes, `op_hash`, `sig_msg` of ops for each entity and action; unknown fields preserved; decode errors |
 | `oplog/validate` | Chain + ops + `now` → status of every op copy (each code of §6 in order), `State` CBOR and `state_digest` |
 | `oplog/merge` | LWW ties by `(Time, Author, op_hash)`, Tombstone vs earlier / later Put, monotonic Revoke, signature-variant copies, permutations and duplicates of one set → one digest |
-| `oplog/resources` | Entities `7..11` and fields `User.groups`, `User.tags`, `Node.groups`: scopes and `@own` (`not_owner`), the single-allocator rule (`not_allocator`), body checks of §6 step 7, `State` |
+| `oplog/resources` | Entities `7..11` and fields `User.groups`, `User.tags`, `Node.groups`: scopes and `@own` (`not_owner`), the single-allocator rule (`not_allocator`), the `users:create` scope and creation check (`not_creator`), body checks of §6 step 7, `State` |
 | `oplog/authority_list` | `AuthorityList` (§5.5): recipient acceptance and codes, version floor, usable entries, winning op (`input.kind` = `accept`, `usable` or `state`; `state` uses the `validate` format) |
 | `oplog/seats` | The seat projection of §5.4: conflicts (anchored vs unanchored, tie-breaks), successors, `rebind_policy`, cooldown, `min_dwell_sec`, loans, capacity, the source budget → `SeatProjection` and its digest |
 
