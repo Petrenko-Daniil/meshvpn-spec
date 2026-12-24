@@ -168,6 +168,9 @@ RIGHTS = {(1, 1): "network:write", (12, 1): "network:write", (2, 1): "nodes:writ
           (7, 1): "res:write", (7, 2): "res:write", (7, 5): "res:write",
           (8, 1): "res:lease", (8, 2): "res:lease", (9, 1): "users:write", (9, 2): "users:write",
           (10, 1): "res:policy", (10, 2): "res:policy", (11, 1): "res:policy", (11, 2): "res:policy"}
+# (4, 1) User Put and (5, 1) Device Put may also be authorized by the narrower "users:create" scope
+# (README §5.2, §6 steps 3, 8c); see CREATE_SCOPE_ACTIONS and Reader.create_ok below.
+CREATE_SCOPE_ACTIONS = {(4, 1), (5, 1)}
 
 
 def asc(xs):
@@ -250,9 +253,9 @@ FIELDS = {
         5: lambda v: type(v) is Arr and all(ep(e) for e in v) and asc([e[1] for e in v]), 6: is_text, 7: texts,
         8: reality_f, 9: hy2_f, 10: awg_f},
     3: {1: lambda v: is_text(v) and len(v) > 0, 2: smap},
-    4: {1: is_text, 2: lambda v: v in (1, 2) and type(v) is int, 3: u63, 4: u63},
+    4: {1: is_text, 2: lambda v: v in (1, 2) and type(v) is int, 3: u63, 4: u63, 7: k32, 8: k16},
     5: {1: idref, 2: k32, 3: lambda v: type(v) is int and 1 <= v <= 4, 4: is_text,
-        5: u63, 6: u63, 7: lambda v: type(v) is bool, 8: u63},
+        5: u63, 6: u63, 7: lambda v: type(v) is bool, 8: u63, 9: k32, 10: k16},
     6: {1: k32, 2: k16, 3: u63, 4: u63, 5: k4},
 }
 FIELDS[12] = {1: lambda v: list_entries(v)}
@@ -351,7 +354,8 @@ FIELDS[10] = {1: label64, 2: RES_SELECTOR, 3: SELECTOR, 4: rng(1, 3), 5: rng(1, 
               10: LEND, 11: U63, 12: k32, 13: k16}
 FIELDS[11] = {1: label64, 2: RES_SELECTOR, 3: rng(1, 2), 4: k16, 5: SELECTOR, 6: rng(0, 10 ** 6),
               7: rng(0, 10 ** 6), 8: rng(1, 65535), 9: rng(1, 3), 10: U63, 11: rng(1, 2), 12: k32, 13: k16}
-CREATOR = {7: (13, 14, "resource-id"), 10: (12, 13, "policy-id"), 11: (12, 13, "pool-id")}
+CREATOR = {7: (13, 14, "resource-id"), 10: (12, 13, "policy-id"), 11: (12, 13, "pool-id"),
+           4: (7, 8, "user-id"), 5: (9, 10, "device-id")}
 
 
 # ---- AuthorityList (README §5.5), checked by hand rather than with a URL library ------------
@@ -400,9 +404,9 @@ def list_entries(v):
 
 def combos_ok(etype, f):
     if etype == 4:
-        return not (4 in f and 3 not in f)
+        return not (4 in f and 3 not in f) and (7 in f) == (8 in f)
     if etype == 5:
-        return not (8 in f and 6 not in f)
+        return not (8 in f and 6 not in f) and (9 in f) == (10 in f)
     if etype == 7:
         return not ((12 in f and 11 not in f) or ((13 in f) != (14 in f)) or (10 in f and f.get(9) == 3)
                     or (26 in f and f.get(4) == 2))
@@ -481,10 +485,12 @@ class Reader:
         right = RIGHTS.get((etype, action))
         if right is None:
             return "unsupported_body"
-        own_only = False
+        own_only, create_only = False, False
         if right not in kd[5]:
             if right.startswith("res:") and right + "@own" in kd[5]:
                 own_only = True
+            elif (etype, action) in CREATE_SCOPE_ACTIONS and "users:create" in kd[5]:
+                create_only = True
             else:
                 return "no_scope"
         if 5 in op and op[5] in self.ops:
@@ -526,6 +532,8 @@ class Reader:
         deps = [self.ops[d][0] for d in op.get(10, [])]
         if own_only and not self.owner_ok(op, etype, eid, kid, deps):
             return "not_owner"
+        if create_only and not self.create_ok(etype, fields, kid, deps):
+            return "not_creator"
         node = issuer_node(kd) if etype == 8 else None
         if node is not None:
             ident = self.identity(op, eid, deps)
@@ -558,6 +566,20 @@ class Reader:
         if sel.get(2) or sel.get(3):
             return False
         return all(created_by(7, rid, deps) for rid in sel.get(1, []))
+
+    def create_ok(self, etype, fields, kid, deps):
+        """README §6 step 8c: "users:create" self-creation check (User or Device Put only)."""
+        f = fields or {}
+        fk = CREATOR[etype][0]
+        if f.get(fk) != kid:
+            return False
+        if etype != 5:
+            return True
+        user_id = f.get(1)
+        if user_id is None:
+            return False
+        uck = CREATOR[4][0]
+        return any(put_of(o, 4, user_id) and o[9][3].get(uck) == kid for o in deps)
 
     def statuses(self):
         return [err if op is None else self.check(op, h) for op, h, err in self.copies]

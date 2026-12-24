@@ -56,6 +56,8 @@ SCOPES = {
     (PROFILE, PUT): "nodes:write", (PROFILE, TOMB): "nodes:write",
     (USER, PUT): "users:write", (USER, TOMB): "users:write",
     (DEVICE, PUT): "users:write", (DEVICE, TOMB): "users:write", (DEVICE, REVOKE): "users:write",
+    # (USER, PUT) and (DEVICE, PUT) may also be authorized by the narrower "users:create" scope
+    # (README SS5.2, SS6 steps 3, 8c); see CREATE_SCOPE and Log.created below.
     (AWGL, PUT): "awg:lease", (AWGL, TOMB): "awg:lease",
     (RES, PUT): "res:write", (RES, TOMB): "res:write", (RES, REVOKE): "res:write",
     (SEAT, PUT): "res:lease", (SEAT, TOMB): "res:lease",
@@ -341,7 +343,9 @@ def seat_lease_id(resource, seat_idx, epoch):
     return blake(label("seat-lease") + CH.lp(resource) + CH.u64(seat_idx) + CH.u64(epoch))
 
 
-CREATOR = {RES: ("resource-id", 13, 14), POLICY: ("policy-id", 12, 13), POOL: ("pool-id", 12, 13)}
+CREATOR = {RES: ("resource-id", 13, 14), POLICY: ("policy-id", 12, 13), POOL: ("pool-id", 12, 13),
+           USER: ("user-id", 7, 8), DEVICE: ("device-id", 9, 10)}
+CREATE_SCOPE_ACTIONS = {(USER, PUT), (DEVICE, PUT)}
 
 
 FIELD_CHECKS = {
@@ -362,13 +366,16 @@ FIELD_CHECKS = {
     RES: RESOURCE_FIELDS, SEAT: SEAT_FIELDS, GROUP: GROUP_FIELDS, POLICY: POLICY_FIELDS, POOL: POOL_FIELDS,
 }
 FIELD_CHECKS[AUTHLIST] = {1: lambda v: authority_entries(v)}
-FIELD_CHECKS[USER].update({5: bytes_list(16, 16), 6: tag_list})
+FIELD_CHECKS[USER].update({5: bytes_list(16, 16), 6: tag_list, 7: b32, 8: b16})
+FIELD_CHECKS[DEVICE].update({9: b32, 10: b16})
 FIELD_CHECKS[NODE].update({11: bytes_list(16, 16), 12: uint_in(0, 100)})
 
 
 def combos_ok(etype, f):
     """§6 step 7d: field combinations inside one op."""
     if etype == USER and 4 in f and 3 not in f or etype == DEVICE and 8 in f and 6 not in f:
+        return False
+    if etype == USER and (7 in f) != (8 in f) or etype == DEVICE and (9 in f) != (10 in f):
         return False
     if etype == RES:
         if 12 in f and 11 not in f or (13 in f) != (14 in f):
@@ -526,7 +533,9 @@ class Log:
         if scope is None:
             raise Fail("unsupported_body")
         own_only = scope not in kd[5] and scope.startswith("res:") and scope + "@own" in kd[5]
-        if scope not in kd[5] and not own_only:
+        create_only = scope not in kd[5] and not own_only \
+            and (op[9][1][1], op[9][2]) in CREATE_SCOPE_ACTIONS and "users:create" in kd[5]
+        if scope not in kd[5] and not own_only and not create_only:
             raise Fail("no_scope")
         if 5 in op and op[5] in self.by_hash:
             prev = self.by_hash[op[5]][0]
@@ -540,6 +549,8 @@ class Log:
             raise Fail("bad_body")
         if own_only and not self.owned(op):
             raise Fail("not_owner")
+        if create_only and not self.created(op):
+            raise Fail("not_creator")
         if op[9][1][1] == SEAT and issuer_node(kd) is not None and not self.allocated(op, issuer_node(kd)):
             raise Fail("not_allocator")
 
@@ -580,6 +591,20 @@ class Log:
                 return False
             return all(self.resource_dep(op, r, 13, author) for r in sel.get(1, []))
         return True
+
+    def created(self, op):
+        """§6 step 8c: the op is self-created under "users:create" (USER or DEVICE Put only)."""
+        etype, author, f = op[9][1][1], op[3][1], op[9][3]
+        ck = CREATOR[etype][1]
+        if f.get(ck) != author:
+            return False
+        if etype != DEVICE:
+            return True
+        user_id = f.get(1)
+        if user_id is None:
+            return False
+        uck = CREATOR[USER][1]
+        return any(x[9][3].get(uck) == author for x in self.dep_puts(op, USER, user_id))
 
     def allocated(self, op, node):
         ident = self.identity(op)
@@ -1162,7 +1187,7 @@ def gen_validate():
     one("awg-lease-revoke-unsupported", "Revoke is not defined for AwgLease",
         s(op(AWGL, LEASE_A, REVOKE)), "unsupported_body")
     one("unknown-field-ok", "Unknown field ids of a known entity are not checked",
-        s(op(DEVICE, DEV_A, PUT, {9: [1, "x"]})), "ok")
+        s(op(DEVICE, DEV_A, PUT, {11: [1, "x"]})), "ok")
 
     # Prev and Deps need sets.
     a1 = s(op(USER, USER_A, PUT, {1: "A"}, t=101))
@@ -1262,7 +1287,7 @@ def gen_merge():
 
 # ---- resource layer fixtures (README §5, §5.2-§5.4) -----------------------------------------
 
-for _n in ("resadmin", "delegate", "issuer", "issuer2", "hosted", "adminlabel"):
+for _n in ("resadmin", "delegate", "issuer", "issuer2", "hosted", "adminlabel", "webkey"):
     SEEDS[_n] = seed(_n)
     KID[_n] = CH.key_id(1, CH.public_of(SEEDS[_n]))
     PUB[_n] = CH.public_of(SEEDS[_n])
@@ -1274,7 +1299,8 @@ NODE_GW2 = blake(b"gateway node 2 id")
 def build_res_chain():
     """The chain of build_chain() plus H8 resadmin (res:*, users:write, nodes:write), H9 delegate (res:*@own),
     H10 issuer (authority of NODE_GW), H11 issuer2 (authority of NODE_GW2), H12 hosted admin service key
-    (res:lease), H13 an admin key labelled like an issuer key."""
+    (res:lease), H13 an admin key labelled like an issuer key, H14 webkey (res:lease, users:create, ADR-0041
+    addendum)."""
     a, hs = list(AUMS), list(H)
 
     def push(kd):
@@ -1291,6 +1317,7 @@ def build_res_chain():
     push(kd("issuer2", CH.SERVICE, 0, ["awg:lease", "bundle:issue", "res:lease"], "authority " + NODE_GW2.hex()))
     push(kd("hosted", CH.SERVICE, 0, ["res:lease"], "hosted admin"))
     push(kd("adminlabel", CH.ADMIN, 10, ["res:lease"], "authority " + NODE_GW.hex()))
+    push(kd("webkey", CH.SERVICE, 0, ["res:lease", "users:create"], "web"))
     return a, hs
 
 
@@ -1457,6 +1484,60 @@ def gen_resources():
          s(rop(GROUP, GROUP_U, TOMB, t=T0 + 1))], ["ok"] * 5)
     one("group-no-scope", "Group needs users:write", [s(rop(GROUP, GROUP_U, PUT, {1: "g"}, author="delegate"),
                                                         "delegate")], ["no_scope"])
+
+    # users:create scope (ADR-0041 addendum, §6 step 8c)
+    def user_create(nonce, extra=None, author="webkey", t=T0):
+        uid = creator_id("user-id", KID["webkey"], nonce)
+        f = {1: "New User", 7: KID["webkey"], 8: nonce}
+        f.update(extra or {})
+        return s(rop(USER, uid, PUT, f, author=author, t=t), author), uid
+
+    def device_create(nonce, user_id, deps, extra=None, author="webkey", t=T0):
+        did = creator_id("device-id", KID["webkey"], nonce)
+        f = {1: user_id, 3: 1, 9: KID["webkey"], 10: nonce}
+        f.update(extra or {})
+        return s(rop(DEVICE, did, PUT, f, author=author, t=t, deps=deps), author), did
+
+    nu1, nu2, nu3 = (blake(b"webkey user nonce 1")[:16], blake(b"webkey user nonce 2")[:16],
+                     blake(b"webkey user nonce 3")[:16])
+    nd1 = blake(b"webkey device nonce")[:16]
+    u_ok, uid_ok = user_create(nu1)
+    d_ok, did_ok = device_create(nd1, uid_ok, deps=hs(u_ok))
+    one("webkey-create-user-device", "users:create enrolls a new User and its first Device, linked by Deps",
+        [u_ok, d_ok], ["ok", "ok"])
+
+    u_no_nonce = s(rop(USER, creator_id("user-id", KID["webkey"], nu2), PUT, {1: "No Nonce"}, author="webkey"),
+                   "webkey")
+    one("webkey-create-missing-creator-fields", "A users:create Put without creator_key/id_nonce is not_creator "
+        "(its own identity is unverifiable, not merely bad_body: a random id with no creator fields is bad_body "
+        "only when it fails length/shape, which this op does not)",
+        [u_no_nonce], ["not_creator"])
+
+    u_other, uid_other = user_create(nu3, author="resadmin")  # created by resadmin, not webkey
+    d_no_dep, did_no_dep = device_create(blake(b"webkey device nonce 2")[:16], uid_other, deps=[])
+    one("webkey-create-device-no-user-dep", "A Device claiming users:create without the User's own creation Put "
+        "(by the same author) in Deps is not_creator", [u_other, d_no_dep], ["ok", "not_creator"])
+
+    edit_other = s(rop(USER, USER_ID, PUT, {1: "Renamed"}, author="webkey", t=T0 + 1), "webkey")
+    one("webkey-edit-existing-user", "users:create cannot edit a pre-existing User it did not create "
+        "(no creator_key/id_nonce of its own -> not_creator, never reaching the other key's data)",
+        [s(rop(USER, USER_ID, PUT, {1: "Alice"})), edit_other], ["ok", "not_creator"])
+
+    self_edit = s(rop(USER, uid_ok, PUT, {1: "Renamed Self", 7: KID["webkey"], 8: nu1}, author="webkey", t=T0 + 1,
+                      deps=hs(u_ok)), "webkey")
+    one("webkey-self-edit-own-creation", "users:create may still re-Put an id it created itself, repeating its own "
+        "creator_key/id_nonce (same boundary as res:write@own elsewhere in this scope family: it can only ever "
+        "touch what it created, and only by proving its own creatorship again on every op)",
+        [u_ok, self_edit], ["ok", "ok"])
+
+    tomb_own = s(rop(USER, uid_ok, TOMB, author="webkey", t=T0 + 2), "webkey")
+    one("webkey-tombstone-no-scope", "users:create grants no Tombstone, even of its own User", [u_ok, tomb_own],
+        ["ok", "no_scope"])
+    revoke_dev = s(rop(DEVICE, did_ok, REVOKE, author="webkey", t=T0 + 2), "webkey")
+    one("webkey-revoke-no-scope", "users:create grants no Device Revoke", [u_ok, d_ok, revoke_dev],
+        ["ok", "ok", "no_scope"])
+    group_put = s(rop(GROUP, GROUP_U, PUT, {1: "vip"}, author="webkey"), "webkey")
+    one("webkey-group-no-scope", "users:create grants no access to Group at all", [group_put], ["no_scope"])
     for name, etype, act in (("seat-revoke", SEAT, REVOKE), ("group-revoke", GROUP, REVOKE),
                              ("policy-revoke", POLICY, REVOKE), ("pool-revoke", POOL, REVOKE)):
         eid = bytes(32) if etype == SEAT else bytes(16)
